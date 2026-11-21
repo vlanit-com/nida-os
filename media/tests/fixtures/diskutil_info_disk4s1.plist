@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Content</key>
+	<string>EFI</string>
+	<key>DeviceIdentifier</key>
+	<string>disk4s1</string>
+	<key>DeviceNode</key>
+	<string>/dev/disk4s1</string>
+	<key>Internal</key>
+	<false/>
+	<key>MountPoint</key>
+	<string></string>
+	<key>VolumeName</key>
+	<string>EFI</string>
+	<key>VolumeUUID</key>
+	<string>7D82F0B5-7226-4003-BD04-E527D3340B7F</string>
+</dict>
+</plist>

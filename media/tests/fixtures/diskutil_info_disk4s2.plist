@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Content</key>
+	<string>Microsoft Basic Data</string>
+	<key>DeviceIdentifier</key>
+	<string>disk4s2</string>
+	<key>DeviceNode</key>
+	<string>/dev/disk4s2</string>
+	<key>FreeSpace</key>
+	<integer>123456789</integer>
+	<key>Internal</key>
+	<false/>
+	<key>MountPoint</key>
+	<string>/Volumes/US9</string>
+	<key>TotalSize</key>
+	<integer>450799767552</integer>
+	<key>VolumeName</key>
+	<string>US9</string>
+	<key>VolumeUUID</key>
+	<string>8F8A3024-C230-46ED-9595-102EBFCC9D12</string>
+</dict>
+</plist>

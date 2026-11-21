@@ -1,0 +1,83 @@
+#cloud-config
+# VLANit PBX box autoinstall (Ubuntu 26.04 LTS live-server). Rendered by media/build.sh.
+# storage: is a placeholder; stage2/gate.sh replaces it with exact sizes and the internal disk
+# serial after the backup gate passes (subiquity re-reads /autoinstall.yaml after early-commands).
+autoinstall:
+  version: 1
+  interactive-sections: []
+  refresh-installer:
+    update: false
+  locale: en_US.UTF-8
+  keyboard:
+    layout: us
+  timezone: Asia/Dubai
+  network:
+    # Wired only. GMKtec M8: two Realtek RTL8125 2.5GbE (driver r8169). DHCP on whichever has a link;
+    # optional: true so an unplugged port never blocks boot or install. No Wi-Fi (MT7922) config.
+    # The virtio_net entry only matters in the QEMU test VM (no virtio NIC exists on the M8).
+    version: 2
+    ethernets:
+      wired-rtl:
+        match:
+          driver: r8169
+        dhcp4: true
+        dhcp-identifier: mac
+        dhcp6: false
+        optional: true
+      wired-test-vm:
+        match:
+          driver: virtio_net
+        dhcp4: true
+        dhcp-identifier: mac
+        dhcp6: false
+        optional: true
+  identity:
+    hostname: @HOSTNAME@
+    realname: VLANit
+    username: vlanit
+    password: "@PASSWORD_HASH@"
+  ssh:
+    install-server: true
+    allow-pw: false
+    authorized-keys:
+      - "@SSH_KEY@"
+  source:
+    id: ubuntu-server
+  packages:
+    # Production MikoPBX runs as a rootful Podman container on an unmanaged netavark bridge over br0
+    # (lab01 since 17.10.2026); its firewall is nft rules loaded into the container namespace, so
+    # podman, netavark and nftables are required. KVM stays for the VM rollback and VM-mode boxes.
+    - openssh-server
+    - avahi-daemon
+    - libnss-mdns
+    - qemu-system-x86
+    - qemu-utils
+    - libvirt-daemon-system
+    - libvirt-clients
+    - virtinst
+    - podman
+    - netavark
+    - aardvark-dns
+    - nftables
+    - mdadm
+    - lvm2
+    - restic
+    - wireguard
+    - wireguard-tools
+    - chrony
+    - ufw
+    - efibootmgr
+    - nvme-cli
+    - smartmontools
+  storage:
+    layout:
+      name: direct
+      match:
+        serial: "SET-BY-GATE"
+  early-commands:
+    - [python3, /cdrom/vlanit/py/vlanit.pyz, gate]
+  late-commands:
+    - [python3, /cdrom/vlanit/py/vlanit.pyz, late]
+  error-commands:
+    - [python3, /cdrom/vlanit/py/vlanit.pyz, error]
+  shutdown: reboot
