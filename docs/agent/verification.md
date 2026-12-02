@@ -24,6 +24,23 @@
 - Тест-агент на устройстве: `rootfs/vlanit-test-agent.sh` (id: одна фича —
   одна проверка) — единый источник полевых/стендовых id-проверок.
 
+## Быстрый QEMU (пирамида)
+
+Цель: не гонять полный install на каждое касание UI/live. **Сейчас —
+локально**; лёгкий CI на PR и тяжёлый на тег — отдельно, после обкатки
+скриптов. Нужен актуальный `dist/VLANit-PBX-*-amd64.iso` (или `make iso`).
+
+| Уровень | Когда | Команда |
+|---|---|---|
+| **boot** | Часто: live/installer старт, «UI вообще есть» | `bash scripts/test-qemu.sh boot` |
+| **ui-walk** | Часто: правки экранов/темы мастера (TUI walk + скрины) | `bash scripts/shot-installer-walk.sh` |
+| **html-smoke** | Часто: правки `installer/gui/` без ISO | `bash scripts/shot-gui-html.sh` |
+| **install** | Реже: перед тегом / крупный installer+rootfs | `bash scripts/test-qemu.sh install` |
+
+Полный регресс: `bash scripts/regress-full.sh` — не вместо boot/ui-walk в
+дневной работе. HTML primary на QEMU headless часто → TUI fallback; железо
+и `gui-netsurf.log` — отдельный критерий (`docs/specs/field-gui-tui-60-61.md`).
+
 ## Перед ISO/QEMU
 
 1. Остановить ненужные VM (`pgrep`/терминалы QEMU).
