@@ -1,0 +1,20 @@
+# Thin Rust toolchain for VLANit on-box crates (onboard client, optional TUI).
+# Not the full ISO builder (see Dockerfile.build). Use on the host for
+# `scripts/build-onboard.sh` and CI unit tests without nesting docker inside
+# vlanit-build.
+#
+#   docker build -f scripts/Dockerfile.rust -t vlanit-rust:1.85 .
+#   ./scripts/build-onboard.sh
+#
+FROM rust:1.85-bookworm
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential \
+        pkg-config \
+        ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /crate
+ENV CARGO_TERM_COLOR=always
+# Default: build whatever is mounted at /crate
+CMD ["cargo", "build", "--release"]
