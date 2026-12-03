@@ -18,7 +18,7 @@ cd "$PROJECT_ROOT"
 # версия — из config/build.yaml (тот же источник, что имя ISO в 50-iso.sh):
 # литералы здесь уже давали рассинхрон при бампе (аудит версий 1.3.2).
 VERSION="$(sed -n 's/^  version: //p' config/build.yaml | head -1 | tr -d '"')"
-ISO="dist/VLANit-PBX-$VERSION-amd64.iso"
+ISO="${ISO:-dist/VLANit-PBX-$VERSION-amd64.iso}"
 STAGING="build/iso-staging"
 EFI_IMG="build/grub/efi.img"
 # изолированный каталог на каждый запуск (защита от параллельных/старых прогонов)

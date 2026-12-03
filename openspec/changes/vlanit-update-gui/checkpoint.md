@@ -3,10 +3,10 @@
 | Поле | Значение |
 |---|---|
 | OpenSpec change | `vlanit-update-gui` (#58) |
-| Stage | implement / verify |
-| Done (кратко) | checks + update GUI + doctor handoff; units PASS |
-| Remaining (кратко) | QEMU ota; commit/PR; project board вручную |
+| Stage | verify done — готов к archive |
+| Done (кратко) | checks + update GUI + doctor handoff; units; QEMU ota PASS |
+| Remaining (кратко) | `openspec archive`; PR если ещё не в master |
 | Files touched | lib-checks, update/gui, doctor/gui, vlanit-update, golden |
-| Last verify | test-doctor-lib + doctor-gui + update-gui PASS |
-| Blockers | gh project: нет scope read:project |
-| Next action | commit/push; `bash scripts/test-qemu.sh ota` |
+| Last verify | `ISO=…1.4.6 bash scripts/test-qemu.sh ota` → OTA_TEST_PASS (~4.5 мин стенд) |
+| Blockers | — |
+| Next action | archive change; опц. FB GUI на железе |

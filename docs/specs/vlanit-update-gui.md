@@ -1,6 +1,6 @@
 # Спека: vlanit-update GUI + handoff из doctor (issue #58)
 
-Статус: **as-built (stub)** — реализация в `feature/vlanit-update-gui`.
+Статус: **as-built** — QEMU ota PASS (2026-12-03); OpenSpec tasks 5.3 ✓.
 
 ## 0. Корень
 
@@ -27,5 +27,9 @@ OTA на консоли — CLI. Doctor GUI (#56) — только диагно�
 bash tests/unit/test-doctor-lib.sh
 bash tests/unit/test-doctor-gui.sh
 bash tests/unit/test-update-gui.sh
-# QEMU: scripts/test-qemu.sh ota
+# QEMU CLI OTA (Т8): ISO=… bash scripts/test-qemu.sh ota
+# → VLANIT_OTA: OTA_TEST_PASS (прогон 2026-12-03, ISO 1.4.6)
 ```
+
+FB GUI (`vlanit-update --gui` / netsurf) на QEMU headless — не критерий
+закрытия; follow-up с железом / gtk (как installer HTML).
