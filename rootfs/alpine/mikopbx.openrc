@@ -1,0 +1,95 @@
+#!/sbin/openrc-run
+# OpenRC service: MikoPBX via rootful Podman (Alpine-трек, без Quadlet).
+# Конфиг: /etc/nida/mikopbx.env (Environment=…) и
+# /etc/nida/mikopbx-container.conf (STOP_TIMEOUT, PIDS_LIMIT).
+
+name="mikopbx"
+description="MikoPBX (Nida OS)"
+
+depend() {
+    need net
+    after nida-atc-secret nida-firstboot
+    use dns logger
+}
+
+IMAGE_REF="${IMAGE_REF:-localhost/nida/mikopbx:2026.6.99-amd64}"
+CONTAINER_NAME="${CONTAINER_NAME:-mikopbx}"
+ENV_FILE="/etc/nida/mikopbx.env"
+CONF_FILE="/etc/nida/mikopbx-container.conf"
+
+_stop_timeout() {
+    local t=120
+    if [ -f "$CONF_FILE" ]; then
+        t="$(sed -n 's/^STOP_TIMEOUT=//p' "$CONF_FILE" | head -1)"
+    fi
+    case "$t" in ''|*[!0-9]*) t=120 ;; esac
+    echo "$t"
+}
+
+_pids_limit() {
+    local p=8192
+    if [ -f "$CONF_FILE" ]; then
+        p="$(sed -n 's/^PIDS_LIMIT=//p' "$CONF_FILE" | head -1)"
+    fi
+    case "$p" in ''|*[!0-9]*) p=8192 ;; esac
+    echo "$p"
+}
+
+_env_args() {
+    if [ -f "$ENV_FILE" ]; then
+        while IFS= read -r line || [ -n "$line" ]; do
+            case "$line" in
+                ''|\#*) continue ;;
+                [A-Z]*) printf -- '--env=%s ' "$line" ;;
+            esac
+        done <"$ENV_FILE"
+    fi
+}
+
+start_pre() {
+    checkpath -d -m 0755 /var/spool/mikopbx/cf /var/spool/mikopbx/storage
+    checkpath -d -m 0755 /var/lib/nida
+    if [ ! -f /var/lib/nida/dockerenv ]; then
+        : >/var/lib/nida/dockerenv
+    fi
+    if ! podman image exists "$IMAGE_REF" 2>/dev/null; then
+        eerror "image $IMAGE_REF missing"
+        return 1
+    fi
+}
+
+start() {
+    ebegin "Starting $CONTAINER_NAME"
+    export PODMAN_IGNORE_CGROUPSV1_WARNING=1
+    # shellcheck disable=SC2046
+    podman rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+    # shellcheck disable=SC2046
+    podman run -d --name "$CONTAINER_NAME" --replace \
+        --cgroup-manager=cgroupfs \
+        --network=host \
+        --cap-add=NET_ADMIN \
+        --pids-limit="$(_pids_limit)" \
+        --stop-timeout="$(_stop_timeout)" \
+        --restart=always \
+        -v /var/spool/mikopbx/cf:/cf \
+        -v /var/spool/mikopbx/storage:/storage \
+        -v /var/lib/nida/dockerenv:/.dockerenv:ro \
+        -v /etc/localtime:/etc/localtime:ro \
+        $(_env_args) \
+        --secret=atc-admin-password,type=env,target=WEB_ADMIN_PASSWORD \
+        "$IMAGE_REF"
+    eend $?
+}
+
+stop() {
+    ebegin "Stopping $CONTAINER_NAME"
+    local t
+    t="$(_stop_timeout)"
+    podman stop -t "$t" "$CONTAINER_NAME" 2>/dev/null || true
+    podman rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+    eend 0
+}
+
+status() {
+    podman inspect -f '{{.State.Status}}' "$CONTAINER_NAME" 2>/dev/null | grep -qx running
+}

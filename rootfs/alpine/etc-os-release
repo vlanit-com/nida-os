@@ -1,0 +1,12 @@
+NAME="Nida OS"
+VERSION="1.4.4 (alpine)"
+ID=nida-os
+ID_LIKE=alpine
+VERSION_ID="1.4.4"
+VERSION_CODENAME=alpine
+PRETTY_NAME="Nida OS 1.4.4 (Alpine)"
+ANSI_COLOR="38;2;109;155;10"
+HOME_URL="https://github.com/vlanit-com/nida-os"
+SUPPORT_URL="https://github.com/vlanit-com/nida-os/issues"
+BUG_REPORT_URL="https://github.com/vlanit-com/nida-os/issues"
+NIDA_TRACK=alpine

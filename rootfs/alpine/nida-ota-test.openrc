@@ -1,0 +1,18 @@
+#!/sbin/openrc-run
+# QEMU-only: kernel cmdline NIDA_TEST=ota
+description="Nida OTA test (QEMU)"
+
+depend() {
+	need localmount net
+	after mikopbx nida-firstboot
+}
+
+start() {
+	ebegin "Starting nida-ota-test"
+	if ! grep -q 'NIDA_TEST=ota' /proc/cmdline 2>/dev/null; then
+		eend 0
+		return 0
+	fi
+	/opt/nida/nida-ota-test.sh
+	eend $?
+}

@@ -1,0 +1,23 @@
+#!/sbin/openrc-run
+# QEMU-only: kernel cmdline NIDA_TEST=1
+description="Nida test agent (QEMU)"
+
+depend() {
+	need localmount net
+	after mikopbx nida-firstboot
+}
+
+start_pre() {
+	if ! grep -q 'NIDA_TEST=1' /proc/cmdline 2>/dev/null; then
+		ewarn "NIDA_TEST=1 not set — skip"
+		return 1
+	fi
+	return 0
+}
+
+start() {
+	ebegin "Starting nida-test-agent"
+	# ATC may still be coming up; agent has its own waits
+	/opt/nida/nida-test-agent.sh
+	eend $?
+}
