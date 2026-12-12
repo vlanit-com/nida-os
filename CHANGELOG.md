@@ -4,6 +4,16 @@
 релиза по тегу `vX.Y.Z` берёт текст секции из этого файла как описание релиза
 (идея #11: тег не меняется, описание — часть исходников на коммите тега).
 
+## 1.4.8 (2026-12-12)
+
+- Переименование продукта в Nida OS: ISO `Nida-OS-*-amd64.iso`, брендинг
+  (wordmark, токены, тёмная тема GRUB/Plymouth/installer).
+- Alpine dual-track: `make iso-alpine` → `Nida-OS-*-alpine-amd64.iso`
+  (OpenRC); CI `build-iso-alpine` на тот же тег `v*` догружает alpine
+  в релиз без перезаписи Debian ISO.
+- QEMU/regress Alpine: правки walk/install; docs `alpine-installer`,
+  ADR-0005.
+
 ## 1.4.7 (2026-11-27)
 
 - HTML GUI — primary: harden `netsurf-fb` (`chvt`, `SDL_FBDEV`, лог

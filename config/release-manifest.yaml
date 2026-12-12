@@ -2,7 +2,7 @@
 # Заполняется сборкой (scripts/50-iso.sh) и проверяется установщиком.
 distro:
   name: Nida OS
-  version: "1.4.7"
+  version: "1.4.8"
   installer_version: "1.0.0"
   schema_version: 1
   build_date: null        # ISO8601, проставляется сборкой
