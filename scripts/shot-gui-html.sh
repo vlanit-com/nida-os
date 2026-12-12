@@ -5,7 +5,7 @@ set -Eeuo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${SHOT_OUT:-$PROJECT_ROOT/build/release-shots/gui-installer}"
-PORT="${VLANIT_GUI_PORT:-8765}"
+PORT="${NIDA_GUI_PORT:-8765}"
 WORKDIR="$(mktemp -d)"
 trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$WORKDIR"' EXIT
 
@@ -14,7 +14,7 @@ cp -a "$PROJECT_ROOT/installer/gui/." "$WORKDIR/gui/"
 cp -a "$PROJECT_ROOT/installer/screens.yaml" "$WORKDIR/screens.yaml"
 cp -a "$PROJECT_ROOT/installer/branding" "$WORKDIR/branding"
 # mock probe
-cat > "$WORKDIR/bin/vlanit-probe" <<'EOF'
+cat > "$WORKDIR/bin/nida-probe" <<'EOF'
 #!/usr/bin/env bash
 case "${1:-}" in
 hardware)
@@ -27,30 +27,30 @@ ifaces)
   printf '%s\n' '{"interfaces":[{"name":"enp1s0","mac":"52:54:00:12:34:56"},{"name":"enp2s0","mac":"52:54:00:65:43:21"}]}'
   ;;
 version)
-  printf '%s\n' '{"version":"1.4.0"}'
+  printf '%s\n' '{"version":"1.4.7"}'
   ;;
 *) echo "usage: $0 hardware|disks|ifaces|version" >&2; exit 2 ;;
 esac
 EOF
-chmod +x "$WORKDIR/bin/vlanit-probe"
+chmod +x "$WORKDIR/bin/nida-probe"
 
 # finish/progress fixtures for late screens
-mkdir -p /run/vlanit 2>/dev/null || mkdir -p "$WORKDIR/run"
-RUNDIR="${VLANIT_RUN_DIR:-/run/vlanit}"
+mkdir -p /run/nida 2>/dev/null || mkdir -p "$WORKDIR/run"
+RUNDIR="${NIDA_RUN_DIR:-/run/nida}"
 if [ ! -w "$(dirname "$RUNDIR")" ] 2>/dev/null; then
   RUNDIR="$WORKDIR/run"
 fi
 mkdir -p "$RUNDIR"
-# server hardcodes /run/vlanit — use sudo or patch via bind. Prefer env override.
+# server hardcodes /run/nida — use sudo or patch via bind. Prefer env override.
 # Temporary: symlink if possible, else patch copy of server for shot.
-if [ "$RUNDIR" != "/run/vlanit" ]; then
-  sed -i "s|/run/vlanit|$RUNDIR|g" "$WORKDIR/gui/server.py"
+if [ "$RUNDIR" != "/run/nida" ]; then
+  sed -i "s|/run/nida|$RUNDIR|g" "$WORKDIR/gui/server.py"
 fi
 
 export INSTALLER_DIR="$WORKDIR"
-export VLANIT_GUI_STATIC="$WORKDIR/gui/static"
-export VLANIT_GUI_PORT="$PORT"
-export VLANIT_GUI_MODE=collect
+export NIDA_GUI_STATIC="$WORKDIR/gui/static"
+export NIDA_GUI_PORT="$PORT"
+export NIDA_GUI_MODE=collect
 
 python3 "$WORKDIR/gui/server.py" &
 SRV=$!
@@ -86,7 +86,10 @@ def post(form: dict):
 shots = []
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(args=["--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage"])
+    browser = p.chromium.launch(
+        channel="chrome",
+        args=["--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage"],
+    )
     page = browser.new_page(viewport={"width": 1024, "height": 768})
     page.goto(base + "/")
     page.wait_for_load_state("domcontentloaded")
@@ -138,7 +141,7 @@ kill "$SRV" 2>/dev/null || true
 wait "$SRV" 2>/dev/null || true
 
 printf '%s\n' '{"percent":42,"text":"Развёртывание системы · осталось ~4 мин"}' > "$RUNDIR/progress.json"
-export VLANIT_GUI_MODE=progress
+export NIDA_GUI_MODE=progress
 python3 "$WORKDIR/gui/server.py" &
 SRV=$!
 sleep 0.5
@@ -148,7 +151,10 @@ import sys
 from playwright.sync_api import sync_playwright
 port, out = int(sys.argv[1]), Path(sys.argv[2])
 with sync_playwright() as p:
-    browser = p.chromium.launch(args=["--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage"])
+    browser = p.chromium.launch(
+        channel="chrome",
+        args=["--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage"],
+    )
     page = browser.new_page(viewport={"width": 1024, "height": 768})
     page.goto(f"http://127.0.0.1:{port}/")
     page.wait_for_load_state("networkidle")
@@ -160,11 +166,11 @@ kill "$SRV" 2>/dev/null || true
 wait "$SRV" 2>/dev/null || true
 
 cat > "$RUNDIR/finish.txt" <<'EOF'
-VLANit PBX OS 1.4.0
+Nida OS 1.4.7
 Debian: 13
 Podman: (в образе)
 MikoPBX: 2026.6.99
-Hostname: vlanit-pbx
+Hostname: nida-pbx
 IP-адрес: 192.168.1.50
 Статус MikoPBX: будет запущена автоматически при первой загрузке
 Веб-интерфейс: https://192.168.1.50 (логин: admin)
@@ -172,7 +178,7 @@ IP-адрес: 192.168.1.50
 
 Извлеките установочный USB и перезагрузите устройство.
 EOF
-export VLANIT_GUI_MODE=finish
+export NIDA_GUI_MODE=finish
 python3 "$WORKDIR/gui/server.py" &
 SRV=$!
 sleep 0.5
@@ -182,7 +188,10 @@ import sys
 from playwright.sync_api import sync_playwright
 port, out = int(sys.argv[1]), Path(sys.argv[2])
 with sync_playwright() as p:
-    browser = p.chromium.launch(args=["--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage"])
+    browser = p.chromium.launch(
+        channel="chrome",
+        args=["--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage"],
+    )
     page = browser.new_page(viewport={"width": 1024, "height": 768})
     page.goto(f"http://127.0.0.1:{port}/")
     page.wait_for_load_state("networkidle")

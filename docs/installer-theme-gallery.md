@@ -1,7 +1,9 @@
-# Галерея: тема установщика VLANit PBX OS 1.3.3
+# Галерея: тема установщика (архив 1.3.3)
 
-Пошаговые скрины TUI-мастера после фикса `dialogrc` (полный набор
-ключей темы, без defaults Debian). Спека:
+Исторические скрины TUI после фикса `dialogrc` (полный набор ключей
+темы). На кадрах ещё product title **VLANit PBX OS** — до rename.
+Актуальные галереи: [`gui-installer.md`](gui-installer.md),
+[`alpine-installer.md`](alpine-installer.md). Спека темы:
 [`docs/specs/1.3.3-installer-theme.md`](specs/1.3.3-installer-theme.md).
 
 **Артефакты:** `build/release-shots/1.3.3/` (не в git — бинарники).

@@ -22,7 +22,7 @@
 - **`dillo-fb` в Debian trixie нет** (пакет `dillo` тянет X11/FLTK) —
   только `netsurf-fb`.
 - **Реестр экранов** `installer/screens.yaml`; брендинг
-  `installer/branding/<profile>/` (`VLANIT_BRANDING`).
+  `installer/branding/<profile>/` (`NIDA_BRANDING`).
 
 ## Почему это реалистично на нашем железе
 
@@ -35,15 +35,15 @@
 ## Архитектура
 
 ```
-vlanit-installer (entry)
+nida-installer (entry)
   ├─ autoinstall.yaml ──────────────────────────────► bash stages
   ├─ probe /dev/fb0 + netsurf-fb
   │     yes → python3 HTTP 127.0.0.1 + netsurf-fb ──► config JSON → stages
-  │     no  → vlanit-tui (Cursive) ─────────────────► config JSON → stages
+  │     no  → nida-tui (Cursive) ─────────────────► config JSON → stages
   └─ (переходный) dialog, если нет Cursive-бинаря
 ```
 
-- UI ↔ backend: JSON-конфиг `/run/vlanit/install-config.json` + probe-команды
+- UI ↔ backend: JSON-конфиг `/run/nida/install-config.json` + probe-команды
   (`hardware` / `disks` / `ifaces` → JSON).
 - HTML: статика + PNG из branding/; без JS (NetSurf без JS) — валидация
   на сервере (POST → ошибка → та же страница).

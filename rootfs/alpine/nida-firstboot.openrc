@@ -1,0 +1,19 @@
+#!/sbin/openrc-run
+description="Nida firstboot (once)"
+
+depend() {
+	need localmount
+	after net sshd nida-atc-secret
+	before mikopbx
+}
+
+start() {
+	if [ -f /var/lib/nida/firstboot-done ]; then
+		ebegin "nida-firstboot (already done)"
+		eend 0
+		return 0
+	fi
+	ebegin "Starting nida-firstboot"
+	/opt/nida/nida-firstboot.sh
+	eend $?
+}

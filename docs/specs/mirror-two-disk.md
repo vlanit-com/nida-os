@@ -7,7 +7,7 @@
 
 ## As-built (по результатам стенда)
 
-- Метка второго ESP — `VLANIT-ESPB` (не `VLANIT_EFI_B`): mkfs.vfat
+- Метка второго ESP — `NIDA-ESPB` (не `NIDA_EFI_B`): mkfs.vfat
   принимает метки ≤11 символов; 12-символьная метка обрывала установщик
   молча через `set -e` (команды хранилища теперь завершаются `|| die`,
   найдено стендом Т-mirror).
@@ -19,7 +19,7 @@
 ТЗ §6 проектировало установку под один диск («Весь выбранный внутренний
 диск»). **Подтверждено (полевые данные, 15.11.2026): устройства флота
 эксплуатируются с двумя дисками** — это штатная конфигурация, не эфемерный
-сценарий. Старый стик ставит на них md0 RAID1; установка VLANit PBX OS
+сценарий. Старый стик ставит на них md0 RAID1; установка Nida OS
 без зеркала = потеря отказоустойчивости на действующем флоте, поэтому
 зеркало — блокер миграции (эпик #36). Решённый сценарий использования: **отказоустойчивость** — смерть
 одного диска не роняет телефонию; бокс продолжает работать на втором,
@@ -47,12 +47,12 @@ LV (оба — `raid1`, по легу на каждый PV):
 
 | LV | Размер | ФС | Содержимое |
 |---|---|---|---|
-| `vg0/root` | 40 GiB | Btrfs (label `vlanit-system`) | `@`, `@var_log`, `@snapshots` |
-| `vg0/data` | остаток мин. диска | Btrfs (label `vlanit-data`) | `mikopbx-cf`, `mikopbx-storage`, `.snapshots` |
+| `vg0/root` | 40 GiB | Btrfs (label `nida-system`) | `@`, `@var_log`, `@snapshots` |
+| `vg0/data` | остаток мин. диска | Btrfs (label `nida-data`) | `mikopbx-cf`, `mikopbx-storage`, `.snapshots` |
 
 Подтверждение: существующий тулинг определяет ФС по меткам
-(`vlanit-system`/`vlanit-data`) — `snapshots/vlanit-snapshot`,
-`vlanit-update`, `vlanit-rollback`, `vlanit-backup`, doctor. Метки
+(`nida-system`/`nida-data`) — `snapshots/nida-snapshot`,
+`nida-update`, `nida-rollback`, `nida-backup`, doctor. Метки
 сохраняются на Btrfs поверх LV, поэтому эти инструменты не меняются.
 
 ### Однодисковый случай — та же схема, linear
@@ -76,7 +76,7 @@ LV (оба — `raid1`, по легу на каждый PV):
   ниже, в LVM).
 - GRUB ставится на ESP обоих дисков (повторный `grub-install` + копия
   fallback); при пропаже любого диска firmware грузит ESP другого.
-- Замена диска (wiki [Mirror-Disk-Replace](https://github.com/vlanit-com/vlanit-pbx-os/wiki/Mirror-Disk-Replace)):
+- Замена диска (wiki [Mirror-Disk-Replace](https://github.com/vlanit-com/nida-os/wiki/Mirror-Disk-Replace)):
   разметка → `pvcreate` → `vgextend` → `lvconvert --repair vg0/root|data`
   → копия ESP → resync. Стенд Т-mirror: REPLACE_PASS (`--repair`, не `--replace`).
 
@@ -101,7 +101,7 @@ LV (оба — `raid1`, по легу на каждый PV):
   doctor-проверка `lvs` (тип raid1, состояние легов) в `lib-checks.sh`.
 - Golden Image: добавить `lvm2` (+ dm-raid модуль ядра в initramfs).
 - `scripts/test-qemu.sh` — сценарий `mirror` (см. «Проверка»).
-- Тест-агент (`rootfs/vlanit-test-agent.sh`): проверки зеркала
+- Тест-агент (`rootfs/nida-test-agent.sh`): проверки зеркала
   (lvs-raid1, оба лега) и degraded-загрузки.
 
 ## Отклонённые альтернативы

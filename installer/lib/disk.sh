@@ -43,8 +43,8 @@ partition_disk() {
     log "разметка $disk (GPT): EFI 1024MiB, LVM PV — остаток"
     wipefs -a "$disk"
     sgdisk --zap-all "$disk"
-    sgdisk -n1:1MiB:+1024MiB -t1:EF00 -c1:"VLANIT_EFI" "$disk"
-    sgdisk -n2:0:0 -t2:8E00 -c2:"VLANIT_LVM" "$disk"
+    sgdisk -n1:1MiB:+1024MiB -t1:EF00 -c1:"NIDA_EFI" "$disk"
+    sgdisk -n2:0:0 -t2:8E00 -c2:"NIDA_LVM" "$disk"
     sgdisk -p "$disk"
     partprobe "$disk" || true
     sleep 1

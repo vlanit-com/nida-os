@@ -6,14 +6,14 @@ set -Eeuo pipefail
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_UPD="${SHOT_OUT_UPDATE:-$PROJECT_ROOT/docs/update-gui/shots}"
 OUT_DOC="${SHOT_OUT_DOCTOR:-$PROJECT_ROOT/docs/doctor-gui/shots}"
-PORT_U="${VLANIT_UPDATE_PORT:-18767}"
-PORT_D="${VLANIT_DOCTOR_PORT:-18766}"
+PORT_U="${NIDA_UPDATE_PORT:-18767}"
+PORT_D="${NIDA_DOCTOR_PORT:-18766}"
 WORKDIR="$(mktemp -d)"
 trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$WORKDIR"' EXIT
 
 mkdir -p "$OUT_UPD" "$OUT_DOC" "$WORKDIR"
 
-PKG="$WORKDIR/vlanit-update-2026.9.5-amd64.tar"
+PKG="$WORKDIR/nida-update-2026.9.5-amd64.tar"
 dd if=/dev/zero of="$PKG" bs=1M count=2 status=none
 touch "$PKG.asc"
 
@@ -26,7 +26,7 @@ echo "[$(date +%H:%M:%S)] импорт образа АТС"
 sleep 0.3
 echo "[$(date +%H:%M:%S)] перезапуск контейнера АТС"
 sleep 0.2
-echo "OK: обновление АТС завершено. Откат при необходимости: vlanit-rollback"
+echo "OK: обновление АТС завершено. Откат при необходимости: nida-rollback"
 exit 0
 EOF
 chmod +x "$WORKDIR/fake-update-cli"
@@ -46,11 +46,11 @@ cat >"$WORKDIR/fake-doctor.sh" <<'EOF'
 #!/usr/bin/env bash
 cat <<'JSON'
 {
-  "host": "vlanit-pbx-001",
+  "host": "nida-pbx-001",
   "result": "WARN",
   "checks": [
     {"group":"system","check":"ntp-synchronized","status":"WARN","desc":"часы синхронизированы с NTP","hint":"timedatectl status"},
-    {"group":"updates","check":"ota-package-present","status":"OK","desc":"на USB есть пакет vlanit-update","hint":"vlanit-update --gui"},
+    {"group":"updates","check":"ota-package-present","status":"OK","desc":"на USB есть пакет nida-update","hint":"nida-update --gui"},
     {"group":"updates","check":"mikopbx-image-pin","status":"OK","desc":"quadlet Image= совпадает с pin","hint":""},
     {"group":"updates","check":"apt-upgradable","status":"WARN","desc":"нет ожидающих security-обновлений","hint":"unattended-upgrades"},
     {"group":"mikopbx","check":"mikopbx-webui","status":"OK","desc":"веб-интерфейс отвечает","hint":""}
@@ -60,32 +60,41 @@ JSON
 EOF
 chmod +x "$WORKDIR/fake-doctor.sh"
 
-export VLANIT_OTA_PACKAGES="$PKG"
-export VLANIT_UPDATE_BIN="$WORKDIR/fake-update-cli"
-export VLANIT_UPDATE_PORT="$PORT_U"
-export VLANIT_UPDATE_STATIC="$WORKDIR/update-static"
-export VLANIT_UPDATE_DONE="$WORKDIR/update-gui-done"
-export VLANIT_UPDATE_STATE="$WORKDIR/update-state"
-export VLANIT_UPDATE_PKG=""
-mkdir -p "$VLANIT_UPDATE_STATIC"
-cp -a "$PROJECT_ROOT/update/gui/static/." "$VLANIT_UPDATE_STATIC/"
-if [ -f "$PROJECT_ROOT/installer/branding/default/logo.png" ]; then
-  cp -f "$PROJECT_ROOT/installer/branding/default/logo.png" "$VLANIT_UPDATE_STATIC/logo.png"
+export NIDA_OTA_PACKAGES="$PKG"
+export NIDA_UPDATE_BIN="$WORKDIR/fake-update-cli"
+export NIDA_UPDATE_PORT="$PORT_U"
+export NIDA_UPDATE_STATIC="$WORKDIR/update-static"
+export NIDA_UPDATE_DONE="$WORKDIR/update-gui-done"
+export NIDA_UPDATE_STATE="$WORKDIR/update-state"
+export NIDA_UPDATE_PKG=""
+mkdir -p "$NIDA_UPDATE_STATIC"
+cp -a "$PROJECT_ROOT/update/gui/static/." "$NIDA_UPDATE_STATIC/"
+if [ -f "$PROJECT_ROOT/installer/branding/nida/logo.png" ]; then
+  cp -f "$PROJECT_ROOT/installer/branding/nida/logo.png" "$NIDA_UPDATE_STATIC/logo.png"
+elif [ -f "$PROJECT_ROOT/installer/branding/default/logo.png" ]; then
+  cp -f "$PROJECT_ROOT/installer/branding/default/logo.png" "$NIDA_UPDATE_STATIC/logo.png"
+elif [ -x "$PROJECT_ROOT/scripts/render-nida-logo.py" ]; then
+  python3 "$PROJECT_ROOT/scripts/render-nida-logo.py" dark "$NIDA_UPDATE_STATIC/logo.png" 320 2>/dev/null || true
+
 fi
 
 python3 "$PROJECT_ROOT/update/gui/server.py" &
 
-export VLANIT_DOCTOR_CMD="$WORKDIR/fake-doctor.sh"
-export VLANIT_DOCTOR_PORT="$PORT_D"
-export VLANIT_DOCTOR_STATIC="$WORKDIR/doctor-static"
-mkdir -p "$VLANIT_DOCTOR_STATIC"
-cp -a "$PROJECT_ROOT/doctor/gui/static/." "$VLANIT_DOCTOR_STATIC/"
-if [ -f "$PROJECT_ROOT/installer/branding/default/logo.png" ]; then
-  cp -f "$PROJECT_ROOT/installer/branding/default/logo.png" "$VLANIT_DOCTOR_STATIC/logo.png"
+export NIDA_DOCTOR_CMD="$WORKDIR/fake-doctor.sh"
+export NIDA_DOCTOR_PORT="$PORT_D"
+export NIDA_DOCTOR_STATIC="$WORKDIR/doctor-static"
+mkdir -p "$NIDA_DOCTOR_STATIC"
+cp -a "$PROJECT_ROOT/doctor/gui/static/." "$NIDA_DOCTOR_STATIC/"
+if [ -f "$PROJECT_ROOT/installer/branding/nida/logo.png" ]; then
+  cp -f "$PROJECT_ROOT/installer/branding/nida/logo.png" "$NIDA_DOCTOR_STATIC/logo.png"
+elif [ -f "$PROJECT_ROOT/installer/branding/nida/logo.png" ]; then
+  cp -f "$PROJECT_ROOT/installer/branding/nida/logo.png" "$NIDA_DOCTOR_STATIC/logo.png"
+elif [ -f "$PROJECT_ROOT/installer/branding/default/logo.png" ]; then
+  cp -f "$PROJECT_ROOT/installer/branding/default/logo.png" "$NIDA_DOCTOR_STATIC/logo.png"
 fi
-export VLANIT_DOCTOR_DONE="$WORKDIR/doctor-gui-done"
-export VLANIT_DOCTOR_HANDOFF="$WORKDIR/doctor-update-handoff"
-export VLANIT_UPDATE_BIN="$WORKDIR/fake-update"
+export NIDA_DOCTOR_DONE="$WORKDIR/doctor-gui-done"
+export NIDA_DOCTOR_HANDOFF="$WORKDIR/doctor-update-handoff"
+export NIDA_UPDATE_BIN="$WORKDIR/fake-update"
 
 python3 "$PROJECT_ROOT/doctor/gui/server.py" &
 

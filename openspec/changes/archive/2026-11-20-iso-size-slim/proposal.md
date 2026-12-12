@@ -7,7 +7,7 @@ live-initrd (`MODULES=most`) раздувают образ без пользы �
 
 - Общий `scripts/slim-rootfs.sh`: locale en/ru, doc/man, лишние plymouth
   themes, лишние consolefonts — вызов из golden и live.
-- Live initramfs: `MODULES=list` + явный modules-файл (hook vlanit-live
+- Live initramfs: `MODULES=list` + явный modules-файл (hook nida-live
   уже тянет storage/FS/USB); цель — initrd заметно легче.
 - As-built `docs/specs/iso-size-slim.md`; при росте/уменьшении — сверить
   с `iso_baseline_mib` (#33).

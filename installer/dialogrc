@@ -1,11 +1,12 @@
-# Фирменная тема диалогов VLANit (DIALOGRC).
-# Палитра бренда (GRUB/Plymouth/vlanit.com): фон #09090b, текст #F5F4F0,
-# золото #D4AA6A. В 16-цветной VGA: BLACK / WHITE / YELLOW.
+# Фирменная тема диалогов Nida (DIALOGRC).
+# Палитра бренда (тёмный UI / GRUB / Plymouth): фон #0a0a0a, текст #F6F7FA,
+# акцент зелёный #6D9B0A. В 16-цветной VGA: BLACK / WHITE / YELLOW
+# (YELLOW — ближайший аналог зелёного акцента; настоящий green в dialog нет).
 #
 # Важно: ВСЕ ключи заданы явно. Пропуск menubox_*/form_*/searchbox_*
 # даёт compiled-in defaults Debian (светлый menubox, cyan/blue) — на
 # скринах 1.3.2 серые списки и «чужие» акценты (спека installer-ui).
-# Выделение = чёрный на белом (#F5F4F0), не YELLOW как фон: в VGA
+# Выделение = чёрный на белом (#F6F7FA), не YELLOW как фон: в VGA
 # жёлтый фон = коричневый, текст плохо читается.
 # Подключается через DIALOGRC (common.sh).
 

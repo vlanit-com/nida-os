@@ -1,6 +1,6 @@
-# VLANit PBX OS — сборка установочного ISO
+# Nida OS — сборка установочного ISO
 
-.PHONY: all iso image test clean help check
+.PHONY: all iso iso-alpine image test clean help check
 
 all: iso
 
@@ -9,15 +9,26 @@ all: iso
 # пользователем приводит к rootfs с uid 1000 и неработающему sudo (полевой
 # дефект 1.2.4, см. docs/specs/1.2.9-field-fixes.md).
 iso: check image
-	docker run --rm --privileged -v "$$PWD:/build" vlanit-build:1.2 bash scripts/build.sh
+	docker run --rm --privileged -v "$$PWD:/build" nida-build:1.2 bash scripts/build.sh
 
-# build-контейнер (scripts/Dockerfile.build); 1.2 = +cargo/rustc для vlanit-tui
+# build-контейнер (scripts/Dockerfile.build); 1.2 = +cargo/rustc для nida-tui
 image:
-	docker build -q -t vlanit-build:1.2 -f scripts/Dockerfile.build scripts/ >/dev/null
+	docker build -q -t nida-build:1.2 -f scripts/Dockerfile.build scripts/ >/dev/null
+
+# Alpine-трек ISO (OpenRC + apk). Не трогает семантику make iso (Debian).
+iso-alpine: check
+	@test -f build/payload/mikopbx.tar.zst || bash scripts/pull-mikopbx.sh
+	bash scripts/alpine/build.sh
 
 # Автоматизированные тесты в QEMU/KVM
 test: check
 	bash scripts/test-qemu.sh
+
+# QEMU install для Alpine ISO (если dist/*alpine*.iso есть)
+test-alpine: check
+	@ISO=$$(ls -1 dist/Nida-OS-*-alpine-amd64.iso 2>/dev/null | tail -1); \
+	  test -n "$$ISO" || { echo "нет Alpine ISO — make iso-alpine"; exit 1; }; \
+	  NIDA_TEST_ISO="$$ISO" bash scripts/test-qemu.sh install
 
 check:
 	@command -v docker >/dev/null || { echo "ERROR: нужен docker (build host)"; exit 1; }
@@ -28,19 +39,23 @@ clean:
 	rm -rf build/rootfs build/live build/iso-staging build/initramfs
 	rm -f build/*.log dist/*.iso dist/*.sha256
 
-# чистка тестовых прогонов (оставляет 3 последних; KEEP_RUNS=N для Override)
+# чистка тестовых прогонов (оставляет 3 последних dated; KEEP_RUNS=N для Override).
+# alpine-walk_* / walk-theme_* / walk_* — shot-скрипты, не матчят 2* → удаляем все.
 clean-tests:
 	@ls -1dt build/qemu/2* 2>/dev/null | tail -n +4 | xargs -r rm -rf
-	@rm -f /tmp/vlanit-*-usb-*.raw /tmp/vlanit-*-pkg-*
+	@rm -rf build/qemu/alpine-walk_* build/qemu/walk-theme_* build/qemu/walk_*
+	@rm -f /tmp/nida-*-usb-*.raw /tmp/nida-*-pkg-*
 	@echo "тестовые прогоны очищены"
 
 help:
-	@echo "VLANit PBX OS build system"
+	@echo "Nida OS build system"
 	@echo ""
-	@echo "  make iso    — полная сборка ISO (scripts/build.sh)"
-	@echo "  make test   — тесты в QEMU/KVM (scripts/test-qemu.sh)"
-	@echo "  make clean  — очистка сборочных каталогов (не трогает payload и tools)"
+	@echo "  make iso         — полная сборка Debian ISO (scripts/build.sh)"
+	@echo "  make iso-alpine  — сборка Alpine-трек ISO (scripts/alpine/build.sh)"
+	@echo "  make test        — тесты в QEMU/KVM (scripts/test-qemu.sh)"
+	@echo "  make test-alpine — QEMU install для Alpine ISO"
+	@echo "  make clean       — очистка сборочных каталогов (не трогает payload и tools)"
 	@echo ""
 	@echo "Ключевые артефакты:"
 	@echo "  build/payload/mikopbx.tar.zst — контейнерный образ MikoPBX"
-	@echo "  dist/VLANit-PBX-1.3.3-amd64.iso — итоговый ISO"
+	@echo "  dist/Nida-OS-1.3.3-amd64.iso — итоговый ISO"

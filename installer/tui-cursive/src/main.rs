@@ -1,4 +1,4 @@
-//! VLANit installer TUI fallback (Cursive). Writes install-config.json and exits.
+//! Nida installer TUI fallback (Cursive). Writes install-config.json and exits.
 use cursive::traits::*;
 use cursive::views::{
     Dialog, EditView, LinearLayout, ListView, SelectView, TextView,
@@ -33,18 +33,18 @@ struct Draft {
 fn installer_dir() -> PathBuf {
     std::env::var("INSTALLER_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("/opt/vlanit/installer"))
+        .unwrap_or_else(|_| PathBuf::from("/opt/nida/installer"))
 }
 
 fn probe(kind: &str) -> Result<Value, String> {
-    let probe = installer_dir().join("bin/vlanit-probe");
+    let probe = installer_dir().join("bin/nida-probe");
     let out = Command::new(&probe)
         .arg(kind)
         .output()
-        .map_err(|e| format!("vlanit-probe {kind}: {e}"))?;
+        .map_err(|e| format!("nida-probe {kind}: {e}"))?;
     if !out.status.success() {
         return Err(format!(
-            "vlanit-probe {kind} failed: {}",
+            "nida-probe {kind} failed: {}",
             String::from_utf8_lossy(&out.stderr)
         ));
     }
@@ -65,7 +65,7 @@ fn select_or_first(sel: &mut SelectView<String>) {
 }
 
 fn config_path() -> PathBuf {
-    PathBuf::from("/run/vlanit/install-config.json")
+    PathBuf::from("/run/nida/install-config.json")
 }
 
 fn write_config(d: &Draft) {
@@ -79,9 +79,9 @@ fn write_config(d: &Draft) {
             "gateway": d.net_gw,
             "dns": if d.net_dns.is_empty() { "9.9.9.9" } else { &d.net_dns },
         },
-        "hostname": if d.hostname.is_empty() { "vlanit-pbx" } else { &d.hostname },
+        "hostname": if d.hostname.is_empty() { "nida-pbx" } else { &d.hostname },
         "admin": {
-            "user": if d.admin_user.is_empty() { "vlanit" } else { &d.admin_user },
+            "user": if d.admin_user.is_empty() { "nida" } else { &d.admin_user },
             "password": d.admin_pass,
         },
         "ssh_enabled": if d.ssh.is_empty() { "yes" } else { &d.ssh },
@@ -92,14 +92,14 @@ fn write_config(d: &Draft) {
             "listen_port": if d.wg_port.is_empty() { "51820" } else { &d.wg_port },
         },
         "mikopbx": {
-            "name": if d.pbx_name.is_empty() { "VLANit-PBX" } else { &d.pbx_name },
+            "name": if d.pbx_name.is_empty() { "Nida-OS" } else { &d.pbx_name },
             "web_admin_login": "admin",
             "web_admin_password": d.pbx_pass,
         },
         "confirm": "yes",
         "kernel_args": "",
     });
-    std::fs::create_dir_all("/run/vlanit").ok();
+    std::fs::create_dir_all("/run/nida").ok();
     std::fs::write(config_path(), format!("{cfg}\n")).expect("write config");
 }
 
@@ -329,7 +329,7 @@ fn screen_network(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     if isel.is_empty() {
         show_error(
             siv,
-            "Нет сетевых интерфейсов (vlanit-probe ifaces). Проверьте NIC.",
+            "Нет сетевых интерфейсов (nida-probe ifaces). Проверьте NIC.",
         );
         return;
     }
@@ -412,14 +412,14 @@ fn screen_system(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
         .child(
             "Hostname:",
             EditView::new()
-                .content("vlanit-pbx")
+                .content("nida-pbx")
                 .with_name("hostname")
                 .fixed_width(24),
         )
         .child(
             "Админ:",
             EditView::new()
-                .content("vlanit")
+                .content("nida")
                 .with_name("user")
                 .fixed_width(24),
         )
@@ -437,7 +437,7 @@ fn screen_system(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
         .child(
             "АТС имя:",
             EditView::new()
-                .content("VLANit-PBX")
+                .content("Nida-OS")
                 .with_name("pbx")
                 .fixed_width(24),
         )
@@ -611,18 +611,18 @@ fn main() {
     let draft = Arc::new(Mutex::new(Draft {
         net_mode: "dhcp".into(),
         net_dns: "9.9.9.9".into(),
-        hostname: "vlanit-pbx".into(),
-        admin_user: "vlanit".into(),
+        hostname: "nida-pbx".into(),
+        admin_user: "nida".into(),
         ssh: "yes".into(),
         timezone: "Asia/Dubai".into(),
         wg: "no".into(),
         wg_addr: "10.66.66.1/24".into(),
         wg_port: "51820".into(),
-        pbx_name: "VLANit-PBX".into(),
+        pbx_name: "Nida-OS".into(),
         ..Draft::default()
     }));
     let mut siv = cursive::default();
-    siv.set_window_title("VLANit PBX OS — установка");
+    siv.set_window_title("Nida OS — установка");
     screen_hardware(&mut siv, draft);
     siv.run();
     if !config_path().is_file() {

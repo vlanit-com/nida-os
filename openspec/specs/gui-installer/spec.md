@@ -1,7 +1,7 @@
 # gui-installer Specification
 
 ## Purpose
-Мастер установки VLANit PBX OS (HTML GUI primary, Cursive/dialog fallback):
+Мастер установки Nida OS (HTML GUI primary, Cursive/dialog fallback):
 поток экранов настройки, отдельный шаг WireGuard и выравнивание полей
 форм без JavaScript.
 ## Requirements
@@ -111,6 +111,6 @@ MUST загружаться из профиля брендинга. Активн
 
 #### Scenario: Alternate branding via env
 
-- **WHEN** задан `VLANIT_BRANDING=<name>` и каталог профиля существует
+- **WHEN** задан `NIDA_BRANDING=<name>` и каталог профиля существует
 - **THEN** GUI использует логотип и цвета этого профиля
 

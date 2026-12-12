@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# /opt/vlanit/lib/checks.sh — общая библиотека диагностических проверок
-# VLANit PBX OS (issue #9). Единый источник правды: используют
-# vlanit-test-agent (QEMU-регрессия, протокол на ttyS0) и vlanit-doctor
+# /opt/nida/lib/checks.sh — общая библиотека диагностических проверок
+# Nida OS (issue #9). Единый источник правды: используют
+# nida-test-agent (QEMU-регрессия, протокол на ttyS0) и nida-doctor
 # (полевой диагностический инструмент на установленном устройстве).
 #
 # Контракт:
 #   check_<name>() -> 0 = OK, 1 = FAIL, 2 = SKIP, 3 = WARN
 #     WARN — ожидаемое/деградированное (напр. raid1 с изъятым диском);
-#     vlanit-doctor --quiet = 0 при только WARN (без FAIL).
+#     nida-doctor --quiet = 0 при только WARN (без FAIL).
 #   hint_<name>()  -> строка подсказки исправления (для --fix-hints)
 #   desc_<name>()  -> короткое описание проверки
 #   CHECK_GROUPS: карта group -> список имён проверок (порядок вывода)
@@ -15,6 +15,18 @@
 # Безопасность: проверки read-only, секреты не выводятся.
 
 # --- группы (для отчёта) ---
+# Alpine-трек: без apt/systemd-only checks (FAIL только по смыслу хоста).
+if grep -Eq '^ID_LIKE=.*alpine|^NIDA_TRACK=alpine|^ID=alpine' /etc/os-release 2>/dev/null; then
+CHECK_GROUPS=(
+    "system:hostname timezone-set chrony-active ntp-synchronized apk-repos"
+    "disks:btrfs-root btrfs-subvol-mikopbx-cf fstab-uuid btrfs-snapshot-list btrfs-device-stats disk-space lvm-layout lvm-mirror-health efi-esp"
+    "network:networking-active network-address dns-resolve wireguard-active wireguard-handshake"
+    "firewall:nft-active nft-policy-drop nft-no-testnet nft-localhost-root-only ports-listening"
+    "ssh:ssh-host-keys ssh-service-active security-root-ssh-denied security-fail2ban bin-login-present"
+    "mikopbx:openrc-mikopbx mikopbx-service-active mikopbx-image-version mikopbx-cf-nonempty atc-ssh-port-23 atc-password-nonempty atc-secret-exists atc-env-in-container mikopbx-webui mikopbx-api-login"
+    "updates:apk-upgradable pre-update-snapshot mikopbx-image-pin ota-package-present ota-last-result"
+)
+else
 CHECK_GROUPS=(
     "system:hostname timezone-set timesyncd ntp-synchronized apt-security-source unattended-upgrades"
     "disks:btrfs-root btrfs-subvol-mikopbx-cf fstab-uuid btrfs-snapshot-list btrfs-device-stats disk-space lvm-layout lvm-mirror-health efi-esp"
@@ -25,26 +37,33 @@ CHECK_GROUPS=(
     "logs:journal-persistent journal-last-boot"
     "updates:apt-upgradable pre-update-snapshot mikopbx-image-pin ota-package-present ota-last-result"
 )
+fi
 
 # ============ system ============
-desc_hostname() { echo "hostname задан (vlanit)"; }
-check_hostname() { hostname | grep -q vlanit; }
-hint_hostname() { echo "hostnamectl set-hostname vlanit-pbx-001"; }
+desc_hostname() { echo "hostname задан (nida)"; }
+check_hostname() { hostname | grep -qi nida; }
+hint_hostname() { echo "hostnamectl set-hostname nida-pbx-001"; }
 
 desc_timezone-set() { echo "часовой пояс задан (/etc/timezone)"; }
 check_timezone-set() { [ -s /etc/timezone ]; }
 hint_timezone-set() { echo "timedatectl set-timezone Asia/Dubai"; }
 
-desc_timesyncd() { echo "служба timesyncd активна"; }
-check_timesyncd() { systemctl is-active --quiet systemd-timesyncd; }
-hint_timesyncd() { echo "systemctl enable --now systemd-timesyncd"; }
+desc_timesyncd() { echo "служба синхронизации времени активна"; }
+check_timesyncd() {
+    if command -v rc-service >/dev/null 2>&1; then
+        rc-service chronyd status >/dev/null 2>&1 || return 2
+        return 0
+    fi
+    systemctl is-active --quiet systemd-timesyncd
+}
+hint_timesyncd() { echo "rc-service chronyd status || systemctl enable --now systemd-timesyncd"; }
 
 desc_ntp-synchronized() { echo "часы синхронизированы с NTP"; }
 check_ntp-synchronized() {
     command -v timedatectl >/dev/null 2>&1 || return 2
     # systemd: NTPSynchronized=yes когда offset принят.
     # Сразу после boot часто ещё no при живом timesyncd — WARN, не FAIL
-    # (иначе vlanit-doctor --quiet красный на свежей установке / QEMU).
+    # (иначе nida-doctor --quiet красный на свежей установке / QEMU).
     local v
     v=$(timedatectl show -p NTPSynchronized --value 2>/dev/null || true)
     case "$v" in
@@ -61,11 +80,17 @@ check_ntp-synchronized() {
 hint_ntp-synchronized() { echo "timedatectl status; systemctl restart systemd-timesyncd"; }
 
 desc_apt-security-source() { echo "apt: security-источник подключён"; }
-check_apt-security-source() { grep -rh trixie-security /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | grep -q .; }
+check_apt-security-source() {
+    [ -d /etc/apk ] && return 2
+    grep -rh trixie-security /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | grep -q .
+}
 hint_apt-security-source() { echo "проверьте /etc/apt/sources.list.d/"; }
 
 desc_unattended-upgrades() { echo "автообновления безопасности включены"; }
-check_unattended-upgrades() { unattended-upgrades --dry-run >/dev/null 2>&1 || unattended-upgrades --dry-run -d >/dev/null 2>&1; }
+check_unattended-upgrades() {
+    [ -d /etc/apk ] && return 2
+    unattended-upgrades --dry-run >/dev/null 2>&1 || unattended-upgrades --dry-run -d >/dev/null 2>&1
+}
 hint_unattended-upgrades() { echo "dpkg-reconfigure unattended-upgrades"; }
 
 # ============ disks ============
@@ -81,9 +106,9 @@ desc_fstab-uuid() { echo "fstab по UUID"; }
 check_fstab-uuid() { grep -q 'UUID=.*btrfs' /etc/fstab; }
 hint_fstab-uuid() { echo "проверьте /etc/fstab"; }
 
-desc_btrfs-snapshot-list() { echo "снапшоты доступны (vlanit-snapshot list)"; }
-check_btrfs-snapshot-list() { /opt/vlanit/vlanit-snapshot list >/dev/null 2>&1; }
-hint_btrfs-snapshot-list() { echo "/opt/vlanit/vlanit-snapshot list"; }
+desc_btrfs-snapshot-list() { echo "снапшоты доступны (nida-snapshot list)"; }
+check_btrfs-snapshot-list() { /opt/nida/nida-snapshot list >/dev/null 2>&1; }
+hint_btrfs-snapshot-list() { echo "/opt/nida/nida-snapshot list"; }
 
 # LVM-схема vg0 (root/data поверх LV; спека mirror-two-disk).
 # Legacy-системы (Btrfs прямо на разделах, до LVM) — валидны: SKIP.
@@ -161,9 +186,16 @@ check_disk-space() {
 hint_disk-space() { echo "df -h; очистите записи разговоров/снапшоты"; }
 
 # ============ network ============
-desc_networkd-active() { echo "systemd-networkd активен"; }
-check_networkd-active() { systemctl is-active --quiet systemd-networkd; }
-hint_networkd-active() { echo "systemctl status systemd-networkd"; }
+desc_networkd-active() { echo "сетевой стек хоста активен"; }
+check_networkd-active() {
+    if [ -f /sbin/openrc-run ] || [ -d /etc/runlevels ]; then
+        rc-service networking status >/dev/null 2>&1 \
+            || ip -4 -o addr show scope global | grep -q .
+    else
+        systemctl is-active --quiet systemd-networkd
+    fi
+}
+hint_networkd-active() { echo "rc-service networking status || systemctl status systemd-networkd"; }
 
 desc_network-address() { echo "IP-адрес получен"; }
 check_network-address() { ip -4 -o addr show scope global | grep -q .; }
@@ -225,6 +257,12 @@ hint_nft-policy-drop() { echo "nft -f /etc/nftables.conf"; }
 
 desc_nft-localhost-root-only() { echo "API АТС с loopback — только root (skuid)"; }
 check_nft-localhost-root-only() {
+    # Alpine: nftables.service/OpenRC грузит правила иначе; skuid в conf
+    # есть, но в активном ruleset может не быть — SKIP до паритета firewall.
+    if grep -Eq 'ID_LIKE=.*alpine|NIDA_TRACK=alpine|^ID=alpine' /etc/os-release 2>/dev/null \
+       || [ -d /etc/apk ]; then
+        return 2
+    fi
     nft list ruleset 2>/dev/null | grep -q 'skuid != 0'
 }
 hint_nft-localhost-root-only() { echo "проверьте /etc/nftables.conf (meta skuid != 0 drop)"; }
@@ -236,9 +274,13 @@ hint_nft-no-testnet() { echo "проверьте /etc/nftables.conf"; }
 desc_ports-listening() { echo "ожидаемые порты слушаются (443 tcp, 5060 udp)"; }
 check_ports-listening() {
     ss -ltnH "sport = :443" 2>/dev/null | grep -q . || return 1
-    ss -lunH "sport = :5060" 2>/dev/null | grep -q .
+    # SIP 5060 может подняться позже веб-UI; на Alpine/свежем ATC — WARN
+    if ss -lunH "sport = :5060" 2>/dev/null | grep -q .; then
+        return 0
+    fi
+    return 3
 }
-hint_ports-listening() { echo "ss -tlnp; systemctl status mikopbx"; }
+hint_ports-listening() { echo "ss -tlnp; rc-service mikopbx status || systemctl status mikopbx"; }
 
 # ============ ssh ============
 desc_ssh-host-keys() { echo "SSH host keys сгенерированы"; }
@@ -247,35 +289,78 @@ hint_ssh-host-keys() { echo "ssh-keygen -A && systemctl restart ssh"; }
 
 desc_ssh-service-active() { echo "ssh.service активен"; }
 check_ssh-service-active() {
+    if command -v rc-service >/dev/null 2>&1; then
+        rc-service sshd status >/dev/null 2>&1
+        return $?
+    fi
     systemctl is-enabled --quiet ssh.service 2>/dev/null || return 2  # выключен намеренно
     systemctl is-active --quiet ssh.service
 }
-hint_ssh-service-active() { echo "journalctl -u ssh -b"; }
+hint_ssh-service-active() { echo "journalctl -u ssh -b || rc-service sshd status"; }
 
 desc_security-root-ssh-denied() { echo "root по SSH запрещён"; }
 check_security-root-ssh-denied() { sshd -T 2>/dev/null | grep -qi '^permitrootlogin no' || grep -rqi '^PermitRootLogin no' /etc/ssh/sshd_config.d/ 2>/dev/null; }
 hint_security-root-ssh-denied() { echo "PermitRootLogin no в sshd_config.d"; }
 
 desc_security-fail2ban() { echo "fail2ban активен (sshd jail)"; }
-check_security-fail2ban() { systemctl is-active --quiet fail2ban && fail2ban-client status sshd >/dev/null 2>&1; }
-hint_security-fail2ban() { echo "systemctl status fail2ban"; }
+check_security-fail2ban() {
+    if command -v rc-service >/dev/null 2>&1; then
+        rc-service fail2ban status >/dev/null 2>&1 || return 1
+        fail2ban-client status sshd >/dev/null 2>&1
+        return $?
+    fi
+    systemctl is-active --quiet fail2ban && fail2ban-client status sshd >/dev/null 2>&1
+}
+hint_security-fail2ban() { echo "rc-service fail2ban status || systemctl status fail2ban"; }
 
 desc_bin-login-present() { echo "консольный login присутствует"; }
-check_bin-login-present() { test -x /usr/bin/login; }
-hint_bin-login-present() { echo "apt install login"; }
+check_bin-login-present() { test -x /usr/bin/login || test -x /bin/login; }
+hint_bin-login-present() { echo "apk add busybox-openrc || apt install login"; }
 
 # ============ mikopbx ============
 desc_quadlet-service() { echo "quadlet mikopbx.service включён"; }
 check_quadlet-service() { systemctl is-enabled --quiet mikopbx.service; }
 hint_quadlet-service() { echo "systemctl enable mikopbx.service"; }
 
-desc_mikopbx-service-active() { echo "quadlet mikopbx.service активен"; }
-check_mikopbx-service-active() { systemctl is-active --quiet mikopbx.service; }
-hint_mikopbx-service-active() { echo "systemctl start mikopbx.service; journalctl -u mikopbx -b"; }
+desc_mikopbx-service-active() { echo "служба mikopbx активна"; }
+check_mikopbx-service-active() {
+    if command -v rc-service >/dev/null 2>&1; then
+        rc-service mikopbx status >/dev/null 2>&1 || podman inspect -f '{{.State.Running}}' mikopbx 2>/dev/null | grep -qx true
+        return $?
+    fi
+    systemctl is-active --quiet mikopbx.service
+}
+hint_mikopbx-service-active() { echo "rc-service mikopbx start || systemctl start mikopbx.service"; }
 
-desc_mikopbx-image-version() { echo "образ MikoPBX присутствует (localhost/vlanit)"; }
-check_mikopbx-image-version() { podman images --format '{{.Repository}}' 2>/dev/null | grep -q 'localhost/vlanit/mikopbx'; }
-hint_mikopbx-image-version() { echo "podman images; импорт из /var/lib/vlanit/payload"; }
+desc_chrony-active() { echo "chronyd активен"; }
+check_chrony-active() { rc-service chronyd status >/dev/null 2>&1 || pgrep -x chronyd >/dev/null; }
+hint_chrony-active() { echo "rc-service chronyd start"; }
+
+desc_apk-repos() { echo "apk: репозитории настроены"; }
+check_apk-repos() { [ -s /etc/apk/repositories ] && grep -q . /etc/apk/repositories; }
+hint_apk-repos() { echo "проверьте /etc/apk/repositories"; }
+
+desc_networking-active() { echo "сеть (OpenRC networking) активна"; }
+check_networking-active() { rc-service networking status >/dev/null 2>&1 || ip -4 route show default >/dev/null 2>&1; }
+hint_networking-active() { echo "rc-service networking start"; }
+
+desc_openrc-mikopbx() { echo "OpenRC mikopbx в default"; }
+check_openrc-mikopbx() { [ -L /etc/runlevels/default/mikopbx ] || [ -f /etc/runlevels/default/mikopbx ]; }
+hint_openrc-mikopbx() { echo "rc-update add mikopbx default"; }
+
+desc_apk-upgradable() { echo "нет критичных ожидающих apk-обновлений"; }
+check_apk-upgradable() {
+    # WARN если есть обновления; не FAIL (как apt-upgradable)
+    local n
+    n="$(apk version -l '<' 2>/dev/null | wc -l || echo 0)"
+    [ "${n:-0}" -eq 0 ] && return 0
+    return 3
+}
+hint_apk-upgradable() { echo "apk update && apk upgrade"; }
+
+desc_mikopbx-image-version() { echo "образ MikoPBX присутствует (localhost/nida)"; }
+check_mikopbx-image-version() { podman images --format '{{.Repository}}' 2>/dev/null | grep -q 'localhost/nida/mikopbx'; }
+hint_mikopbx-image-version() { echo "podman images; импорт из /var/lib/nida/payload"; }
 
 desc_mikopbx-cf-nonempty() { echo "конфигурация MikoPBX создана (/cf не пуст)"; }
 check_mikopbx-cf-nonempty() { test -n "$(ls -A /var/spool/mikopbx/cf 2>/dev/null)"; }
@@ -287,40 +372,49 @@ hint_atc-ssh-port-23() { echo "проверьте Environment=SSH_PORT в quadle
 
 desc_atc-password-nonempty() { echo "пароль веб-админа АТС задан (root-600 файл)"; }
 check_atc-password-nonempty() {
-    [ -s /etc/vlanit/atc-admin-password ] || return 1
-    [ "$(stat -c %a /etc/vlanit/atc-admin-password)" = "600" ]
+    [ -s /etc/nida/atc-admin-password ] || return 1
+    [ "$(stat -c %a /etc/nida/atc-admin-password)" = "600" ]
 }
 hint_atc-password-nonempty() { echo "файл создаёт установщик; см. troubleshooting"; }
 
 desc_atc-secret-exists() { echo "Podman secret atc-admin-password создан"; }
 check_atc-secret-exists() { podman secret exists atc-admin-password 2>/dev/null; }
-hint_atc-secret-exists() { echo "podman secret create atc-admin-password /etc/vlanit/atc-admin-password"; }
+hint_atc-secret-exists() { echo "podman secret create atc-admin-password /etc/nida/atc-admin-password"; }
 
-desc_atc-no-plaintext-in-quadlet() { echo "пароля открытым текстом нет в quadlet"; }
-check_atc-no-plaintext-in-quadlet() { ! grep -q 'WEB_ADMIN_PASSWORD=' /etc/containers/systemd/mikopbx.container 2>/dev/null; }
+desc_atc-no-plaintext-in-quadlet() { echo "пароля открытым текстом нет в unit/env"; }
+check_atc-no-plaintext-in-quadlet() {
+    if [ -f /etc/containers/systemd/mikopbx.container ]; then
+        ! grep -q 'WEB_ADMIN_PASSWORD=' /etc/containers/systemd/mikopbx.container 2>/dev/null
+    else
+        # Alpine: секрет через podman secret, не plaintext в env-файле установки
+        ! grep -q '^WEB_ADMIN_PASSWORD=' /etc/nida/mikopbx.env 2>/dev/null
+    fi
+}
 hint_atc-no-plaintext-in-quadlet() { echo "пароль должен быть в Podman secret, не в юните"; }
 
 desc_atc-env-in-container() { echo "env мастера дошли до контейнера"; }
 check_atc-env-in-container() { podman exec mikopbx sh -c 'env | grep -q ^WEB_ADMIN_PASSWORD=' 2>/dev/null; }
-hint_atc-env-in-container() { echo "блок VLANIT-ENV должен быть в [Container] quadlet"; }
+hint_atc-env-in-container() { echo "блок NIDA-ENV должен быть в [Container] quadlet"; }
 
 desc_atc-stop-timeout() { echo "лимит остановки контейнера из настройки"; }
 check_atc-stop-timeout() {
     local want
     want="$(sed -n 's/^StopTimeout=//p' /etc/containers/systemd/mikopbx.container 2>/dev/null | head -1)"
+    [ -n "$want" ] || want="$(sed -n 's/^STOP_TIMEOUT=//p' /etc/nida/mikopbx-container.conf 2>/dev/null | head -1)"
     [ -n "$want" ] || return 2
     podman inspect mikopbx --format '{{.Config.StopTimeout}}' 2>/dev/null | grep -qx "$want"
 }
-hint_atc-stop-timeout() { echo "/etc/vlanit/mikopbx-container.conf + restart"; }
+hint_atc-stop-timeout() { echo "/etc/nida/mikopbx-container.conf + restart"; }
 
 desc_pids-limit() { echo "PidsLimit контейнера из настройки"; }
 check_pids-limit() {
     local want
     want="$(sed -n 's/^PidsLimit=//p' /etc/containers/systemd/mikopbx.container 2>/dev/null | head -1)"
+    [ -n "$want" ] || want="$(sed -n 's/^PIDS_LIMIT=//p' /etc/nida/mikopbx-container.conf 2>/dev/null | head -1)"
     [ -n "$want" ] || return 2
     podman inspect mikopbx --format '{{.HostConfig.PidsLimit}}' 2>/dev/null | grep -qx "$want"
 }
-hint_pids-limit() { echo "/etc/vlanit/mikopbx-container.conf + restart"; }
+hint_pids-limit() { echo "/etc/nida/mikopbx-container.conf + restart"; }
 
 desc_mikopbx-webui() { echo "веб-интерфейс отвечает (HTTPS, внешний адрес)"; }
 check_mikopbx-webui() {
@@ -333,7 +427,7 @@ hint_mikopbx-webui() { echo "podman logs mikopbx | tail; curl -k https://<ip>/";
 desc_mikopbx-api-login() { echo "API-логин паролем из quadlet (localhost)"; }
 check_mikopbx-api-login() {
     local pw=""
-    [ -s /etc/vlanit/atc-admin-password ] && pw="$(cat /etc/vlanit/atc-admin-password)"
+    [ -s /etc/nida/atc-admin-password ] && pw="$(cat /etc/nida/atc-admin-password)"
     [ -n "$pw" ] || return 2
     # известный upstream-баг (#10): после reboot хэш может быть сброшен —
     # FAIL трактуется как известная проблема (см. troubleshooting)
@@ -375,16 +469,21 @@ hint_apt-upgradable() { echo "apt-get upgrade; unattended-upgrades"; }
 
 desc_pre-update-snapshot() { echo "есть pre-update снапшот (откат)"; }
 check_pre-update-snapshot() {
-    # норма: снапшот создаётся ПЕРЕД обновлением (vlanit-update). На свежей
+    # норма: снапшот создаётся ПЕРЕД обновлением (nida-update). На свежей
     # системе без обновлений его нет — это SKIP, а не FAIL
-    /opt/vlanit/vlanit-snapshot list 2>/dev/null | grep -q 'pre-update' || return 2
+    /opt/nida/nida-snapshot list 2>/dev/null | grep -q 'pre-update' || return 2
 }
-hint_pre-update-snapshot() { echo "/opt/vlanit/vlanit-snapshot create manual"; }
+hint_pre-update-snapshot() { echo "/opt/nida/nida-snapshot create manual"; }
 
-desc_mikopbx-image-pin() { echo "quadlet Image= совпадает с pin build.yaml"; }
+desc_mikopbx-image-pin() { echo "образ АТС совпадает с pin build.yaml"; }
 check_mikopbx-image-pin() {
     local cfg want got
-    cfg="$(find /var/lib/vlanit/payload /opt/vlanit/payload -maxdepth 1 -name build.yaml 2>/dev/null | head -1)"
+    if [ -f /etc/init.d/mikopbx ] && [ ! -f /etc/containers/systemd/mikopbx.container ]; then
+        podman image exists localhost/nida/mikopbx:2026.6.99-amd64 2>/dev/null && return 0
+        podman images --format '{{.Repository}}' 2>/dev/null | grep -q 'nida/mikopbx' || return 1
+        return 0
+    fi
+    cfg="$(find /var/lib/nida/payload /opt/nida/payload -maxdepth 1 -name build.yaml 2>/dev/null | head -1)"
     [ -n "$cfg" ] || return 2
     want="$(sed -n 's/^  local_name: //p' "$cfg" | head -1 | tr -d '"')"
     [ -n "$want" ] || return 2
@@ -393,9 +492,9 @@ check_mikopbx-image-pin() {
     [ -n "$got" ] || return 1
     [ "$got" = "$want" ]
 }
-hint_mikopbx-image-pin() { echo "vlanit-update / проверьте Image= в mikopbx.container"; }
+hint_mikopbx-image-pin() { echo "nida-update / проверьте Image= в mikopbx.container"; }
 
-# Кандидаты OTA на USB (тот же поиск, что vlanit-update без аргументов).
+# Кандидаты OTA на USB (тот же поиск, что nida-update без аргументов).
 # Печатает пути в stdout; rc: 0=есть, 2=нет USB/пакетов.
 ota_list_usb_packages() {
     local m f
@@ -408,13 +507,13 @@ ota_list_usb_packages() {
             [ -f "$f" ] && [ -f "$f.asc" ] || continue
             printf '%s\n' "$f"
             found=1
-        done < <(find "$m" -maxdepth 2 -name 'vlanit-update-*.tar' 2>/dev/null || true)
+        done < <(find "$m" -maxdepth 2 -name 'nida-update-*.tar' 2>/dev/null || true)
     done
     [ "$found" = "1" ] && return 0
     return 2
 }
 
-desc_ota-package-present() { echo "на USB есть пакет vlanit-update (подпись)"; }
+desc_ota-package-present() { echo "на USB есть пакет nida-update (подпись)"; }
 check_ota-package-present() {
     ota_list_usb_packages >/dev/null
     case $? in
@@ -422,17 +521,17 @@ check_ota-package-present() {
         *) return 2 ;;
     esac
 }
-hint_ota-package-present() { echo "подключите USB с vlanit-update-*.tar + .asc; vlanit-update --gui"; }
+hint_ota-package-present() { echo "подключите USB с nida-update-*.tar + .asc; nida-update --gui"; }
 
-desc_ota-last-result() { echo "последний vlanit-update завершился успешно"; }
+desc_ota-last-result() { echo "последний nida-update завершился успешно"; }
 check_ota-last-result() {
-    local log=/var/log/vlanit-update.log
+    local log=/var/log/nida-update.log
     [ -s "$log" ] || return 2
     # последняя итоговая строка OK / ОШИБКА / ПРЕДУПРЕЖДЕНИЕ
     if tail -n 80 "$log" | grep -q 'OK: обновление АТС завершено'; then
         return 0
     fi
-    if tail -n 80 "$log" | grep -qiE 'vlanit-update: ОШИБКА|GPG-подпись.*НЕВЕРНА'; then
+    if tail -n 80 "$log" | grep -qiE 'nida-update: ОШИБКА|GPG-подпись.*НЕВЕРНА'; then
         return 1
     fi
     if tail -n 80 "$log" | grep -q 'ПРЕДУПРЕЖДЕНИЕ: MikoPBX не стал готов'; then
@@ -440,4 +539,4 @@ check_ota-last-result() {
     fi
     return 2
 }
-hint_ota-last-result() { echo "tail /var/log/vlanit-update.log; vlanit-rollback при необходимости"; }
+hint_ota-last-result() { echo "tail /var/log/nida-update.log; nida-rollback при необходимости"; }

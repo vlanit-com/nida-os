@@ -1,4 +1,4 @@
-# Правила проекта VLANit PBX OS
+# Правила проекта Nida OS
 
 Инструкции для агента/разработчика. Always-on — этот файл. Детали по
 подсистемам: `docs/agent/` (читать по таблице ниже; **не** автозагрузка).
@@ -63,7 +63,7 @@
 ## Learned User Preferences
 
 - GUI-установщик: HTML+FB primary; Cursive TUI затем dialog — запасные;
-  `vlanit.ui=` только принудительно.
+  `nida.ui=` только принудительно.
 - UI править в `installer/gui/` / `doctor/gui/` / `update/gui/`
   (+fallback при нужде); скрины после UI; doctor и OTA-GUI — один стиль.
 - Формы: одна вертикаль полей; схемы дисков не ломать колонки.
@@ -74,38 +74,38 @@ git-ветку или одноразовый статус задачи.
 
 ## Learned Workspace Facts
 
-- Контракт установщика: `/run/vlanit/install-config.json`, `vlanit-probe`,
+- Контракт установщика: `/run/nida/install-config.json`, `nida-probe`,
   `install-run.sh`; GUI `installer/gui/`; TUI `installer/tui-cursive/`.
   Probe ifaces: не `| python3 <<` (heredoc съедает stdin) — через env
   (`IFACES_RAW`); спека `docs/specs/field-tui-disk-64.md`.
 - Экраны: `installer/screens.yaml`; брендинг: `installer/branding/<profile>/`
-  (`VLANIT_BRANDING`).
+  (`NIDA_BRANDING`).
 - OpenSpec установщика: `openspec/changes/` → archive → `openspec/specs/`.
 - `make iso` в worktree: нужен реальный `build/payload` (symlink часто
   не виден в docker-mount).
-- TUI-сборка: `scripts/build-tui.sh` → `installer/bin/vlanit-tui`
-  (хост: docker `rust:1.85-bookworm`; внутри `vlanit-build:1.2+`: apt cargo;
+- TUI-сборка: `scripts/build-tui.sh` → `installer/bin/nida-tui`
+  (хост: docker `rust:1.85-bookworm`; внутри `nida-build:1.2+`: apt cargo;
   `build.sh` hard-fail без бинаря).
 - netsurf-fb: Debian без surface `linux` → `sdl`+`SDL_VIDEODRIVER=fbcon`
   (`installer/lib/netsurf-fb.sh`: chvt/SDL_FBDEV, лог
-  `/run/vlanit/gui-netsurf.log`, grace+retry); смерть browser → fallback
+  `/run/nida/gui-netsurf.log`, grace+retry); смерть browser → fallback
   TUI/dialog. QEMU headless часто без устойчивого netsurf — виден TUI,
   primary на железе остаётся HTML.
 - Галереи UI: installer `docs/gui-installer.md` + `shots/`; doctor
   `docs/doctor-gui.md` + `shots/`; OTA `docs/update-gui.md` + `shots/`;
   установка `docs/installation.md`.
-- Doctor: CLI `rootfs/vlanit-doctor` + GUI `doctor/gui/`
-  (`vlanit-doctor --gui`); проверки в `rootfs/lib-checks.sh`;
+- Doctor: CLI `rootfs/nida-doctor` + GUI `doctor/gui/`
+  (`nida-doctor --gui`); проверки в `rootfs/lib-checks.sh`;
   pending NTP / apt-security → WARN (не FAIL); кнопка OTA →
-  `vlanit-update --gui`, иначе CLI на консоли; OTA GUI `update/gui/`
-  (токены `#0a0a0a` / `#e6b800`, как у doctor).
+  `nida-update --gui`, иначе CLI на консоли; OTA GUI `update/gui/`
+  (токены `#0a0a0a` / `#6D9B0A`, как у doctor).
 - Pin MikoPBX: `config/build.yaml` / `release-manifest.yaml`
   (`mikopbx.image`); OTA-спека `docs/specs/ota-update.md`.
 - ISO slim: `scripts/slim-rootfs.sh` (locale/doc/plymouth; из golden/live
   rootfs hooks).
 - Plymouth без железа: QEMU burst PPM / `virtio-vga` —
   `docs/specs/1.3.2-plymouth-verify.md`.
-- Часовой пояс: дефолт мастера `Asia/Dubai`; в VLANIT-ENV —
+- Часовой пояс: дефолт мастера `Asia/Dubai`; в NIDA-ENV —
   `TZ` + `PBX_TIMEZONE` (DockerCloud → `PBXTimezone` с первого старта);
-  `vlanit-atc-password-heal` при stop mikopbx → exit 0 (без degraded);
+  `nida-atc-password-heal` при stop mikopbx → exit 0 (без degraded);
   спека `docs/specs/field-tz-heal-18-45.md`.

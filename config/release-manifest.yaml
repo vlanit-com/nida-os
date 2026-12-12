@@ -1,7 +1,7 @@
-# Release Manifest VLANit PBX OS
+# Release Manifest Nida OS
 # Заполняется сборкой (scripts/50-iso.sh) и проверяется установщиком.
 distro:
-  name: VLANit PBX OS
+  name: Nida OS
   version: "1.4.7"
   installer_version: "1.0.0"
   schema_version: 1

@@ -21,9 +21,10 @@ fi
 [ -f "$CFG" ] || die "нет $CFG"
 
 # Читаем baseline/margin (PyYAML не обязателен — простой парсер output-секции).
-read -r BASELINE_MIB MARGIN_PCT < <(python3 - "$CFG" <<'PY'
+read -r BASELINE_MIB MARGIN_PCT < <(python3 - "$CFG" "$ISO" <<'PY'
 import re, sys
 text = open(sys.argv[1], encoding="utf-8").read()
+iso_name = sys.argv[2]
 # секция output: до следующего ключа верхнего уровня
 m = re.search(r"(?m)^output:\n((?:[ \t]+.*\n)*)", text)
 if not m:
@@ -36,7 +37,10 @@ def grab(key, default=None):
             raise SystemExit(f"missing output.{key}")
         return default
     return mm.group(1)
-print(grab("iso_baseline_mib"), grab("iso_size_margin_pct", "5"))
+baseline_key = "iso_baseline_mib"
+if "-alpine-" in iso_name and re.search(r"(?m)^[ \t]+iso_alpine_baseline_mib:\s*[0-9.]+", block):
+    baseline_key = "iso_alpine_baseline_mib"
+print(grab(baseline_key), grab("iso_size_margin_pct", "5"))
 PY
 ) || die "не удалось прочитать iso_baseline_mib / iso_size_margin_pct из build.yaml"
 

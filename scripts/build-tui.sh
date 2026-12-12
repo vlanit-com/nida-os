@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# scripts/build-tui.sh — сборка vlanit-tui (Cursive) → installer/bin/vlanit-tui.
-# Предпочтительно: docker rust:1.85 (хост). Внутри vlanit-build (≥1.2) —
+# scripts/build-tui.sh — сборка nida-tui (Cursive) → installer/bin/nida-tui.
+# Предпочтительно: docker rust:1.85 (хост). Внутри nida-build (≥1.2) —
 # apt cargo/rustc 1.85 (CI make iso без вложенного docker). Нет ни того
 # ни другого — пропуск (dialog fallback).
 set -Eeuo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CRATE="$PROJECT_ROOT/installer/tui-cursive"
-OUT="$PROJECT_ROOT/installer/bin/vlanit-tui"
-RUST_IMAGE="${VLANIT_RUST_IMAGE:-rust:1.85-bookworm}"
+OUT="$PROJECT_ROOT/installer/bin/nida-tui"
+RUST_IMAGE="${NIDA_RUST_IMAGE:-rust:1.85-bookworm}"
 
 build_local() {
     ( cd "$CRATE" && cargo build --release )
-    install -D -m 0755 "$CRATE/target/release/vlanit-tui" "$OUT"
+    install -D -m 0755 "$CRATE/target/release/nida-tui" "$OUT"
 }
 
 build_docker() {
@@ -22,7 +22,7 @@ build_docker() {
         -w /crate \
         "$RUST_IMAGE" \
         cargo build --release
-    install -D -m 0755 "$CRATE/target/release/vlanit-tui" "$OUT"
+    install -D -m 0755 "$CRATE/target/release/nida-tui" "$OUT"
 }
 
 mkdir -p "$CRATE/target" "$(dirname "$OUT")"

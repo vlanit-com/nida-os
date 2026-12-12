@@ -16,8 +16,8 @@ Host-side замер в `scripts/test-qemu.sh` (сценарий Т2):
 | Метрика | Как |
 |---|---|
 | `iso_mib` | `stat` релизного ISO (`dist/…`) |
-| `install_sec` | wall-clock фазы 1: старт QEMU → `VLANIT_INSTALL_DONE` |
-| `agent_sec` | wall-clock фазы 2: старт QEMU → `VLANIT_TEST_PASS`/`FAIL` |
+| `install_sec` | wall-clock фазы 1: старт QEMU → `NIDA_INSTALL_DONE` |
+| `agent_sec` | wall-clock фазы 2: старт QEMU → `NIDA_TEST_PASS`/`FAIL` |
 | `iso_to_web_sec` | старт фазы 1 → успешный `curl` hostfwd :8443 |
 
 Скрипт `scripts/perf-baseline.sh`:
@@ -42,7 +42,7 @@ Host-side замер в `scripts/test-qemu.sh` (сценарий Т2):
 ```bash
 bash scripts/perf-baseline.sh record \
   --out /tmp/perf.txt --version 1.3.2 \
-  --iso dist/VLANit-PBX-1.3.2-amd64.iso \
+  --iso dist/Nida-OS-1.3.2-amd64.iso \
   --install-sec 600 --agent-sec 400 --iso-to-web-sec 1000
 # после реального Т2: строка в docs/testing.md, файл build/qemu/<run>/perf-baseline.txt
 ```

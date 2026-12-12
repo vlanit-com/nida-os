@@ -5,7 +5,17 @@
 # -> <файл>.asc рядом).
 set -Eeuo pipefail
 
-export GNUPGHOME="${GNUPGHOME:-$HOME/.vlanit-release-gnupg}"
+# Предпочтительно ~/.nida-release-gnupg; один релиз — fallback на ~/.vlanit-release-gnupg
+if [ -z "${GNUPGHOME:-}" ]; then
+    if [ -d "$HOME/.nida-release-gnupg" ]; then
+        GNUPGHOME="$HOME/.nida-release-gnupg"
+    elif [ -d "$HOME/.vlanit-release-gnupg" ]; then
+        GNUPGHOME="$HOME/.vlanit-release-gnupg"
+    else
+        GNUPGHOME="$HOME/.nida-release-gnupg"
+    fi
+fi
+export GNUPGHOME
 # CI: приватный ключ приезжает из секрета в стандартный GNUPGHOME
 if [ -n "${RELEASE_GPG_PRIVATE_KEY:-}" ] && [ ! -d "$GNUPGHOME/private-keys-v1.d" ]; then
     mkdir -p "$GNUPGHOME"
@@ -15,7 +25,7 @@ fi
 
 [ -d "$GNUPGHOME" ] || {
     echo "gpg-release: приватный ключ релиза не найден (GNUPGHOME=$GNUPGHOME)" >&2
-    echo "  локально: GNUPGHOME=\$HOME/.vlanit-release-gnupg" >&2
+    echo "  локально: GNUPGHOME=\$HOME/.nida-release-gnupg (или legacy ~/.vlanit-release-gnupg)" >&2
     echo "  CI: задайте секрет RELEASE_GPG_PRIVATE_KEY" >&2
     exit 1
 }

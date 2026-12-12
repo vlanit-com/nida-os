@@ -1,11 +1,11 @@
-# План полевого выезда: приёмка VLANit PBX OS 1.4.1
+# План полевого выезда: приёмка Nida OS 1.4.1
 
 Для исполнителя на объекте. Issues: **#42** (первый бокс), **#49** (GUI
 на железе), **#14** (Plymouth). Эпик миграции: **#36**.
 
-ISO: [v1.4.1](https://github.com/vlanit-com/vlanit-pbx-os/releases/tag/v1.4.1)
-(`VLANit-PBX-1.4.1-amd64.iso`). Wiki: [Экраны установки](https://github.com/vlanit-com/vlanit-pbx-os/wiki/Installation-Screens),
-[Быстрый старт](https://github.com/vlanit-com/vlanit-pbx-os/wiki/Quick-Start).
+ISO: [v1.4.1](https://github.com/vlanit-com/nida-os/releases/tag/v1.4.1)
+(`Nida-OS-1.4.1-amd64.iso`). Wiki: [Экраны установки](https://github.com/vlanit-com/nida-os/wiki/Installation-Screens),
+[Быстрый старт](https://github.com/vlanit-com/nida-os/wiki/Quick-Start).
 
 Ожидаемое время: **3–5 ч** чистой работы (+ выдержка ≥24 ч отдельно).
 
@@ -15,7 +15,7 @@ ISO: [v1.4.1](https://github.com/vlanit-com/vlanit-pbx-os/releases/tag/v1.4.1)
 
 - [ ] Скачать ISO 1.4.1 + `.sha256` + `.asc`
 - [ ] `sha256sum -c …iso.sha256` и GPG
-      (`gpg --verify` с `rootfs/etc-vlanit-release.pub` из репо)
+      (`gpg --verify` с `rootfs/etc-nida-release.pub` из репо)
 - [ ] Записать USB (`dd` / Rufus DD / `write-usb.sh`)
 - [ ] Ноутбук: SSH-клиент, браузер, фотоаппарат/телефон
 - [ ] Запасной USB, HDMI/VGA-кабель, отвёртка под SSD
@@ -31,7 +31,7 @@ ISO: [v1.4.1](https://github.com/vlanit-com/vlanit-pbx-os/releases/tag/v1.4.1)
 Цель: мастер на реальном framebuffer, не только QEMU.
 
 1. Boot USB **UEFI** → GRUB «Установить … (UEFI)».
-2. **Plymouth** (#14): во время загрузки live — виден логотип VLANit?
+2. **Plymouth** (#14): во время загрузки live — виден логотип Nida?
    Фото. Если чёрный экран/текст — зафиксировать модель GPU (`lspci | grep -i vga` после).
 3. Стартовал ли **GUI** (не TUI/dialog)? Если fallback — почему
    (нет `/dev/fb0`? netsurf упал?) → в отчёт.
@@ -53,9 +53,9 @@ ISO: [v1.4.1](https://github.com/vlanit-com/vlanit-pbx-os/releases/tag/v1.4.1)
 Под админом из мастера:
 
 ```bash
-sudo vlanit-doctor --fix-hints
+sudo nida-doctor --fix-hints
 # на консоли с монитором (опционально):
-# sudo vlanit-doctor --gui
+# sudo nida-doctor --gui
 systemctl is-active mikopbx
 podman ps
 # если WG включали:
@@ -64,7 +64,7 @@ sudo wg show
 
 - [ ] SSH с ноутбука (root по SSH закрыт — ок)
 - [ ] HTTPS веб-АТС, вход паролем из мастера
-- [ ] `vlanit-doctor` — без неожиданных FAIL (WARN по degraded — только
+- [ ] `nida-doctor` — без неожиданных FAIL (WARN по degraded — только
       если диск уже изымали)
 
 ---
@@ -75,7 +75,7 @@ sudo wg show
 
 1. `sudo lvs -a -o+devices,health_status` — root/data = raid1; ESP на обоих.
 2. Выключить → **изъять диск A** → включить.
-3. Система грузится с B, АТС жива? `vlanit-doctor` может WARN — ок.
+3. Система грузится с B, АТС жива? `nida-doctor` может WARN — ок.
 4. Выключить → вернуть/заменить диск → включить → дождаться resync
    (`lvs` / `sudo lvs -a`). Время resync — в отчёт.
 5. Фото серийников дисков.
@@ -88,7 +88,7 @@ Runbook замены диска в wiki (#39) может быть ещё не г
 
 ## 4. Выдержка (можно оставить на объекте)
 
-- [ ] ≥24 ч: `vlanit-doctor --quiet` = 0 (или только ожидаемые WARN)
+- [ ] ≥24 ч: `nida-doctor --quiet` = 0 (или только ожидаемые WARN)
 - [ ] Кнопка питания: короткое / длинное — поведение как задумано
 
 Миграция данных со старого бокса (#41) и полная сверка паритета (#40) —
@@ -106,8 +106,8 @@ Runbook замены диска в wiki (#39) может быть ещё не г
 3. GUI: да/нет; Plymouth live + после reboot: да/нет + фото.  
 4. PASS/FAIL по шагам 1–3.  
 5. Фото: GRUB, 2–3 экрана GUI, завершение, `lvs`, веб-АТС.  
-6. Логи при FAIL: `/var/log/vlanit-install.log`, `journalctl -b -u mikopbx`,
-   вывод `vlanit-doctor`.  
+6. Логи при FAIL: `/var/log/nida-install.log`, `journalctl -b -u mikopbx`,
+   вывод `nida-doctor`.  
 7. Открытые косяки — списком (не чинить всё на месте без спеки).
 
 ---

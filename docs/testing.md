@@ -1,4 +1,4 @@
-# Тестирование VLANit PBX OS
+# Тестирование Nida OS
 
 ## Запуск
 
@@ -16,18 +16,18 @@ bash scripts/test-qemu.sh all
 
 Требования: `qemu-system-x86_64`, KVM (`/dev/kvm`), OVMF
 (`apt-get download ovmf && dpkg -x ovmf_*.deb tools/root`), образ
-`dist/VLANit-PBX-1.0-amd64.iso`.
+`dist/Nida-OS-1.0-amd64.iso`.
 
 Сценарии используют профиль `tests/integration/autoinstall.yaml`
-(автоустановка на /dev/vda, 64 GiB, DHCP, тест-агент `VLANIT_TEST=1`).
+(автоустановка на /dev/vda, 64 GiB, DHCP, тест-агент `NIDA_TEST=1`).
 Каждый прогон изолируется в `build/qemu/<timestamp>_<pid>/`.
 
 Механика: тестовый ISO собирается из `build/iso-staging` с подложенным
 `/autoinstall.yaml`; установка (фаза 1, с ISO) и первая загрузка
 (фаза 2, без ISO, общий NVRAM OVMF) — отдельные запуски QEMU. Тест-агент
-(`rootfs/vlanit-test-agent.sh`, активен только при `VLANIT_TEST=1` в cmdline)
-выполняет 16 проверок на устройстве и публикует `VLANIT_TEST: PASS/FAIL …`,
-`VLANIT_TEST_PASS` / `VLANIT_TEST_FAIL` на ttyS0. После успешных проверок
+(`rootfs/nida-test-agent.sh`, активен только при `NIDA_TEST=1` в cmdline)
+выполняет 16 проверок на устройстве и публикует `NIDA_TEST: PASS/FAIL …`,
+`NIDA_TEST_PASS` / `NIDA_TEST_FAIL` на ttyS0. После успешных проверок
 агент перезагружает устройство и проверяет сохранение данных и автозапуск
 MikoPBX (REBOOT_TEST_PASS).
 
@@ -35,7 +35,7 @@ MikoPBX (REBOOT_TEST_PASS).
 
 ### Прогон 2026-11-19, feature/gui-installer 1.4.0 — ВСЁ ЗЕЛЁНОЕ
 
-ISO: `dist/VLANit-PBX-1.4.0-amd64.iso` (892 МиБ). Оркестратор
+ISO: `dist/Nida-OS-1.4.0-amd64.iso` (892 МиБ). Оркестратор
 `scripts/regress-full.sh` (boot → install → offline → errors → ota →
 backup → mirror). GUI-shots: `docs/gui-installer/shots/` (пересъём
 `scripts/shot-gui-html.sh`).
@@ -76,7 +76,7 @@ initial sync, малый/полный профиль). Стенд: `test-qemu.sh
 
 | Тест | Результат |
 |---|---|
-| Т-mirror, фазы 1–2 (прогоны #6/#7, диски 64 ГиБ, продакшн-геометрия) | PASS (установка на зеркало; агент: 54 проверки, 0 FAIL — включая lvm-layout, mirror-raid1-layout, mirror-health, esp-b-present, vlanit-doctor) |
+| Т-mirror, фазы 1–2 (прогоны #6/#7, диски 64 ГиБ, продакшн-геометрия) | PASS (установка на зеркало; агент: 54 проверки, 0 FAIL — включая lvm-layout, mirror-raid1-layout, mirror-health, esp-b-present, nida-doctor) |
 | Т-mirror, фаза 3 (degraded-загрузка со второго диска) | ЧАСТИЧНО: хук local-block активирует vg0 деградированно (корень монтируется, systemd стартует — прогон #7); полный цикл с агентом — после фикса nofail не проходил из-за зависания установки (issue #43) |
 | Т-mirror, фаза 4 (замена диска, lvconvert --repair) | ОЖИДАЕТ: блок агента написан, не исполнялся (зависит от фазы 3) |
 | Т1 (regress-full, дневной прогон 16.11) | PASS |
@@ -84,7 +84,7 @@ initial sync, малый/полный профиль). Стенд: `test-qemu.sh
 
 **Дефекты, найденные и исправленные стендом (11):**
 1. Метка ESP-B 12 символов — mkfs.vfat отклоняет, set -e молча обрывал
-   установку → `VLANIT-ESPB`, команды хранилища `|| die`.
+   установку → `NIDA-ESPB`, команды хранилища `|| die`.
 2. Переполнение диска хоста = бесшумный I/O-сталл в ВМ → preflight
    ≥16 ГБ в test-qemu.sh.
 3. qcow2 write-lock между фазами → kill_qemu ждёт освобождения.
@@ -106,7 +106,7 @@ initial sync, малый/полный профиль). Стенд: `test-qemu.sh
 **~~Известная проблема~~ РАЗРЕШЕНО (issue #43):** «зависание установки» — строка комментария без `#` (set -e молча убивал установщика; stderr на tty0). Корреляция со временем суток была ложной.
 
 
-### Прогон 2026-11-15, ISO VLANit-PBX-1.2.9-amd64.iso (hotfix: цикл порядка загрузки #34)
+### Прогон 2026-11-15, ISO Nida-OS-1.2.9-amd64.iso (hotfix: цикл порядка загрузки #34)
 
 | Тест | Результат |
 |---|---|
@@ -114,11 +114,11 @@ initial sync, малый/полный профиль). Стенд: `test-qemu.sh
 
 Reboot-фаза честная: агент НЕ стартует АТС вручную (маскировал дефект
 порядка загрузки в 1.2.8). reboot-mikopbx-active и no-ordering-cycle
-PASS на обеих загрузках. Закрыт #34 (vlanit-atc-secret до mikopbx),
+PASS на обеих загрузках. Закрыт #34 (nida-atc-secret до mikopbx),
 закрыты security-фидбеки (nft skuid до lo accept; пароль исключён из
 бэкапа). Попутно: фикс 40-staging (чистка staging/live ломала ISO).
 
-### Прогон 2026-11-14 (вечер), ISO VLANit-PBX-1.2.8-amd64.iso (финальный, #9/#10/#17/#18 + безопасность)
+### Прогон 2026-11-14 (вечер), ISO Nida-OS-1.2.8-amd64.iso (финальный, #9/#10/#17/#18 + безопасность)
 
 | Тест | Результат |
 |---|---|
@@ -126,16 +126,16 @@ PASS на обеих загрузках. Закрыт #34 (vlanit-atc-secret д�
 
 Закрыты: #10 (/.dockerenv-маркер — provisioning применяет env при каждом
 старте), #17 (ExecStartPre порядок + ключи при установке, 0 падений sshd),
-#18 (TZ АТС: localtime + TZ + PBXTimezone), #9 (vlanit-doctor — проверка
+#18 (TZ АТС: localtime + TZ + PBXTimezone), #9 (nida-doctor — проверка
 агентом PASS). Безопасность: пароль в Podman secret (проверки secret/
 no-plaintext PASS), nft skuid != 0 (проверка PASS).
 
-### Прогон 2026-11-14, ISO VLANit-PBX-1.2.7-amd64.iso (ponytail-фиксы #21–#23)
+### Прогон 2026-11-14, ISO Nida-OS-1.2.7-amd64.iso (ponytail-фиксы #21–#23)
 
 | Тест | Результат |
 |---|---|
 | Т1–Т9 полный прогон | PASS (агент: 42 проверки; WARN-CHECK reboot-api-login — известный upstream-баг #10) |
-| Прогон после ponytail #24–#28 (общий vlanit_quadlet, gpg-release-common) | PASS (42 проверки) |
+| Прогон после ponytail #24–#28 (общий nida_quadlet, gpg-release-common) | PASS (42 проверки) |
 
 Ядро 6.12.117+deb13-amd64. Закрыты ponytail-issues #21–#23: фантомный
 defaults.yaml удалён (system_size_mib → installer.system_size_mib в
@@ -143,20 +143,20 @@ build.yaml), артефакты (__pycache__, .gstack) вычищены из git
 Экран 1 «Проверка оборудования» TUI (CPU/RAM/интерфейсы/режим загрузки +
 предупреждения). Остальные находки аудита — #24–#28 (бэклог).
 
-### Прогон 2026-11-13, ISO VLANit-PBX-1.2.6-amd64.iso (полевые фиксы, issue #15–#19)
+### Прогон 2026-11-13, ISO Nida-OS-1.2.6-amd64.iso (полевые фиксы, issue #15–#19)
 
 | Тест | Результат |
 |---|---|
 | Т1–Т9 полный прогон | PASS (агент: 42 проверки; WARN-CHECK reboot-api-login — известный upstream-баг #10) |
 
 Закрыты issue #15–#19 (фидбек теста 1.2.4): владение root (#1, guard сборки),
-убрано тестовое правило 10.0.2.0/24 (#2), VLANIT-ENV в [Container] quadlet
+убрано тестовое правило 10.0.2.0/24 (#2), NIDA-ENV в [Container] quadlet
 (пароль веб-админа реально доходит), StopTimeout/PidsLimit в настройке
-/etc/vlanit/mikopbx-container.conf (120 с / 8192), ssh drop-in ssh-keygen -A
+/etc/nida/mikopbx-container.conf (120 с / 8192), ssh drop-in ssh-keygen -A
 (старт без падений), часовой пояс в TUI-мастере (Europe/Moscow default).
 Спека: `docs/specs/1.2.6-field-fixes.md`.
 
-### Прогон 2026-11-13, ISO VLANit-PBX-1.2.5-amd64.iso (последнее ядро)
+### Прогон 2026-11-13, ISO Nida-OS-1.2.5-amd64.iso (последнее ядро)
 
 | Тест | Результат |
 |---|---|
@@ -169,13 +169,13 @@ resolv.conf (apt в chroot молча не резолвил), security-исто�
 symlink + cp resolv.conf, guard `--only-upgrade linux-image-amd64` с
 проверкой Installed==Candidate, явный purge старых ядер, факты с sort -V.
 
-### Прогон 2026-11-13, ISO VLANit-PBX-1.2.4-amd64.iso (system hardening)
+### Прогон 2026-11-13, ISO Nida-OS-1.2.4-amd64.iso (system hardening)
 
 | Тест | Результат |
 |---|---|
 | Т1–Т9 полный прогон | PASS (агент: 36 проверок: hardening 1.2.4 + timezone, консольный шрифт, непустой пароль АТС) |
 
-### Прогон 2026-11-13, ISO VLANit-PBX-1.2.3-amd64.iso (field fixes)
+### Прогон 2026-11-13, ISO Nida-OS-1.2.3-amd64.iso (field fixes)
 
 | Тест | Результат |
 |---|---|
@@ -183,15 +183,15 @@ symlink + cp resolv.conf, guard `--only-upgrade linux-image-amd64` с
 
 Спека: `docs/specs/1.2.3-field-fixes.md`. Известная проблема upstream (зафиксирована веб-QA 1.2.4): provisioning MikoPBX
 применяет `WEB_ADMIN_PASSWORD` по маркеру `CLOUD_INSTANCE_ID` — после перезагрузки
-хэш пароля сброшен, повторное применение пропускается. Детект: `vlanit-firstboot`
-(флаг `/var/lib/vlanit/atc-password-broken`), WARN-проверка `reboot-api-login`.
+хэш пароля сброшен, повторное применение пропускается. Детект: `nida-firstboot`
+(флаг `/var/lib/nida/atc-password-broken`), WARN-проверка `reboot-api-login`.
 См. troubleshooting.md.
 
 Запланировано 1.2.4
 (вход в систему, firewall, журналы, лимиты, питание):
 `docs/specs/1.2.4-system-hardening.md`, ADR-0003.
 
-### Прогон 2026-11-13, ISO VLANit-PBX-1.2.1-amd64.iso (USB-boot, брендинг, чистка)
+### Прогон 2026-11-13, ISO Nida-OS-1.2.1-amd64.iso (USB-boot, брендинг, чистка)
 
 | Тест | Результат |
 |---|---|
@@ -202,7 +202,7 @@ symlink + cp resolv.conf, guard `--only-upgrade linux-image-amd64` с
 | Т8 Обновление и откат | PASS |
 | Т9 Бэкап на USB (носитель 3 ГБ) | PASS |
 
-### Прогон 2026-11-12, ISO VLANit-PBX-1.2-amd64.iso (OTA, безопасность, бэкап)
+### Прогон 2026-11-12, ISO Nida-OS-1.2-amd64.iso (OTA, безопасность, бэкап)
 
 | Тест | Результат |
 |---|---|
@@ -213,7 +213,7 @@ symlink + cp resolv.conf, guard `--only-upgrade linux-image-amd64` с
 | Т8 Обновление и откат | PASS (негатив: битый пакет отклонён по GPG; снапшот pre-update; обновление; откат; версия возвращена) |
 | Т9 Бэкап на USB | PASS (бэкап; модификация данных; восстановление; сохранение после reboot) |
 
-### Прогон 2026-11-12, ISO VLANit-PBX-1.1-amd64.iso (WireGuard + брендинг)
+### Прогон 2026-11-12, ISO Nida-OS-1.1-amd64.iso (WireGuard + брендинг)
 
 | Тест | Результат |
 |---|---|
@@ -225,7 +225,7 @@ symlink + cp resolv.conf, guard `--only-upgrade linux-image-amd64` с
 | Т6 Btrfs | PASS |
 | Т7a–d Ошибки | PASS |
 
-### Прогон 2026-11-12, ISO VLANit-PBX-1.0-amd64.iso (базовый)
+### Прогон 2026-11-12, ISO Nida-OS-1.0-amd64.iso (базовый)
 
 | Тест | Результат | Подтверждение |
 |---|---|---|
@@ -240,7 +240,7 @@ symlink + cp resolv.conf, guard `--only-upgrade linux-image-amd64` с
 | Т7c повреждённый payload | PASS | отказ по SHA256 до разметки |
 | Т7d установка без NIC | PASS | установка завершена успешно |
 
-Итог агента (1.0): `RESULT PASS (16 checks)`, `VLANIT_TEST_PASS`, `REBOOT_TEST_PASS`.
+Итог агента (1.0): `RESULT PASS (16 checks)`, `NIDA_TEST_PASS`, `REBOOT_TEST_PASS`.
 Логи прогонов: `build/qemu/<run>/`, сводки `build/qemu*_t*.log`.
 
 ## Состав проверок агента (16)
@@ -261,7 +261,7 @@ WARN, не FAIL. Спека: `docs/specs/t11-performance-baseline.md`.
 <!-- T11-BASELINE-START -->
 | дата | версия | ISO МиБ | install_sec | agent_sec | iso_to_web_sec | заметка |
 |---|---|---|---|---|---|---|
-| 2026-11-18 | 1.3.1 | 786 | — | — | — | seed: размер dist/VLANit-PBX-1.3.1 до первого T2 на 1.3.2 |
+| 2026-11-18 | 1.3.1 | 786 | — | — | — | seed: размер dist/Nida-OS-1.3.1 до первого T2 на 1.3.2 |
 | 2026-11-18 | 1.3.3 | 892 | 98 | 180 | 296 | T2 QEMU web_ok=1 rundir=20261119_011140_3115370 |
 | 2026-11-19 | 1.4.0 | 892 | 78 | 175 | 271 | T2 QEMU web_ok=1 rundir=20261119_090039_3414536 |
 | 2026-11-19 | 1.4.1 | 777 | 68 | 165 | 251 | T2 QEMU web_ok=1 rundir=20261120_012319_3824154 |
@@ -272,6 +272,18 @@ WARN, не FAIL. Спека: `docs/specs/t11-performance-baseline.md`.
 | 2026-11-24 | 1.4.4 | 850 | 159 | 236 | 443 | T2 QEMU web_ok=1 rundir=20261124_220642_2352528 |
 | 2026-11-25 | 1.4.5 | 850 | 73 | 210 | 301 | T2 QEMU web_ok=1 rundir=20261125_232713_67839 |
 | 2026-11-27 | 1.4.6 | 853 | 73 | 168 | 258 | T2 QEMU web_ok=1 rundir=20261127_201549_32926 |
+| 2026-12-07 | 1.4.4 | 599 | 78 | 1801 | — | T2 QEMU web_ok=0 rundir=20261207_123446_3589990 |
+| 2026-12-07 | 1.4.4 | 599 | 78 | 166 | — | T2 QEMU web_ok=0 rundir=20261207_132153_3830883 |
+| 2026-12-07 | 1.4.4 | 599 | 73 | 171 | — | T2 QEMU web_ok=0 rundir=20261207_132741_3859198 |
+| 2026-12-07 | 1.4.4 | 599 | 88 | 171 | — | T2 QEMU web_ok=0 rundir=20261207_133825_3919607 |
+| 2026-12-08 | 1.4.4 | 600 | 78 | 165 | — | T2 QEMU web_ok=0 rundir=20261208_215128_140724 |
+| 2026-12-10 | 1.4.4 | 601 | 98 | 170 | — | T2 QEMU web_ok=0 rundir=20261210_230021_372442 |
+| 2026-12-10 | 1.4.4 | 601 | 73 | 166 | — | T2 QEMU web_ok=0 rundir=20261210_234502_413262 |
+| 2026-12-12 | 1.4.7 | 601 | 83 | 1802 | — | T2 QEMU web_ok=0 rundir=20261212_105358_1866683 |
+| 2026-12-12 | 1.4.7 | 602 | 78 | 166 | — | T2 QEMU web_ok=0 rundir=20261212_114957_1966849 |
+| 2026-12-12 | 1.4.7 | 602 | 73 | 166 | — | T2 QEMU web_ok=0 rundir=20261212_121751_2007170 |
+| 2026-12-12 | 1.4.7 | 602 | 78 | 160 | — | T2 QEMU web_ok=0 rundir=20261212_124156_2042613 |
+| 2026-12-12 | 1.4.7 | 850 | 68 | 161 | — | T2 QEMU web_ok=0 rundir=20261212_133133_2115184 |
 <!-- T11-BASELINE-END -->
 
 ## Интерактивные проверки 1.3.2 (TUI-мастер, стенд QEMU)
@@ -292,7 +304,7 @@ WARN, не FAIL. Спека: `docs/specs/t11-performance-baseline.md`.
 - installer-short-password-loop — пароль <8 символов возвращает в поле
   ввода, не обрывает установку (issue #44; факты: ver44/*-retry.png, галерея 10-11).
 - firstboot-not-delayed-by-heal — userspace загрузки без ~2,5 мин
-  ожидания vlanit-atc-password-heal, firstboot-done при первой загрузке
+  ожидания nida-atc-password-heal, firstboot-done при первой загрузке
   (issue #45; факты: userspace 1min 25s, heal в mikopbx.service.wants, firstboot-done при первой загрузке).
 - plymouth-brand-splash — фирменная заставка на загрузке live и
   установленной системы (факты — verply).
@@ -303,7 +315,7 @@ WARN, не FAIL. Спека: `docs/specs/t11-performance-baseline.md`.
 
 - gui-screens-registry — collect-экраны из `installer/screens.yaml`;
   `enabled: false` пропускает шаг; shots `docs/gui-installer/shots/`.
-- gui-branding-profile — `VLANIT_BRANDING=default` подставляет logo/
+- gui-branding-profile — `NIDA_BRANDING=default` подставляет logo/
   theme.css; переключение профиля без правки server.py.
 - installer-wg-step — отдельный экран WireGuard (GUI / Cursive / dialog);
   `wireguard.enabled` в install-config; shots 04-system без WG,

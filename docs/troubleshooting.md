@@ -3,8 +3,8 @@
 Сначала на установленном устройстве:
 
 ```bash
-sudo vlanit-doctor --fix-hints    # CLI
-sudo vlanit-doctor --gui          # консоль с монитором
+sudo nida-doctor --fix-hints    # CLI
+sudo nida-doctor --gui          # консоль с монитором
 ```
 
 Руководства: [`doctor-gui.md`](doctor-gui.md), OTA [`update-gui.md`](update-gui.md).  
@@ -14,14 +14,14 @@ sudo vlanit-doctor --gui          # консоль с монитором
 
 - Проверьте, что загрузка именно **UEFI** (в Boot Menu пункт с пометкой UEFI).
 - Перезапишите USB: `sudo bash scripts/write-usb.sh dist/...iso /dev/sdX`.
-- Пункт GRUB «режим отладки» (`VLANIT_DEBUG=1`) даёт shell в initramfs:
-  `blkid` — виден ли носитель с меткой `VLANIT_PBX_OS`.
+- Пункт GRUB «режим отладки» (`NIDA_DEBUG=1`) даёт shell в initramfs:
+  `blkid` — виден ли носитель с меткой `NIDA_OS`.
 
 ## Live-среда не находит установочный носитель
 
-- `vlanit-init` ищет метку `VLANIT_PBX_OS` на /dev/sr*, затем сканирует
+- `nida-init` ищет метку `NIDA_OS` на /dev/sr*, затем сканирует
   блочные устройства. На нестандартных контроллерах добавьте модуль ядра
-  в `live/initramfs-hook-vlanit-live` и пересоберите (`make iso`).
+  в `live/initramfs-hook-nida-live` и пересоберите (`make iso`).
 
 ## Установщик: нет подходящих дисков
 
@@ -30,7 +30,7 @@ sudo vlanit-doctor --gui          # консоль с монитором
 
 ## Проблемы сети после установки
 
-- Настройки привязаны к MAC-адресу (`/etc/systemd/network/10-vlanit.network`).
+- Настройки привязаны к MAC-адресу (`/etc/systemd/network/10-nida.network`).
 - Проверка: `networkctl status`, `journalctl -u systemd-networkd`.
 - DNS: `resolvectl status` (systemd-resolved).
 
@@ -45,15 +45,15 @@ sudo vlanit-doctor --gui          # консоль с монитором
 пароль «уже применённым» и не повторяет.
 
 **Автоматическое самолечение (с 1.2.8, issue #10):** служба
-`vlanit-atc-password-heal` на каждой загрузке проверяет логин паролем из
+`nida-atc-password-heal` на каждой загрузке проверяет логин паролем из
 quadlet и при сбросе повторно применяет его через REST v3
 (`PATCH /pbxcore/api/v3/general-settings`). Диагностика:
 
 ```bash
-systemctl status vlanit-atc-password-heal
-journalctl -u vlanit-atc-password-heal -b
+systemctl status nida-atc-password-heal
+journalctl -u nida-atc-password-heal -b
 # флаг сброса (снимается после успешного самолечения):
-ls /var/lib/vlanit/atc-password-broken 2>/dev/null
+ls /var/lib/nida/atc-password-broken 2>/dev/null
 ```
 
 Если служба не справилась — ручной обход: задать пароль заново через
@@ -63,7 +63,7 @@ ls /var/lib/vlanit/atc-password-broken 2>/dev/null
 
 - `systemctl status mikopbx` — служба Quadlet; генератор:
   `systemctl cat mikopbx.service`.
-- Образ отсутствует: `zcat /var/lib/vlanit/payload/mikopbx-*.tar.zst | podman load`.
+- Образ отсутствует: `zcat /var/lib/nida/payload/mikopbx-*.tar.zst | podman load`.
 - Веб не поднимается: `podman logs mikopbx | tail -50`; занятые порты
   (host network!): `ss -tlnp`.
 - NET_ADMIN: без capability не работают fail2ban/iptables внутри контейнера,
@@ -73,23 +73,23 @@ ls /var/lib/vlanit/atc-password-broken 2>/dev/null
 ## Btrfs / снапшоты
 
 - `findmnt /` — btrfs; `btrfs subvolume list /`.
-- `vlanit-snapshot create before-update`, `vlanit-snapshot list`.
+- `nida-snapshot create before-update`, `nida-snapshot list`.
 - Rollback: корневой subvolume переносится (mv), из снапшота создаётся
   новый — перезагрузка обязательна.
 
 ## OTA-обновления и откат
 
-- GUI: `vlanit-update --gui` — пошагово [`docs/update-gui.md`](update-gui.md).
+- GUI: `nida-update --gui` — пошагово [`docs/update-gui.md`](update-gui.md).
   Из doctor (USB-пакет): кнопка **Обновить АТС**.
-- `vlanit-update [пакет]` — CLI: USB / `--online`, GPG, compat, SHA256,
+- `nida-update [пакет]` — CLI: USB / `--online`, GPG, compat, SHA256,
   снапшот `pre-update`, apply, health MikoPBX.
-- `vlanit-rollback [снапшот]` — откат + reboot.
+- `nida-rollback [снапшот]` — откат + reboot.
 - Пакет: `scripts/build-update-package.sh` (ключ релиза вне репо).
-- Журналы: `/var/log/vlanit-update.log`, `/var/log/vlanit-backup.log`.
+- Журналы: `/var/log/nida-update.log`, `/var/log/nida-backup.log`.
 
 ## Бэкап на USB
 
-- `vlanit-backup` — останавливает MikoPBX, пишет tar.zst (cf + storage +
+- `nida-backup` — останавливает MikoPBX, пишет tar.zst (cf + storage +
   /etc) на USB, запускает контейнер обратно, проверяет health.
 - Восстановление: остановить контейнер, распаковать `data.tar.zst`
   с корня (`tar -C / --zstd -xf`), запустить контейнер.
@@ -98,7 +98,7 @@ ls /var/lib/vlanit/atc-password-broken 2>/dev/null
 
 - `journalctl -b -p err` — ошибки текущей загрузки.
 - `systemctl --failed` — упавшие юниты.
-- Первичная настройка: `journalctl -u vlanit-firstboot -b`.
+- Первичная настройка: `journalctl -u nida-firstboot -b`.
 
 ## Сборка
 

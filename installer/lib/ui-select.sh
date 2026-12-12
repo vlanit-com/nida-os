@@ -7,37 +7,41 @@ ui_gui_available() {
     # fb0 или sdl-поверхность (QEMU)
     [ -c /dev/fb0 ] && return 0
     # без fb — можно sdl, если явно разрешено
-    [ "${VLANIT_ALLOW_SDL:-0}" = "1" ] && return 0
+    [ "${NIDA_ALLOW_SDL:-0}" = "1" ] && return 0
     return 1
 }
 
 ui_cursive_available() {
-    local bin="$INSTALLER_DIR/bin/vlanit-tui"
+    local bin="$INSTALLER_DIR/bin/nida-tui"
     [ -x "$bin" ] || return 1
     return 0
 }
 
-# ui_force from cmdline: vlanit.ui=gui|tui|dialog
+# ui_force from cmdline: nida.ui=gui|tui|dialog
+# Alpine live: local.d exports NIDA_UI=dialog (cmdline может не задавать).
 ui_from_cmdline() {
     local arg
     for arg in $(cat /proc/cmdline 2>/dev/null); do
         case "$arg" in
-            vlanit.ui=*) echo "${arg#vlanit.ui=}"; return 0 ;;
+            nida.ui=*) echo "${arg#nida.ui=}"; return 0 ;;
         esac
     done
+    case "${NIDA_UI:-}" in
+        gui|tui|dialog) echo "$NIDA_UI"; return 0 ;;
+    esac
     echo ""
 }
 
 # UI_FRONTEND=gui|tui|dialog — фактический фронт после collect
 UI_FRONTEND=""
 
-# ui_collect_config — заполняет /run/vlanit/install-config.json; 0=ok
+# ui_collect_config — заполняет /run/nida/install-config.json; 0=ok
 # return 2 → вызвать dialog collect
 ui_collect_config() {
     local force mode fallback
     force="$(ui_from_cmdline)"
-    mkdir -p /run/vlanit
-    rm -f /run/vlanit/install-config.json /run/vlanit/gui-done
+    mkdir -p /run/nida
+    rm -f /run/nida/install-config.json /run/nida/gui-done
     UI_FRONTEND=""
 
     mode=""
@@ -76,7 +80,7 @@ ui_collect_config() {
             else
                 if ui_cursive_available; then
                     log "GUI fail → fallback tui"
-                    "$INSTALLER_DIR/bin/vlanit-tui" || return 1
+                    "$INSTALLER_DIR/bin/nida-tui" || return 1
                     UI_FRONTEND=tui
                 else
                     log "GUI fail → fallback dialog"
@@ -86,10 +90,10 @@ ui_collect_config() {
             ;;
         tui)
             if ! ui_cursive_available; then
-                log "vlanit-tui отсутствует — fallback dialog (#61)"
+                log "nida-tui отсутствует — fallback dialog (#61)"
                 return 2
             fi
-            "$INSTALLER_DIR/bin/vlanit-tui" || return 1
+            "$INSTALLER_DIR/bin/nida-tui" || return 1
             UI_FRONTEND=tui
             ;;
         dialog)
@@ -97,6 +101,6 @@ ui_collect_config() {
             ;;
     esac
     export UI_FRONTEND
-    [ -f /run/vlanit/install-config.json ] || return 1
+    [ -f /run/nida/install-config.json ] || return 1
     return 0
 }

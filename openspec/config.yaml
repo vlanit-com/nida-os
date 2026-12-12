@@ -2,7 +2,7 @@ schema: spec-driven
 
 # Shown to AI when creating OpenSpec artifacts (project-local).
 context: |
-  VLANit PBX OS: Debian 13 appliance ISO + installer + MikoPBX (Podman).
+  Nida OS: Debian 13 appliance ISO + installer + MikoPBX (Podman).
   Installer changes (except version bump) go through OpenSpec.
   During implementation the change under openspec/changes/<id>/ is the
   requirements source of truth. docs/specs/ is as-built / field specs.

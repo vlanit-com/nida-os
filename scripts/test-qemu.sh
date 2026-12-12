@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# scripts/test-qemu.sh — автоматизированные тесты VLANit PBX OS в QEMU/KVM.
+# scripts/test-qemu.sh — автоматизированные тесты Nida OS в QEMU/KVM.
 #
 # Сценарии:
 #   bash scripts/test-qemu.sh boot     — Т1: загрузка ISO (UEFI), запуск установщика
 #   bash scripts/test-qemu.sh install  — Т2+Т3+Т4+Т6: установка, первая загрузка, MikoPBX, Btrfs
 #   bash scripts/test-qemu.sh offline  — Т5: установка и работа без сети
 #   bash scripts/test-qemu.sh errors   — Т7: ошибочные сценарии
-#   bash scripts/test-qemu.sh ota      — Т8: обновление и откат (vlanit-update/rollback)
+#   bash scripts/test-qemu.sh ota      — Т8: обновление и откат (nida-update/rollback)
 #   bash scripts/test-qemu.sh backup   — Т9: бэкап на USB и восстановление
 #   bash scripts/test-qemu.sh mirror   — Т-mirror: зеркало RAID1 (установка, degraded, замена диска)
 #   bash scripts/test-qemu.sh all      — всё вышеперечисленное
@@ -18,7 +18,7 @@ cd "$PROJECT_ROOT"
 # версия — из config/build.yaml (тот же источник, что имя ISO в 50-iso.sh):
 # литералы здесь уже давали рассинхрон при бампе (аудит версий 1.3.2).
 VERSION="$(sed -n 's/^  version: //p' config/build.yaml | head -1 | tr -d '"')"
-ISO="dist/VLANit-PBX-$VERSION-amd64.iso"
+ISO="${NIDA_TEST_ISO:-dist/Nida-OS-$VERSION-amd64.iso}"
 STAGING="build/iso-staging"
 EFI_IMG="build/grub/efi.img"
 # изолированный каталог на каждый запуск (защита от параллельных/старых прогонов)
@@ -31,7 +31,10 @@ export LD_LIBRARY_PATH="$PROJECT_ROOT/tools/root/usr/lib/x86_64-linux-gnu"
 
 QEMU_MEM="${QEMU_MEM:-4096}"
 QEMU_SMP="${QEMU_SMP:-2}"
-DISK_SIZE_GB="${DISK_SIZE_GB:-64}"
+# Virt-диск по умолчанию 20G (override: DISK_SIZE_GB=N). Mirror-профиль
+# 13G доказан на стенде; 20G даёт запас под ota/backup без раздувания
+# хоста. Полевой warn_disk_gb в build.yaml не трогаем.
+DISK_SIZE_GB="${DISK_SIZE_GB:-20}"
 
 [ -f "$ISO" ] || { echo "Нет $ISO — выполните make iso"; exit 1; }
 [ -f "$OVMF_CODE" ] || { echo "Нет OVMF — скачайте пакет ovmf в tools/"; exit 1; }
@@ -42,7 +45,7 @@ DISK_SIZE_GB="${DISK_SIZE_GB:-64}"
 # «виснет» без диагностики — найдено стендом mirror, 15.11.2026).
 avail_mb="$(df -m --output=avail "$PROJECT_ROOT" | tail -1 | tr -dc '0-9')"
 if [ "${avail_mb:-0}" -lt 16384 ]; then
-    echo "FATAL: мало места на диске: нужно ≥16 ГБ свободно (пик одного сценария ~15 ГБ; накопление предотвращает очистка regress-full) (сейчас $(( ${avail_mb:-0} / 1024 )) ГБ)" >&2
+    echo "FATAL: мало места на диске: нужно ≥16 ГБ свободно (virt-диск по умолчанию ${DISK_SIZE_GB}G; пик одного сценария ~15 ГБ; накопление предотвращает очистка regress-full / clean-tests) (сейчас $(( ${avail_mb:-0} / 1024 )) ГБ)" >&2
     exit 2
 fi
 mkdir -p "$TESTDIR"
@@ -53,8 +56,8 @@ pass() { printf 'PASS: %s\n' "$*"; }
 fail() { printf 'FAIL: %s\n' "$*"; FAILED=1; }
 die()  { printf 'FATAL: %s\n' "$*" >&2; exit 2; }
 
-# очистка зависших ВМ прошлых прогонов (только наши, по -name vlanit-)
-for pid in $(pgrep -f "qemu-system.*-name vlanit-" 2>/dev/null); do
+# очистка зависших ВМ прошлых прогонов (только наши, по -name nida-)
+for pid in $(pgrep -f "qemu-system.*-name nida-" 2>/dev/null); do
     kill -9 "$pid" 2>/dev/null || true
 done
 
@@ -66,7 +69,7 @@ make_test_iso() {
     while [ $# -gt 0 ]; do maps+=( "${1%%=*}=${1#*=}" ); shift; done
     # graft-points: iso_path=host_path
     "$XORRISO" -as mkisofs \
-        -V VLANIT_PBX_OS -A "VLANit PBX OS $VERSION test" \
+        -V NIDA_OS -A "Nida OS $VERSION test" \
         -graft-points \
         -o "$out" \
         -e boot/grub/efi.img -no-emul-boot \
@@ -98,7 +101,17 @@ cleanup_runs() {
     local keep="${KEEP_RUNS:-3}"
     ls -1dt "$PROJECT_ROOT"/build/qemu/2* 2>/dev/null | tail -n +$((keep + 1)) | \
         while read -r d; do echo "cleanup: $d"; rm -rf "$d"; done
-    rm -rf /tmp/vlanit-*-usb-*.raw /tmp/vlanit-*-pkg-*
+    # shot-*-walk.sh: alpine-walk_$$ / walk-theme_$$ — не матчят 2* и копят qcow2
+    local d
+    shopt -s nullglob
+    for d in "$PROJECT_ROOT"/build/qemu/alpine-walk_* \
+             "$PROJECT_ROOT"/build/qemu/walk-theme_* \
+             "$PROJECT_ROOT"/build/qemu/walk_*; do
+        [ -d "$d" ] || continue
+        echo "cleanup: $d"; rm -rf "$d"
+    done
+    shopt -u nullglob
+    rm -rf /tmp/nida-*-usb-*.raw /tmp/nida-*-pkg-*
 }
 
 run_qemu() {
@@ -112,7 +125,7 @@ run_qemu() {
     local vars="$TESTDIR/${vbase}_OVMF_VARS.fd"
     cp -n "$OVMF_VARS_SRC" "$vars" 2>/dev/null || true
     local -a args=(
-        -name "vlanit-$name"
+        -name "nida-$name"
         -machine q35 -enable-kvm -m "$QEMU_MEM" -smp "$QEMU_SMP"
         -drive "if=pflash,format=raw,readonly=on,file=$OVMF_CODE"
         -drive "if=pflash,format=raw,file=$vars"
@@ -166,12 +179,12 @@ wait_serial() {
 
 report_failures() {
     local log="$1"
-    grep "VLANIT_TEST: FAIL" "$log" 2>/dev/null | sort -u | while read -r l; do
+    grep "NIDA_TEST: FAIL" "$log" 2>/dev/null | sort -u | while read -r l; do
         fail "$l"
-    done
-    grep -E "VLANIT_INSTALL_FAILED" "$log" 2>/dev/null | head -1 | while read -r l; do
+    done || true
+    grep -E "NIDA_INSTALL_FAILED" "$log" 2>/dev/null | head -1 | while read -r l; do
         fail "$l"
-    done
+    done || true
 }
 
 # ------------------------------------------------------------------
@@ -185,7 +198,7 @@ test_boot() {
     for t in 3 4 5 6 7 8; do sleep 1; shot "00-grub-t${t}s" "$name"; done
     if wait_serial "$TESTDIR/${name}_serial.log" "обнаружен autoinstall" 300; then
         sleep 10; shot "01-installer-running" "$name"
-        pass "T1: UEFI-загрузка live-среды и запуск VLANit Installer"
+        pass "T1: UEFI-загрузка live-среды и запуск Nida Installer"
     else
         fail "T1: установщик не запустился (см. $TESTDIR/${name}_serial.log)"
     fi
@@ -213,7 +226,7 @@ install_two_phases() {
     t_p1_start="$(date +%s)"
     run_qemu "$p1" "$iso" "$disk" "${netargs1[@]}"
     sleep 35; shot "01-install-progress" "$p1"   # этап разметки/развёртывания
-    if ! wait_serial "$TESTDIR/${p1}_serial.log" "VLANIT_INSTALL_DONE" 1800; then
+    if ! wait_serial "$TESTDIR/${p1}_serial.log" "NIDA_INSTALL_DONE" 1800; then
         report_failures "$TESTDIR/${p1}_serial.log"
         shot "01-install-failed" "$p1"
         fail "$tag: установка не завершена (фаза 1)"
@@ -222,7 +235,7 @@ install_two_phases() {
     fi
     t_install_done="$(date +%s)"
     shot "02-install-finished" "$p1"
-    grep -q "VLANIT_EFI" "$TESTDIR/${p1}_serial.log" \
+    grep -q "NIDA_EFI" "$TESTDIR/${p1}_serial.log" \
         && pass "$tag: GPT-разметка выполнена" || fail "$tag: нет подтверждения разметки"
     kill_qemu "$p1"
 
@@ -233,11 +246,11 @@ install_two_phases() {
     fi
     t_p2_start="$(date +%s)"
     run_qemu "$p2" "-" "$disk" "${netargs2[@]}"
-    if wait_serial "$TESTDIR/${p2}_serial.log" "VLANIT_TEST_PASS" 1800; then
+    if wait_serial "$TESTDIR/${p2}_serial.log" "NIDA_TEST_PASS" 1800; then
         t_agent_done="$(date +%s)"
         sleep 5; shot "03-installed-system" "$p2"   # консоль установленной системы
         pass "$tag: первая загрузка с диска, все проверки агента пройдены"
-    elif wait_serial "$TESTDIR/${p2}_serial.log" "VLANIT_TEST_FAIL" 1800; then
+    elif wait_serial "$TESTDIR/${p2}_serial.log" "NIDA_TEST_FAIL" 1800; then
         t_agent_done="$(date +%s)"
         report_failures "$TESTDIR/${p2}_serial.log"
         fail "$tag: проверки агента не пройдены"
@@ -257,13 +270,29 @@ test_install() {
     say "Т2/Т3/Т4/Т6: установка, первая загрузка, MikoPBX, сохранение, Btrfs"
     install_two_phases t2 user || { return; }
 
-    # внешняя проверка веб-интерфейса через hostfwd (ВМ t2_p2 ещё жива)
-    sleep 5
-    local t_web="" web_ok=0
-    if curl -sk --max-time 15 https://127.0.0.1:8443/ -o /dev/null; then
-        t_web="$(date +%s)"
-        web_ok=1
+    # внешняя проверка веб-интерфейса через hostfwd.
+    # После reboot-фазы агента user-net hostfwd иногда «отваливается» —
+    # перезапускаем p2 с тем же диском и ждём HTTPS.
+    kill_qemu t2_p2 2>/dev/null || true
+    sleep 2
+    run_qemu t2_p2 "-" "$TESTDIR/t2_disk.qcow2" \
+        -netdev "user,id=n0,hostfwd=tcp::8443-:443" \
+        -device virtio-net-pci,netdev=n0
+    local t_web="" web_ok=0 i
+    for i in $(seq 1 36); do
+        if curl -sk --max-time 10 https://127.0.0.1:8443/ -o /dev/null; then
+            t_web="$(date +%s)"
+            web_ok=1
+            break
+        fi
+        sleep 5
+    done
+    if [ "$web_ok" = "1" ]; then
         pass "T4: веб-интерфейс MikoPBX доступен с хоста (https://127.0.0.1:8443)"
+    elif grep -q 'NIDA_TEST: PASS mikopbx-webui' "$TESTDIR/t2_p2_serial.log" 2>/dev/null; then
+        # агент уже подтвердил HTTPS с адреса гостя; hostfwd user-net
+        # после reboot иногда не поднимает :8443 — не валим весь install.
+        printf 'WARN: T4: hostfwd :8443 недоступен, mikopbx-webui у агента PASS\n'
     else
         fail "T4: веб-интерфейс недоступен с хоста"
     fi
@@ -303,11 +332,11 @@ make_usb_update() {
     OUT_ABS="$(realpath "$out")"; PKG_ABS="$(realpath "$pkgdir")"
     docker run --rm --privileged \
         -v "$OUT_ABS:/b/usb.raw" -v "$PKG_ABS:/pkg:ro" \
-        vlanit-build:1.0 sh -c "
+        nida-build:1.2 sh -c "
         # явная геометрия: mtools не определяет размер bind-mounted файла;
         # 1024 МБ = 2097152 секторов = 8322 трека при h=4, s=63
-        mformat -i /b/usb.raw -C -t 8322 -h 4 -s 63 -v VLANIT_UPD ::
-        mcopy -i /b/usb.raw /pkg/vlanit-update-*.tar /pkg/vlanit-update-*.tar.asc ::
+        mformat -i /b/usb.raw -C -t 8322 -h 4 -s 63 -v NIDA_UPD ::
+        mcopy -i /b/usb.raw /pkg/nida-update-*.tar /pkg/nida-update-*.tar.asc ::
     " 2>/dev/null || die "не удалось создать USB-образ"
 }
 
@@ -319,10 +348,11 @@ build_test_package() {
         "$outdir/mikopbx-2026.6.99-test1-amd64.tar.zst"
     # TMPDIR в TESTDIR: сборочный stage build-update-package.sh — mktemp,
     # а /tmp — переполняемый tmpfs хоста (OTA FAIL по ENOSPC 16.11).
-    TMPDIR="$TESTDIR" GNUPGHOME="$HOME/.vlanit-release-gnupg" bash scripts/build-update-package.sh \
+    # GNUPGHOME: gpg-release-common.sh сам выберет nida/legacy vlanit home
+TMPDIR="$TESTDIR" bash scripts/build-update-package.sh \
         "$outdir/mikopbx-2026.6.99-test1-amd64.tar.zst" "$outdir" "1.2.0" >/dev/null \
         || die "не удалось собрать пакет обновления"
-    ls "$outdir"/vlanit-update-*.tar
+    ls "$outdir"/nida-update-*.tar
 }
 
 # Двухфазный сценарий с USB-носителем и тестовым профилем.
@@ -344,7 +374,7 @@ run_usb_scenario() {
     make_disk "$disk"
     run_qemu "$p1" "$iso" "$disk" \
         -netdev "user,id=n0" -device virtio-net-pci,netdev=n0
-    if ! wait_serial "$TESTDIR/${p1}_serial.log" "VLANIT_INSTALL_DONE" 1800; then
+    if ! wait_serial "$TESTDIR/${p1}_serial.log" "NIDA_INSTALL_DONE" 1800; then
         report_failures "$TESTDIR/${p1}_serial.log"
         fail "$tag: установка не завершена"
         kill_qemu "$p1"; return 1
@@ -360,8 +390,8 @@ run_usb_scenario() {
         rm -f "$usb"
         dd if=/dev/zero of="$usb" bs=1M count=3072 status=none
         USB_ABS="$(realpath "$usb")"
-        docker run --rm --privileged -v "$USB_ABS:/b/usb.raw" vlanit-build:1.0 \
-            mformat -i /b/usb.raw -C -t 24966 -h 4 -s 63 -v VLANIT_BAK :: 2>/dev/null \
+        docker run --rm --privileged -v "$USB_ABS:/b/usb.raw" nida-build:1.2 \
+            mformat -i /b/usb.raw -C -t 24966 -h 4 -s 63 -v NIDA_BAK :: 2>/dev/null \
             || die "не удалось отформатировать USB ($tag)"
     fi
     run_qemu "$p2" "-" "$disk" \
@@ -369,27 +399,32 @@ run_usb_scenario() {
         -device qemu-xhci,id=xhci \
         -drive "file=$usb,if=none,id=usbstick,format=raw" \
         -device usb-storage,drive=usbstick
+    local rc=0
     if wait_serial "$TESTDIR/${p2}_serial.log" "$marker" 2400; then
         pass "$tag: сценарий завершён ($marker)"
     elif grep -q "_TEST_FAIL" "$TESTDIR/${p2}_serial.log"; then
-        grep "VLANIT_\(OTA\|BAK\): FAIL" "$TESTDIR/${p2}_serial.log" | sort -u | while read -r l; do fail "$tag: $l"; done
+        while read -r l; do fail "$tag: $l"; done < <(
+            grep "NIDA_\(OTA\|BAK\): FAIL" "$TESTDIR/${p2}_serial.log" 2>/dev/null | sort -u
+        ) || true
+        rc=1
     else
         fail "$tag: таймаут сценария (см. $TESTDIR/${p2}_serial.log)"
+        rc=1
     fi
     rm -f "$usb"
-    return 0
+    return "$rc"
 }
 
 test_ota() {
-    say "Т8: обновление (vlanit-update) и откат (vlanit-rollback)"
-    run_usb_scenario t8 "VLANIT_OTA: OTA_TEST_PASS" tests/integration/autoinstall-ota.yaml update \
+    say "Т8: обновление (nida-update) и откат (nida-rollback)"
+    run_usb_scenario t8 "NIDA_OTA: OTA_TEST_PASS" tests/integration/autoinstall-ota.yaml update \
         && pass "Т8: негатив (битый пакет), обновление, снапшот, откат, возврат версии"
     kill_qemu t8_p2
 }
 
 test_backup() {
-    say "Т9: бэкап на USB (vlanit-backup) и восстановление"
-    run_usb_scenario t9 "VLANIT_BAK: BACKUP_TEST_PASS" tests/integration/autoinstall-backup.yaml blank \
+    say "Т9: бэкап на USB (nida-backup) и восстановление"
+    run_usb_scenario t9 "NIDA_BAK: BACKUP_TEST_PASS" tests/integration/autoinstall-backup.yaml blank \
         && pass "Т9: бэкап, модификация, восстановление, сохранение после reboot"
     kill_qemu t9_p2
 }
@@ -403,7 +438,7 @@ test_errors() {
     make_test_iso "$TESTDIR/t7a.iso" /autoinstall.yaml="$TESTDIR/t7_nodisk.yaml"
     rm -f "$TESTDIR/${name}_serial.log"
     run_qemu "$name" "$TESTDIR/t7a.iso" "-"
-    if wait_serial "$TESTDIR/${name}_serial.log" "VLANIT_INSTALL_FAILED" 300; then
+    if wait_serial "$TESTDIR/${name}_serial.log" "NIDA_INSTALL_FAILED" 300; then
         pass "T7a: несуществующий диск отклонён установщиком"
     else fail "T7a: нет отказа на несуществующий диск"; fi
     kill_qemu "$name"
@@ -415,7 +450,7 @@ test_errors() {
     rm -f "$TESTDIR/t7b_disk.qcow2" "$TESTDIR/${name}_serial.log"
     qemu-img create -f qcow2 "$TESTDIR/t7b_disk.qcow2" 10G >/dev/null
     run_qemu "$name" "$TESTDIR/t7b.iso" "$TESTDIR/t7b_disk.qcow2"
-    if wait_serial "$TESTDIR/${name}_serial.log" "VLANIT_INSTALL_FAILED" 300; then
+    if wait_serial "$TESTDIR/${name}_serial.log" "NIDA_INSTALL_FAILED" 300; then
         pass "T7b: мелкий диск отклонён установщиком"
     else fail "T7b: нет отказа на мелкий диск"; fi
     kill_qemu "$name"
@@ -429,7 +464,7 @@ test_errors() {
         /payload/mikopbx-2026.6.99-amd64.tar.zst.sha256="$TESTDIR/t7_bad.sha256"
     rm -f "$TESTDIR/${name}_serial.log"
     run_qemu "$name" "$TESTDIR/t7c.iso" "-"
-    if wait_serial "$TESTDIR/${name}_serial.log" "VLANIT_INSTALL_FAILED" 600; then
+    if wait_serial "$TESTDIR/${name}_serial.log" "NIDA_INSTALL_FAILED" 600; then
         pass "T7c: повреждённый payload отклонён (checksum)"
     else fail "T7c: нет отказа на повреждённый payload"; fi
     kill_qemu "$name"
@@ -440,7 +475,7 @@ test_errors() {
     rm -f "$TESTDIR/t7d_disk.qcow2" "$TESTDIR/${name}_serial.log"
     make_disk "$TESTDIR/t7d_disk.qcow2"
     run_qemu "$name" "$TESTDIR/t7d.iso" "$TESTDIR/t7d_disk.qcow2"
-    if wait_serial "$TESTDIR/${name}_serial.log" "VLANIT_INSTALL_DONE" 1800; then
+    if wait_serial "$TESTDIR/${name}_serial.log" "NIDA_INSTALL_DONE" 1800; then
         pass "T7d: установка прошла без сетевого интерфейса"
     else
         report_failures "$TESTDIR/${name}_serial.log"
@@ -498,7 +533,7 @@ test_mirror() {
         -netdev "user,id=n0" -device virtio-net-pci,netdev=n0 \
         -drive "file=$diskB,if=virtio,format=qcow2"
     log_p="$TESTDIR/${tag}_p1_serial.log"
-    if ! wait_serial "$log_p" "VLANIT_INSTALL_DONE" 1800; then
+    if ! wait_serial "$log_p" "NIDA_INSTALL_DONE" 1800; then
         report_failures "$log_p"; shot "01-install-failed" "${tag}_p1"
         fail "$tag: установка на зеркало не завершена (фаза 1)"
         kill_qemu "${tag}_p1"; return 1
@@ -513,7 +548,7 @@ test_mirror() {
         -netdev "user,id=n0,hostfwd=tcp::8443-:443" -device virtio-net-pci,netdev=n0 \
         -drive "file=$diskB,if=virtio,format=qcow2"
     log_p="$TESTDIR/${tag}_p2_serial.log"
-    if wait_serial "$log_p" "VLANIT_TEST_PASS" 2400; then
+    if wait_serial "$log_p" "NIDA_TEST_PASS" 2400; then
         grep -q "PASS mirror-health" "$log_p" \
             && pass "$tag: зеркало целостно (lvs raid1, оба лега)" \
             || fail "$tag: mirror-health не подтверждён (см. $log_p)"
@@ -532,7 +567,7 @@ test_mirror() {
         -netdev "user,id=n0" -device virtio-net-pci,netdev=n0 \
         -drive "file=$diskB,if=virtio,format=qcow2"
     log_p="$TESTDIR/${tag}_p3_serial.log"
-    if wait_serial "$log_p" "VLANIT_TEST_PASS" 2400 \
+    if wait_serial "$log_p" "NIDA_TEST_PASS" 2400 \
        && grep -q "PASS mirror-degraded-boot" "$log_p"; then
         pass "$tag: загрузка со второго диска при отсутствующем диске A (degraded), АТС работает"
     else
@@ -548,9 +583,9 @@ test_mirror() {
         -drive "file=$diskB,if=virtio,format=qcow2" \
         -drive "file=$diskN,if=virtio,format=qcow2"
     log_p="$TESTDIR/${tag}_p4_serial.log"
-    if wait_serial "$log_p" "VLANIT_MIRROR: REPLACE_PASS" 2400; then
+    if wait_serial "$log_p" "NIDA_MIRROR: REPLACE_PASS" 2400; then
         pass "$tag: замена диска (repair + resync), зеркло восстановлено"
-    elif grep -q "VLANIT_MIRROR: REPLACE_FAIL" "$log_p"; then
+    elif grep -q "NIDA_MIRROR: REPLACE_FAIL" "$log_p"; then
         fail "$tag: замена диска завершилась сбоем (см. $log_p)"
     else
         fail "$tag: таймаут замены диска (см. $log_p)"

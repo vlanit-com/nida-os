@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# unit: vlanit-probe ifaces не глотает stdin heredoc'ом (#64)
+# unit: nida-probe ifaces не глотает stdin heredoc'ом (#64)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-PROBE="$ROOT/installer/bin/vlanit-probe"
+PROBE="$ROOT/installer/bin/nida-probe"
 export INSTALLER_DIR="$ROOT/installer"
 
 # На хосте должен быть хотя бы lo; list_interfaces lo отфильтровывает —

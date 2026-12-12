@@ -1,4 +1,4 @@
-# Changelog VLANit PBX OS
+# Changelog Nida OS
 
 Формат: секция `## X.Y.Z (дата)` на релиз. Workflow build-iso при публикации
 релиза по тегу `vX.Y.Z` берёт текст секции из этого файла как описание релиза
@@ -7,32 +7,32 @@
 ## 1.4.7 (2026-11-27)
 
 - HTML GUI — primary: harden `netsurf-fb` (`chvt`, `SDL_FBDEV`, лог
-  `/run/vlanit/gui-netsurf.log`, grace ~1.2 с, один retry). Общий путь
+  `/run/nida/gui-netsurf.log`, grace ~1.2 с, один retry). Общий путь
   installer / doctor / update.
 - `ui-select`: лог `UI primary=gui; fallback=tui|dialog` и
   `GUI fail → fallback …`. Порядок без изменений: HTML → Cursive →
-  dialog; `vlanit.ui=` только принудительно.
+  dialog; `nida.ui=` только принудительно.
 - QEMU headless часто не удерживает netsurf — fallback TUI/dialog
   (спека `field-gui-tui-60-61`); на железе с `fb0` primary остаётся HTML.
 
 ## 1.4.6 (2026-11-25)
 
-- Поле #64: `vlanit-probe ifaces` — данные через `IFACES_RAW` (heredoc
+- Поле #64: `nida-probe ifaces` — данные через `IFACES_RAW` (heredoc
   больше не глотает pipe). TUI после экрана «Диск» открывает «Сеть»
   вместо «не удалось собрать параметры установки (UI)».
 - TUI: probe без panic; пустые SelectView не строятся.
 
 ## 1.4.5 (2026-11-24)
 
-- Поле #18: дефолт часового пояса мастера `Asia/Dubai`; в VLANIT-ENV —
+- Поле #18: дефолт часового пояса мастера `Asia/Dubai`; в NIDA-ENV —
   `TZ` + `PBX_TIMEZONE` (DockerCloud → `PBXTimezone` с первого старта).
-- Поле #45: `vlanit-atc-password-heal` при stop mikopbx → exit 0 (без
+- Поле #45: `nida-atc-password-heal` при stop mikopbx → exit 0 (без
   `degraded`).
 - Поле #60: Debian `netsurf-fb` без surface `linux` → `sdl` +
   `SDL_VIDEODRIVER=fbcon`; смерть browser → fallback TUI/dialog
   (installer/doctor/update).
-- Поле #61: `vlanit-build:1.2` с apt cargo/rustc; `make iso` hard-fail
-  без `vlanit-tui`; force `vlanit.ui=tui` без бинаря → dialog.
+- Поле #61: `nida-build:1.2` с apt cargo/rustc; `make iso` hard-fail
+  без `nida-tui`; force `nida.ui=tui` без бинаря → dialog.
 
 ## 1.4.4 (2026-11-22)
 
@@ -60,17 +60,17 @@
 
 ## 1.4.3 (2026-11-21)
 
-- Doctor GUI: HTML + `netsurf-fb` поверх `vlanit-doctor` (сводка,
+- Doctor GUI: HTML + `netsurf-fb` поверх `nida-doctor` (сводка,
   фильтр FAIL/WARN, группы); pending NTP/apt → WARN. Issue #56.
-- OTA GUI: `vlanit-update --gui` (пакет → YES → apply); кнопка
+- OTA GUI: `nida-update --gui` (пакет → YES → apply); кнопка
   «Обновить АТС» в doctor при USB-пакете → handoff / CLI fallback.
   Стиль как у doctor. Issue #58.
 
 ## 1.4.2 (2026-11-20)
 
 - Сборка: slim rootfs (locale `en*`/`ru*`, без doc/man; plymouth
-  `vlanit`+`text`+`details`; font `CyrSlav-DejaVu30x16`) на golden и
-  live; live-initrd `MODULES=list` + vlanit-live modules. ISO ≈777 MiB
+  `nida`+`text`+`details`; font `CyrSlav-DejaVu30x16`) на golden и
+  live; live-initrd `MODULES=list` + nida-live modules. ISO ≈777 MiB
   (было ≈892). Issues #29–#32. Guard `iso_baseline_mib: 777`.
 
 ## 1.4.1 (2026-11-19)
@@ -82,15 +82,15 @@
 ## 1.4.0 (2026-11-19)
 
 - Установщик: primary UI — HTML + `netsurf-fb`; fallback Cursive
-  (`vlanit-tui`), затем `dialog`. Реестр экранов
+  (`nida-tui`), затем `dialog`. Реестр экранов
   `installer/screens.yaml` (порядок / `enabled`); профили брендинга
-  `installer/branding/<profile>/` (`VLANIT_BRANDING`). Спека:
+  `installer/branding/<profile>/` (`NIDA_BRANDING`). Спека:
   `docs/specs/gui-installer.md`, галерея `docs/gui-installer.md`.
 - Установщик: WireGuard — отдельный шаг мастера (включить после
   установки или нет; адрес/порт). Схема JSON `wireguard.*` без
   изменений. Формы GUI: метки и поля рядом (`table.form`, NetSurf).
-- Сборка TUI: `scripts/build-tui.sh` → `installer/bin/vlanit-tui`.
-  Kernel cmdline: `vlanit.ui=gui|tui|dialog`.
+- Сборка TUI: `scripts/build-tui.sh` → `installer/bin/nida-tui`.
+  Kernel cmdline: `nida.ui=gui|tui|dialog`.
 
 ## 1.3.3 (2026-11-18)
 
@@ -119,12 +119,12 @@
 - Установщик: пароль ОС короче 8 символов и невалидный часовой пояс
   возвращают к повторному вводу вместо обрыва установки с чёрным экраном
   (issue #44, спека 1.3.2-issues-44-45).
-- Загрузка: vlanit-atc-password-heal больше не WantedBy=multi-user.target
+- Загрузка: nida-atc-password-heal больше не WantedBy=multi-user.target
   (теперь mikopbx.service) — не задерживает multi-user ~2,5 минуты на
-  медленной загрузке и не откладывает vlanit-firstboot (issue #45).
+  медленной загрузке и не откладывает nida-firstboot (issue #45).
 - Версии: строка «устанавливается только на UEFI» в мастере теперь из
   release-manifest (был литерал «1.0»); scripts/test-qemu.sh: имя ISO и
-  Application ID из build.yaml (без литералов); vlanit-doctor печатает
+  Application ID из build.yaml (без литералов); nida-doctor печатает
   версию ОС в шапке отчёта (аудит версий 1.3.2).
 
 - Установщик: экран установки — gauge-прогресс со статусами этапов и
@@ -134,7 +134,7 @@
   итерации: фоновый du по целевой ФС дважды зависал навсегда (зеркало
   и linear). Спека: docs/specs/1.3.2-installer-ui.md.
 - Установщик: фирменная тема псевдографики (installer/dialogrc: тёмный
-  фон, золотые акценты; backtitle «VLANit PBX OS <версия> — установка»)
+  фон, золотые акценты; backtitle «Nida OS <версия> — установка»)
   на всех диалогах мастера, включая gauge и экраны ошибок.
 - Диски: root-LV в процентах от usable-диска — installer.system_size_pct:
   25 вместо фиксированных 40960 МиБ; Data — остаток, минимум 8 ГиБ
@@ -173,13 +173,13 @@
 - Degraded-boot: хук local-block активирует vg0 в initramfs
   (штатная автоактивация udev работает только для полной VG); ESP
   в fstab с `nofail` — без этого загрузка уходит в emergency mode.
-- ESP-B на втором диске (метка `VLANIT-ESPB`, ≤11 символов) + UEFI-
+- ESP-B на втором диске (метка `NIDA-ESPB`, ≤11 символов) + UEFI-
   запись на оба диска (`efibootmgr` в составе системы).
-- vlanit-doctor: проверки `lvm-layout` и `lvm-mirror-health`
+- nida-doctor: проверки `lvm-layout` и `lvm-mirror-health`
   (SKIP на системах до введения LVM — старые установки валидны).
 - Установщик: минимальный размер диска выводится из конфигурации
   (раньше захардкожен 50 ГиБ); команды хранилища завершаются
-  диагностикой `VLANIT_INSTALL_FAILED`, а не молчаливым обрывом.
+  диагностикой `NIDA_INSTALL_FAILED`, а не молчаливым обрывом.
 - Тестовая инфраструктура: сценарий mirror (4 фазы: установка на
   зеркало, проверки агента, degraded-загрузка со второго диска,
   замена диска), `regress-full.sh`, unit-тест disk-lib; агент —
@@ -197,13 +197,13 @@
 ## 1.2.9 (2026-11-15)
 
 - АТС стартует после перезагрузки (issue #34): служба
-  `vlanit-atc-secret` создаёт Podman secret до старта контейнера,
+  `nida-atc-secret` создаёт Podman secret до старта контейнера,
   зависимость от firstboot убрана — systemd больше не удаляет job
   mikopbx из-за цикла порядка загрузки.
 - nftables: фильтр API АТС с loopback (только root) перенесён до
   `iifname lo accept` — раньше accept срабатывал первым и API без
   токена был открыт любому локальному пользователю.
-- Бэкап: пароль веб-админа (`/etc/vlanit/atc-admin-password`) исключён
+- Бэкап: пароль веб-админа (`/etc/nida/atc-admin-password`) исключён
   из архива /etc — после восстановления пароль ротируется автоматически.
 - Тест-агент: ручной старт АТС убран (маскировал дефекты загрузки),
   +2 проверки (atc-secret-service, no-ordering-cycle).
@@ -223,15 +223,15 @@
   `TZ` проброшены в контейнер, heal выравнивает `PBXTimezone` через
   REST v3 (time-settings).
 - Безопасность (фидбек, не issue): пароль веб-админа перенесён из quadlet
-  в Podman secret (`Secret=`, источник — `/etc/vlanit/atc-admin-password`
+  в Podman secret (`Secret=`, источник — `/etc/nida/atc-admin-password`
   0600); API АТС с loopback без токена ограничен root (`meta skuid != 0`).
-- `vlanit-doctor` (issue #9): диагностика установленной системы по
+- `nida-doctor` (issue #9): диагностика установленной системы по
   группам (система, диски/Btrfs, сеть, firewall, SSH, MikoPBX, журналы,
   обновления), вывод OK/FAIL/SKIP, `--quiet` / `--fix-hints` / `--json`,
   код возврата 0/1. Проверки агента и doctor читают одну библиотеку
-  `/opt/vlanit/lib/checks.sh`; unit-тесты tests/unit/test-doctor-lib.sh.
+  `/opt/nida/lib/checks.sh`; unit-тесты tests/unit/test-doctor-lib.sh.
 - Самолечение пароля веб-админа АТС (issue #10, обход upstream-бага
-  MikoPBX): служба `vlanit-atc-password-heal` на каждой загрузке проверяет
+  MikoPBX): служба `nida-atc-password-heal` на каждой загрузке проверяет
   логин паролем из quadlet и при сбросе применяет пароль через REST v3
   (PATCH general-settings, localhost bypass).
 - Ядро 6.12.117+deb13-amd64.
@@ -246,7 +246,7 @@
   интерфейсы, режим загрузки, предупреждения (ОЗУ < 2 ГБ и т.п.).
 - Рефакторинг по аудиту на овер-инжиниринг (issue #21–#28): удалён фантомный
   config/defaults.yaml (дефолты — в build.yaml), мёртвый код, артефакты
-  (__pycache__, .gstack) вычищены из git; общие модули vlanit_quadlet и
+  (__pycache__, .gstack) вычищены из git; общие модули nida_quadlet и
   gpg-release-common вместо дублированной логики (−~120 строк).
 - Ядро 6.12.117+deb13-amd64 (trixie-security).
 
@@ -260,11 +260,11 @@ reboot-api-login (известный upstream-баг MikoPBX, #10).
 - sudo и владение файлами: вся система root:root; guard сборки от uid/gid ≥
   1000, сборка только в build-контейнере.
 - Firewall: убрано тестовое правило 10.0.2.0/24 accept.
-- Пароль веб-админа из мастера реально доходит до MikoPBX (VLANIT-ENV в
+- Пароль веб-админа из мастера реально доходит до MikoPBX (NIDA-ENV в
   секции [Container] quadlet; Environment= из [Service] контейнеру не
   передаётся).
 - Остановка контейнера 120 с (было 10); PidsLimit 8192 — оба параметра в
-  настройке /etc/vlanit/mikopbx-container.conf.
+  настройке /etc/nida/mikopbx-container.conf.
 - ssh.service стартует без падений: drop-in генерирует host keys до старта sshd.
 - Часовой пояс спрашивается в мастере (дефолт Europe/Moscow).
 
@@ -290,20 +290,20 @@ reboot-api-login (известный upstream-баг MikoPBX, #10).
 
 ## 1.2.2 (2026-11-13)
 
-- Логотип VLANit в меню GRUB, фирменная тема Plymouth, фирменные цвета GRUB
+- Логотип Nida в меню GRUB, фирменная тема Plymouth, фирменные цвета GRUB
   установленной системы.
 
 ## 1.2.1 (2026-11-13)
 
 - **Важно для железа:** загрузка с USB-флешки (GRUB fat-модуль, usb-модули,
-  поиск носителя в initramfs). Брендинг vlanit.com, репозиторий очищен от
+  поиск носителя в initramfs). Брендинг nida.com, репозиторий очищен от
   бинарников.
 
 ## 1.2.0 (2026-11-12)
 
-- OTA-обновления (vlanit-update/vlanit-rollback, GPG-подпись пакетов),
+- OTA-обновления (nida-update/nida-rollback, GPG-подпись пакетов),
   безопасность (unattended-upgrades, запрет root по SSH, fail2ban),
-  vlanit-backup на USB, WireGuard VPN, CI workflow build-iso.
+  nida-backup на USB, WireGuard VPN, CI workflow build-iso.
 
 Релизы 1.0–1.1.x: начальная версия — установщик, Golden Image, Podman +
 MikoPBX, Btrfs-снапшоты, автономная установка, QEMU-тесты (см. git log).

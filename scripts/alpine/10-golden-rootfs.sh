@@ -1,0 +1,267 @@
+#!/usr/bin/env bash
+# Alpine-трек: Golden Image (apk + OpenRC + Podman).
+# Хост: docker. Пишет build/rootfs/alpine-golden и build/payload/golden.tar.zst.
+set -Eeuo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+BUILD_DIR="$PROJECT_ROOT/build"
+ROOTFS="$BUILD_DIR/rootfs/alpine-golden"
+PAYLOAD="$BUILD_DIR/payload"
+ALPINE_IMAGE="${NIDA_ALPINE_IMAGE:-alpine:3.21}"
+OUT_TAR="$PAYLOAD/golden.tar.zst"
+
+mkdir -p "$ROOTFS" "$PAYLOAD"
+# предыдущий прогон мог оставить root-owned дерево
+docker run --rm -v "$ROOTFS:/rootfs" "${NIDA_ALPINE_IMAGE:-alpine:3.21}" \
+    sh -c 'rm -rf /rootfs/* /rootfs/.[!.]* 2>/dev/null || true' >/dev/null
+
+log() { printf '[alpine-golden] %s\n' "$*"; }
+
+command -v docker >/dev/null || { echo "ERROR: docker"; exit 1; }
+docker info >/dev/null 2>&1 || { echo "ERROR: docker daemon"; exit 1; }
+
+log "apk bootstrap via $ALPINE_IMAGE → $ROOTFS"
+
+docker run --rm --privileged \
+    -v "$ROOTFS:/rootfs" \
+    -v "$PROJECT_ROOT:/project:ro" \
+    "$ALPINE_IMAGE" sh -c '
+set -euo pipefail
+apk update -q
+apk add --no-cache \
+    openrc busybox-openrc \
+    linux-lts linux-firmware-none mkinitfs \
+    grub grub-efi efibootmgr \
+    lvm2 btrfs-progs e2fsprogs dosfstools sgdisk util-linux blkid \
+    wireguard-tools nftables iptables \
+    podman crun conmon fuse-overlayfs iptables ip6tables \
+    openssh-server openssh-client sudo shadow \
+    bash curl ca-certificates jq zstd gpgv \
+    python3 py3-yaml \
+    tzdata kbd \
+    iproute2 iputils ethtool pciutils usbutils \
+    smartmontools dmidecode \
+    logrotate chrony \
+    dialog \
+    fail2ban fail2ban-openrc \
+    eudev udev-init-scripts \
+    openssl \
+    tar \
+    >/tmp/apk.log 2>&1 || { tail -100 /tmp/apk.log; exit 1; }
+
+# populate rootfs tree from current container FS (minus docker mounts)
+tar -C / \
+    --exclude=./rootfs \
+    --exclude=./project \
+    --exclude=./proc \
+    --exclude=./sys \
+    --exclude=./dev \
+    --exclude=./run \
+    --exclude=./tmp \
+    --exclude=./var/cache/apk \
+    --exclude=./.dockerenv \
+    -cf - . | tar -C /rootfs -xf -
+
+# OpenRC runlevels defaults
+for s in hwclock modules sysfs hostname bootmisc networking syslog chronyd \
+         udev udev-trigger udev-settle sshd nftables chronyd; do
+    if [ -f /rootfs/etc/init.d/$s ]; then
+        ln -sf /etc/init.d/$s /rootfs/etc/runlevels/boot/$s 2>/dev/null || true
+        ln -sf /etc/init.d/$s /rootfs/etc/runlevels/default/$s 2>/dev/null || true
+    fi
+done
+# sshd/nftables/chrony → default
+for s in sshd nftables chronyd; do
+    [ -f /rootfs/etc/init.d/$s ] && ln -sf /etc/init.d/$s /rootfs/etc/runlevels/default/$s
+done
+'
+
+log "overlays (docker/root)"
+DISTRO_VERSION="$(sed -n 's/^  version: //p' "$PROJECT_ROOT/config/build.yaml" | head -1 | tr -d '"')"
+sed "s/@NIDA_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/alpine/etc-motd" >"$BUILD_DIR/motd.alpine"
+
+# overlay-скрипт файлом — без ломания sh -c '...' вложенными кавычками
+cat >"$BUILD_DIR/alpine-overlay.sh" <<'EOS'
+set -euo pipefail
+P=/project
+R=/rootfs
+cp /project/rootfs/alpine/etc-os-release "$R/etc/os-release"
+cp /project/rootfs/alpine/etc-os-release "$R/usr/lib/os-release"
+sed -i "s/1\\.4\\.4/${DISTRO_VERSION}/g" "$R/etc/os-release" "$R/usr/lib/os-release"
+install -D -m 0644 "$P/rootfs/alpine/etc-issue" "$R/etc/issue"
+install -D -m 0644 "$P/rootfs/alpine/etc-issue" "$R/etc/issue.net"
+install -D -m 0644 /motd "$R/etc/motd"
+install -D -m 0644 "$P/rootfs/etc-containers-registries.conf" "$R/etc/containers/registries.conf"
+install -D -m 0644 "$P/rootfs/etc-nida-mikopbx-container.conf" "$R/etc/nida/mikopbx-container.conf"
+install -D -m 0644 "$P/rootfs/etc-nftables.conf" "$R/etc/nftables.conf"
+mkdir -p "$R/etc/ssh/sshd_config.d"
+install -D -m 0644 "$P/rootfs/etc-ssh-01-nida.conf" "$R/etc/ssh/sshd_config.d/01-nida.conf"
+grep -q sshd_config.d "$R/etc/ssh/sshd_config" 2>/dev/null || \
+  echo "Include /etc/ssh/sshd_config.d/*.conf" >>"$R/etc/ssh/sshd_config"
+install -D -m 0755 "$P/rootfs/alpine/mikopbx.openrc" "$R/etc/init.d/mikopbx"
+install -D -m 0755 "$P/rootfs/alpine/nida-firstboot.openrc" "$R/etc/init.d/nida-firstboot"
+install -D -m 0755 "$P/rootfs/alpine/nida-atc-secret.openrc" "$R/etc/init.d/nida-atc-secret"
+install -D -m 0755 "$P/rootfs/alpine/nida-atc-password-heal.openrc" "$R/etc/init.d/nida-atc-password-heal"
+install -D -m 0755 "$P/rootfs/alpine/nida-test-agent.openrc" "$R/etc/init.d/nida-test-agent"
+install -D -m 0755 "$P/rootfs/alpine/nida-ota-test.openrc" "$R/etc/init.d/nida-ota-test"
+install -D -m 0755 "$P/rootfs/alpine/nida-backup-test.openrc" "$R/etc/init.d/nida-backup-test"
+install -D -m 0755 "$P/rootfs/alpine/nida-firstboot.sh" "$R/opt/nida/nida-firstboot.sh"
+install -D -m 0755 "$P/rootfs/alpine/nida-atc-secret.sh" "$R/opt/nida/nida-atc-secret.sh"
+install -D -m 0755 "$P/rootfs/nida-atc-password-heal.sh" "$R/opt/nida/nida-atc-password-heal.sh"
+install -D -m 0755 "$P/rootfs/nida-test-agent.sh" "$R/opt/nida/nida-test-agent.sh"
+install -D -m 0755 "$P/rootfs/nida-ota-test.sh" "$R/opt/nida/nida-ota-test.sh"
+install -D -m 0755 "$P/rootfs/nida-backup-test.sh" "$R/opt/nida/nida-backup-test.sh"
+ln -sf /etc/init.d/nida-firstboot "$R/etc/runlevels/default/nida-firstboot"
+ln -sf /etc/init.d/nida-atc-secret "$R/etc/runlevels/default/nida-atc-secret"
+ln -sf /etc/init.d/mikopbx "$R/etc/runlevels/default/mikopbx"
+ln -sf /etc/init.d/nida-atc-password-heal "$R/etc/runlevels/default/nida-atc-password-heal"
+ln -sf /etc/init.d/nida-test-agent "$R/etc/runlevels/default/nida-test-agent"
+ln -sf /etc/init.d/nida-ota-test "$R/etc/runlevels/default/nida-ota-test"
+ln -sf /etc/init.d/nida-backup-test "$R/etc/runlevels/default/nida-backup-test"
+[ -f "$R/etc/init.d/fail2ban" ] && ln -sf /etc/init.d/fail2ban "$R/etc/runlevels/default/fail2ban"
+mkdir -p "$R/etc/conf.d" "$R/etc/fail2ban/jail.d"
+printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' \
+  'IMAGE_REF=localhost/nida/mikopbx:2026.6.99-amd64' >"$R/etc/conf.d/mikopbx"
+printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' >"$R/etc/conf.d/nida-atc-secret"
+printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' >"$R/etc/conf.d/nida-firstboot"
+printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' >"$R/etc/conf.d/nida-test-agent"
+install -D -m 0644 "$P/rootfs/alpine/etc-fail2ban-nida-sshd.conf" \
+  "$R/etc/fail2ban/jail.d/nida-sshd.conf"
+install -D -m 0755 "$P/snapshots/nida-update" "$R/usr/local/sbin/nida-update"
+install -D -m 0755 "$P/snapshots/nida-rollback" "$R/usr/local/sbin/nida-rollback"
+install -D -m 0755 "$P/snapshots/nida-backup" "$R/usr/local/sbin/nida-backup"
+[ -f "$P/snapshots/nida-snapshot" ] && \
+  install -D -m 0755 "$P/snapshots/nida-snapshot" "$R/usr/local/sbin/nida-snapshot" || true
+mkdir -p "$R/opt/nida/lib"
+ln -sf /usr/local/sbin/nida-snapshot "$R/opt/nida/nida-snapshot" 2>/dev/null || true
+ln -sf /usr/local/sbin/nida-update "$R/opt/nida/nida-update" 2>/dev/null || true
+install -D -m 0755 "$P/rootfs/nida-doctor" "$R/usr/local/sbin/nida-doctor"
+install -D -m 0755 "$P/rootfs/nida-doctor-gui" "$R/usr/local/sbin/nida-doctor-gui"
+install -D -m 0644 "$P/rootfs/lib-checks.sh" "$R/opt/nida/lib/checks.sh"
+# doctor GUI (#56) + OTA GUI (#58): ассеты как на Debian; runtime netsurf-fb — follow-up
+install -d -m 0755 "$R/opt/nida/doctor/static" "$R/opt/nida/doctor/templates"
+install -D -m 0755 "$P/doctor/gui/server.py" "$R/opt/nida/doctor/server.py"
+install -D -m 0755 "$P/doctor/gui/launch-gui.sh" "$R/opt/nida/doctor/launch-gui.sh"
+install -D -m 0644 "$P/doctor/gui/templates/layout.html" "$R/opt/nida/doctor/templates/layout.html"
+install -D -m 0644 "$P/doctor/gui/static/style.css" "$R/opt/nida/doctor/static/style.css"
+[ -f "$P/installer/branding/default/logo.png" ] && \
+  install -D -m 0644 "$P/installer/branding/default/logo.png" "$R/opt/nida/doctor/static/logo.png" || true
+install -d -m 0755 "$R/opt/nida/update/static"
+install -D -m 0755 "$P/update/gui/server.py" "$R/opt/nida/update/server.py"
+install -D -m 0755 "$P/update/gui/launch-gui.sh" "$R/opt/nida/update/launch-gui.sh"
+install -D -m 0644 "$P/update/gui/static/style.css" "$R/opt/nida/update/static/style.css"
+[ -f "$P/installer/branding/default/logo.png" ] && \
+  install -D -m 0644 "$P/installer/branding/default/logo.png" "$R/opt/nida/update/static/logo.png" || true
+install -D -m 0644 "$P/rootfs/etc-nida-release.pub" "$R/etc/nida/release.pub"
+install -D -m 0644 "$P/rootfs/etc-nida-update.conf" "$R/etc/nida/update.conf"
+install -d -m 0755 "$R/var/lib/nida" "$R/var/spool/mikopbx/cf" "$R/var/spool/mikopbx/storage"
+: >"$R/var/lib/nida/dockerenv"
+: >"$R/etc/nida/mikopbx.env"
+chmod 600 "$R/etc/nida/mikopbx.env"
+rm -f "$R/.dockerenv"
+mkdir -p "$R/dev" "$R/proc" "$R/sys" "$R/run" "$R/tmp" "$R/etc/network"
+cat >"$R/etc/network/interfaces" <<EOF
+auto lo
+iface lo inet loopback
+
+auto eth0
+iface eth0 inet dhcp
+EOF
+# cgroup v2 unified — иначе crun: invalid file system type on /sys/fs/cgroup
+if grep -q '^rc_cgroup_mode=' "$R/etc/rc.conf" 2>/dev/null; then
+  sed -i 's/^#\?rc_cgroup_mode=.*/rc_cgroup_mode="unified"/' "$R/etc/rc.conf"
+else
+  printf '\nrc_cgroup_mode="unified"\n' >>"$R/etc/rc.conf"
+fi
+mkdir -p "$R/etc/runlevels/sysinit"
+[ -f "$R/etc/init.d/cgroups" ] && ln -sf /etc/init.d/cgroups "$R/etc/runlevels/sysinit/cgroups"
+mkdir -p "$R/etc/containers"
+cat >"$R/etc/containers/containers.conf" <<'EOF'
+[engine]
+cgroup_manager = "cgroupfs"
+events_logger = "file"
+EOF
+# sanity
+test -f "$R/opt/nida/lib/checks.sh"
+test -x "$R/usr/local/sbin/nida-doctor"
+test ! -e "$R/.dockerenv"
+EOS
+docker run --rm \
+    -v "$ROOTFS:/rootfs" \
+    -v "$PROJECT_ROOT:/project:ro" \
+    -v "$BUILD_DIR/motd.alpine:/motd:ro" \
+    -v "$BUILD_DIR/alpine-overlay.sh:/tmp/alpine-overlay.sh:ro" \
+    -e DISTRO_VERSION="$DISTRO_VERSION" \
+    "$ALPINE_IMAGE" sh /tmp/alpine-overlay.sh
+
+# mkinitfs.conf через отдельный docker (root-owned tree; без printf '%s\n' в sh -c)
+docker run --rm -v "$ROOTFS:/rootfs" "$ALPINE_IMAGE" sh -c 'mkdir -p /rootfs/etc/mkinitfs/features.d
+cat > /rootfs/etc/mkinitfs/mkinitfs.conf <<EOF
+features="base keymap ata scsi usb virtio lvm btrfs raid"
+EOF'
+
+# пересобрать initramfs-lts с LVM/btrfs/raid (пакетный alpine initrd без sbin/lvm)
+log "mkinitfs golden (lvm+btrfs+raid)"
+cat >"$BUILD_DIR/mkinitfs-golden.sh" <<'EOS'
+set -e
+mkdir -p /rootfs/proc /rootfs/sys /rootfs/dev /rootfs/tmp /rootfs/run /rootfs/boot
+mount -t proc proc /rootfs/proc
+mount -t sysfs sys /rootfs/sys
+mount --rbind /dev /rootfs/dev
+chroot /rootfs /bin/sh -ec '
+K=$(ls /lib/modules | sort -V | tail -1)
+rm -f /boot/initramfs-lts
+mkinitfs -o /boot/initramfs-lts "$K"
+zcat /boot/initramfs-lts | cpio -t 2>/dev/null | grep -q sbin/lvm
+zcat /boot/initramfs-lts | cpio -t 2>/dev/null | grep -q sbin/btrfs
+zcat /boot/initramfs-lts | cpio -t 2>/dev/null | grep -q dm-raid
+ls -la /boot/initramfs-lts
+'
+EOS
+docker run --rm --privileged \
+    -v "$ROOTFS:/rootfs" \
+    -v "$BUILD_DIR/mkinitfs-golden.sh:/tmp/mkinitfs-golden.sh:ro" \
+    "$ALPINE_IMAGE" sh /tmp/mkinitfs-golden.sh
+
+KVER="$(ls "$ROOTFS/lib/modules" | sort -V | tail -1)"
+PODMAN_V="unknown"
+python3 - <<PY
+import json, pathlib
+path = pathlib.Path("$BUILD_DIR/facts.json")
+path.write_text(json.dumps({
+    "debian_version": "alpine",
+    "alpine_version": "3.21",
+    "kernel_version": "$KVER",
+    "podman_version": "$PODMAN_V",
+    "track": "alpine",
+}, indent=2) + "\n", encoding="utf-8")
+PY
+
+# Brand kit от root в docker (host user не пишет в root-owned rootfs)
+docker run --rm \
+    -v "$PROJECT_ROOT:/project:ro" \
+    -v "$ROOTFS:/rootfs" \
+    -v "$PROJECT_ROOT/scripts:/scripts:ro" \
+    "$ALPINE_IMAGE" sh -c '
+apk add --no-cache python3 py3-pip >/dev/null 2>&1 || true
+pip install --break-system-packages cairosvg pillow >/dev/null 2>&1 || true
+# упрощённо: скопировать kit + профили от root
+mkdir -p /rootfs/usr/share/nida/branding /rootfs/usr/share/nida/fonts \
+         /rootfs/opt/nida/installer/branding
+tar -C /project/branding/nida --owner=0 --group=0 -cf - . \
+  | tar -C /rootfs/usr/share/nida/branding -xf -
+tar -C /project/installer/branding --owner=0 --group=0 -cf - . \
+  | tar -C /rootfs/opt/nida/installer/branding -xf -
+cp -a /project/branding/nida/fonts/. /rootfs/usr/share/nida/fonts/ 2>/dev/null || true
+chown -R root:root /rootfs/usr/share/nida /rootfs/opt/nida/installer/branding
+' || log "WARN: branding kit skip (non-fatal)"
+
+log "pack $OUT_TAR"
+rm -f "$OUT_TAR"
+docker run --rm -v "$ROOTFS:/rootfs:ro" -v "$PAYLOAD:/out" "$ALPINE_IMAGE" sh -c '
+apk add --no-cache tar zstd >/dev/null
+tar -C /rootfs -cf - . | zstd -T0 -q -o /out/golden.tar.zst
+'
+( cd "$PAYLOAD" && sha256sum "golden.tar.zst" >"golden.tar.zst.sha256" )
+# host user may not own rootfs; leave as-is under build/
+log "готово: $(du -h "$OUT_TAR" | cut -f1) kernel=$KVER"

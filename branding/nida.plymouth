@@ -1,0 +1,33 @@
+[Plymouth Theme]
+Name=Nida
+Description=Nida OS — фирменная тема (логотип как animation + watermark)
+ModuleName=two-step
+
+[two-step]
+Font=DejaVu Sans 12
+TitleFont=DejaVu Sans 30
+ImageDir=/usr/share/plymouth/themes/nida
+DialogHorizontalAlignment=.5
+DialogVerticalAlignment=.382
+TitleHorizontalAlignment=.5
+TitleVerticalAlignment=.382
+HorizontalAlignment=.5
+VerticalAlignment=.5
+WatermarkHorizontalAlignment=.5
+WatermarkVerticalAlignment=.88
+Transition=none
+TransitionDuration=0.0
+BackgroundStartColor=0x09090b
+BackgroundEndColor=0x121214
+ProgressBarBackgroundColor=0x2a2a2e
+ProgressBarForegroundColor=0x6d9b0a
+MessageBelowAnimation=true
+
+[boot-up]
+UseEndAnimation=false
+
+[shutdown]
+UseEndAnimation=false
+
+[reboot]
+UseEndAnimation=false

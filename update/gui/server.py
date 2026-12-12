@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# update/gui/server.py — HTML UI для vlanit-update (issue #58).
-# Apply: VLANIT_ASSUME_YES=1 vlanit-update <pkg>. Confirm YES только здесь.
+# update/gui/server.py — HTML UI для nida-update (issue #58).
+# Apply: NIDA_ASSUME_YES=1 nida-update <pkg>. Confirm YES только здесь.
 from __future__ import annotations
 
 import html
@@ -12,11 +12,11 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parent
-STATIC = Path(os.environ.get("VLANIT_UPDATE_STATIC", str(ROOT / "static")))
-PORT = int(os.environ.get("VLANIT_UPDATE_PORT", "8767"))
-DONE_FILE = Path(os.environ.get("VLANIT_UPDATE_DONE", "/run/vlanit/update-gui-done"))
-UPDATE_BIN = os.environ.get("VLANIT_UPDATE_BIN", "vlanit-update")
-STATE_DIR = Path(os.environ.get("VLANIT_UPDATE_STATE", "/run/vlanit/update-gui"))
+STATIC = Path(os.environ.get("NIDA_UPDATE_STATIC", str(ROOT / "static")))
+PORT = int(os.environ.get("NIDA_UPDATE_PORT", "8767"))
+DONE_FILE = Path(os.environ.get("NIDA_UPDATE_DONE", "/run/nida/update-gui-done"))
+UPDATE_BIN = os.environ.get("NIDA_UPDATE_BIN", "nida-update")
+STATE_DIR = Path(os.environ.get("NIDA_UPDATE_STATE", "/run/nida/update-gui"))
 
 _lock = threading.Lock()
 _apply_proc: subprocess.Popen | None = None
@@ -30,7 +30,7 @@ def render(title: str, body: str, *, refresh_sec: int | None = None) -> bytes:
     )
     logo = ""
     if (STATIC / "logo.png").is_file():
-        logo = '<img class="brand" src="/static/logo.png" alt="VLANit">'
+        logo = '<img class="brand" src="/static/logo.png" alt="Nida">'
     doc = f"""<!DOCTYPE html>
 <html lang="ru"><head>
 <meta charset="utf-8">
@@ -49,10 +49,10 @@ def render(title: str, body: str, *, refresh_sec: int | None = None) -> bytes:
 
 
 def list_usb_packages() -> list[str]:
-    override = os.environ.get("VLANIT_OTA_PACKAGES", "").strip()
+    override = os.environ.get("NIDA_OTA_PACKAGES", "").strip()
     if override:
         return [p for p in override.split(":") if p and Path(p).is_file()]
-    env_pkg = os.environ.get("VLANIT_UPDATE_PKG", "").strip()
+    env_pkg = os.environ.get("NIDA_UPDATE_PKG", "").strip()
     if env_pkg and Path(env_pkg).is_file():
         return [env_pkg]
     try:
@@ -60,7 +60,7 @@ def list_usb_packages() -> list[str]:
             [
                 "bash",
                 "-c",
-                'source /opt/vlanit/lib/checks.sh 2>/dev/null || source "'
+                'source /opt/nida/lib/checks.sh 2>/dev/null || source "'
                 + str(ROOT.parents[1] / "rootfs/lib-checks.sh")
                 + '"; ota_list_usb_packages',
             ],
@@ -75,14 +75,14 @@ def list_usb_packages() -> list[str]:
 def page_pick(pkgs: list[str]) -> bytes:
     if not pkgs:
         body = """
-<p class="err">Пакет не найден. Подключите USB с <code>vlanit-update-*.tar</code> + <code>.asc</code>.</p>
+<p class="err">Пакет не найден. Подключите USB с <code>nida-update-*.tar</code> + <code>.asc</code>.</p>
 <p class="actions">
   <a class="btn" href="/">Повторить</a>
   <a class="btn secondary" href="/quit">Выход</a>
 </p>
-<p class="muted">CLI: <code>vlanit-update</code></p>
+<p class="muted">CLI: <code>nida-update</code></p>
 """
-        return render("VLANit обновление АТС", body)
+        return render("Nida обновление АТС", body)
     items = []
     for p in pkgs:
         items.append(
@@ -98,7 +98,7 @@ def page_pick(pkgs: list[str]) -> bytes:
 <ul class="pkgs">{"".join(items)}</ul>
 <p class="actions"><a class="btn secondary" href="/quit">Выход</a></p>
 """
-    return render("VLANit обновление АТС", body)
+    return render("Nida обновление АТС", body)
 
 
 def page_confirm(pkg: str) -> bytes:
@@ -114,14 +114,14 @@ def page_confirm(pkg: str) -> bytes:
   <p class="muted">Путь: <code>{html.escape(pkg)}</code></p>
   <p>Объём: {html.escape(size)}</p>
   <p>Будет создан снапшот <code>pre-update</code>, затем импорт образа АТС.</p>
-  <p class="muted">Откат: <code>vlanit-rollback</code></p>
+  <p class="muted">Откат: <code>nida-rollback</code></p>
 </div>
 <p class="actions">
   <a class="btn danger" href="/apply?pkg={html.escape(pkg)}&yes=1">YES — применить</a>
   <a class="btn secondary" href="/">Отмена</a>
 </p>
 """
-    return render("VLANit обновление АТС · подтверждение", body)
+    return render("Nida обновление АТС · подтверждение", body)
 
 
 def page_apply(pkg: str) -> bytes:
@@ -134,7 +134,7 @@ def page_apply(pkg: str) -> bytes:
             def _run() -> None:
                 global _apply_proc, _apply_rc, _apply_log
                 env = os.environ.copy()
-                env["VLANIT_ASSUME_YES"] = "1"
+                env["NIDA_ASSUME_YES"] = "1"
                 with open(logf, "w", encoding="utf-8") as fh:
                     proc = subprocess.Popen(
                         [UPDATE_BIN, pkg],
@@ -160,7 +160,7 @@ def page_apply(pkg: str) -> bytes:
 <p class="muted"><code>{html.escape(Path(pkg).name)}</code></p>
 <p class="actions"><a class="btn" href="/status">Статус</a></p>
 """
-            return render("VLANit обновление АТС · запуск", body, refresh_sec=2)
+            return render("Nida обновление АТС · запуск", body, refresh_sec=2)
 
     return page_status()
 
@@ -183,27 +183,27 @@ def page_status() -> bytes:
 <p class="actions"><a class="btn" href="/status">Обновить статус</a></p>
 """
         return render(
-            "VLANit обновление АТС · прогресс", body, refresh_sec=2
+            "Nida обновление АТС · прогресс", body, refresh_sec=2
         )
     if rc == 0:
         body = f"""
 <div class="card result-ok"><h2>OK</h2>
 <p>Обновление АТС завершено.</p>
-<p class="muted">Откат: <code>vlanit-rollback</code></p></div>
+<p class="muted">Откат: <code>nida-rollback</code></p></div>
 <pre class="card muted">{html.escape(log_tail[-1500:])}</pre>
 <p class="actions"><a class="btn" href="/quit">Выход</a></p>
 """
-        return render("VLANit обновление АТС · готово", body)
+        return render("Nida обновление АТС · готово", body)
     body = f"""
 <div class="card result-fail"><h2>Ошибка (код {rc})</h2>
-<p class="err">См. лог. CLI: <code>tail /var/log/vlanit-update.log</code></p></div>
+<p class="err">См. лог. CLI: <code>tail /var/log/nida-update.log</code></p></div>
 <pre class="card muted">{html.escape(log_tail[-2000:])}</pre>
 <p class="actions">
   <a class="btn" href="/">Сначала</a>
   <a class="btn secondary" href="/quit">Выход</a>
 </p>
 """
-    return render("VLANit обновление АТС · ошибка", body)
+    return render("Nida обновление АТС · ошибка", body)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -244,8 +244,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(
                 200,
                 render(
-                    "VLANit обновление АТС",
-                    '<p class="muted">Можно закрыть. CLI: <code>vlanit-update</code></p>',
+                    "Nida обновление АТС",
+                    '<p class="muted">Можно закрыть. CLI: <code>nida-update</code></p>',
                 ),
             )
             return
@@ -282,7 +282,7 @@ def main() -> None:
     if DONE_FILE.exists():
         DONE_FILE.unlink()
     httpd = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    print(f"vlanit-update-gui: http://127.0.0.1:{PORT}/", flush=True)
+    print(f"nida-update-gui: http://127.0.0.1:{PORT}/", flush=True)
     httpd.serve_forever()
 
 

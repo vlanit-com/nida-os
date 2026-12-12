@@ -1,22 +1,22 @@
 # Профиль автоматической установки для QEMU-тестов (tests/integration).
 # НЕ использовать на реальном железе: подтверждение заменено confirm: yes.
 disk: /dev/vda
-hostname: vlanit-pbx-test
+hostname: nida-pbx-test
 timezone: UTC
-kernel_args: "VLANIT_TEST=backup console=ttyS0,115200 console=tty0"
+kernel_args: "NIDA_TEST=backup console=ttyS0,115200 console=tty0"
 
 network:
   mode: dhcp
 
 admin:
-  user: vlanit
-  password: "vlanit-test-pass-123"
+  user: nida
+  password: "nida-test-pass-123"
 
 ssh:
   enabled: true
 
 mikopbx:
-  name: VLANit-Test
+  name: Nida-Test
   web_admin_login: admin
   web_admin_password: "admin12345"
 

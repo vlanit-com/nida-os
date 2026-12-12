@@ -40,7 +40,7 @@ install_ensure_pbx_password() {
 
 # install_run_stages — разметка, deploy, bootloader, …
 install_run_stages() {
-    local progress_file="${PROGRESS_FILE:-/run/vlanit/progress.json}"
+    local progress_file="${PROGRESS_FILE:-/run/nida/progress.json}"
     mkdir -p "$(dirname "$progress_file")"
     log "=== начало установки на $TARGET_DISK ==="
 
@@ -48,9 +48,9 @@ install_run_stages() {
     : "${PROGRESS_UI:=dialog}"
     if [ -n "${AUTOMODE:-}" ]; then
         PROGRESS_UI=none
-        echo "VLANit Installer — журнал: $LOG_FILE"
+        echo "Nida Installer — журнал: $LOG_FILE"
     elif [ "$PROGRESS_UI" = "dialog" ]; then
-        progress_begin "Установка VLANit PBX OS"
+        progress_begin "Установка Nida OS"
     else
         PROGRESS_START="$(date +%s)"
         progress_init_calibration
@@ -112,7 +112,7 @@ install_run_stages() {
 
     stage_finalize() {
         post_install_report "$TARGET_DISK"
-        mount -o subvolid=5 LABEL=vlanit-system /mnt 2>/dev/null && {
+        mount -o subvolid=5 LABEL=nida-system /mnt 2>/dev/null && {
             btrfs subvolume snapshot -r /mnt/@ /mnt/@snapshots/post-install-@ 2>/dev/null || true
             umount /mnt
         } || true
@@ -143,11 +143,19 @@ install_finish_text() {
     [ -n "$IP_ADDR" ] || IP_ADDR="<адрес будет назначен при загрузке>"
     podman_v="$(yaml_get "$PAYLOAD/release-manifest.yaml" podman "")"
     [ -n "$podman_v" ] || podman_v="(в образе)"
-    local ver
+    local ver os_line alpine_v
     ver="$(yaml_get "$PAYLOAD/release-manifest.yaml" distro.version 1.0)"
+    if is_alpine_root; then
+        alpine_v=""
+        [ -s /etc/alpine-release ] && alpine_v="$(cut -d. -f1-2 /etc/alpine-release)"
+        [ -n "$alpine_v" ] || alpine_v="3.21"
+        os_line="Alpine: $alpine_v"
+    else
+        os_line="Debian: $(yaml_get "$PAYLOAD/release-manifest.yaml" debian.version 13)"
+    fi
     local text
-    text="VLANit PBX OS $ver
-Debian: $(yaml_get "$PAYLOAD/release-manifest.yaml" debian.version 13)
+    text="Nida OS $ver
+$os_line
 Podman: $podman_v
 MikoPBX: 2026.6.99
 Hostname: $SYS_HOSTNAME

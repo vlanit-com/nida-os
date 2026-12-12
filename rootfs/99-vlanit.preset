@@ -1,7 +1,0 @@
-# VLANit: авто-активация служб после установки
-enable vlanit-firstboot.service
-enable vlanit-atc-password-heal.service
-enable vlanit-atc-secret.service
-enable ssh.service
-enable systemd-networkd.service
-enable systemd-resolved.service

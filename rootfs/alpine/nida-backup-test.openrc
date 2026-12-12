@@ -1,0 +1,18 @@
+#!/sbin/openrc-run
+# QEMU-only: kernel cmdline NIDA_TEST=backup
+description="Nida backup test (QEMU)"
+
+depend() {
+	need localmount net
+	after mikopbx nida-firstboot
+}
+
+start() {
+	ebegin "Starting nida-backup-test"
+	if ! grep -q 'NIDA_TEST=backup' /proc/cmdline 2>/dev/null; then
+		eend 0
+		return 0
+	fi
+	/opt/nida/nida-backup-test.sh
+	eend $?
+}

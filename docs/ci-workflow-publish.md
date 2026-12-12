@@ -17,7 +17,7 @@ gh auth status
 # в списке scopes должно быть: 'gist', 'read:org', 'repo', 'workflow'
 
 # 3. Закоммитить и запушить workflow
-cd vlanit-pbx-os   # клон репозитория vlanit-com/vlanit-pbx-os
+cd nida-os   # клон репозитория vlanit-com/nida-os
 mkdir -p .github/workflows
 # скопировать build-iso.yml (содержимое — в конце этого документа)
 git add .github/workflows/build-iso.yml
@@ -41,7 +41,7 @@ git push
 ## Содержимое .github/workflows/build-iso.yml
 
 ```yaml
-# Сборка ISO VLANit PBX OS (запуск вручную — workflow_dispatch).
+# Сборка ISO Nida OS (запуск вручную — workflow_dispatch).
 name: build-iso
 
 on:
@@ -68,7 +68,7 @@ jobs:
         if: ${{ !inputs.release }}
         uses: actions/upload-artifact@v4
         with:
-          name: vlanit-pbx-iso
+          name: nida-pbx-iso
           path: |
             dist/*.iso
             dist/*.iso.sha256
@@ -81,7 +81,7 @@ jobs:
         run: |
           VER=$(grep -oP 'version:\s*"\K[0-9.]+' config/build.yaml | head -1)
           gh release create "v${VER}" dist/*.iso dist/*.iso.sha256 \
-            --title "VLANit PBX OS ${VER}" \
+            --title "Nida OS ${VER}" \
             --generate-notes
 ```
 
@@ -91,5 +91,5 @@ jobs:
   интерактивный шаг.
 - Пуш всё ещё отклоняется — проверить `gh auth status` (scope `workflow`
   должен быть у активного аккаунта) и что пуш выполняется в
-  `vlanit-com/vlanit-pbx-os` от пользователя с правом записи.
+  `vlanit-com/nida-os` от пользователя с правом записи.
 - После пуша workflow появится в GitHub → Actions → «build-iso» → Run workflow.

@@ -1,0 +1,15 @@
+[Unit]
+Description=Nida test agent (QEMU only)
+ConditionKernelCommandLine=NIDA_TEST=1
+After=multi-user.target
+Wants=mikopbx.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/nida/nida-test-agent.sh
+StandardOutput=journal+console
+StandardError=journal+console
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target

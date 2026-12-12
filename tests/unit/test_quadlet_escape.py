@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""test_quadlet_escape.py — unit-тесты vlanit_quadlet (ponytail #25)."""
+"""test_quadlet_escape.py — unit-тесты nida_quadlet (ponytail #25)."""
 import sys
 import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "provisioning"))
-import vlanit_quadlet as vq
+import nida_quadlet as vq
 
 failures = 0
 
@@ -40,7 +40,7 @@ StopTimeout=120
 Restart=always
 """)
 
-pairs = [("PBX_NAME", "VLANit"), ("WEB_ADMIN_PASSWORD", "sec ret")]
+pairs = [("PBX_NAME", "Nida"), ("WEB_ADMIN_PASSWORD", "sec ret")]
 vq.write_env_block(quadlet, pairs)
 text = Path(quadlet).read_text()
 check("block in Container section",
@@ -48,7 +48,7 @@ check("block in Container section",
       < text.index("[Service]"))
 check("quoted password written",
       'Environment=WEB_ADMIN_PASSWORD="sec ret"' in text)
-check("plain name written", "Environment=PBX_NAME=VLANit" in text)
+check("plain name written", "Environment=PBX_NAME=Nida" in text)
 
 vq.write_env_block(quadlet, pairs)
 text2 = Path(quadlet).read_text()

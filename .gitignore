@@ -17,8 +17,8 @@
 __pycache__/
 *.pyc
 .gstack/
-# Rust build (vlanit-tui); бинарь кладётся при scripts/build-tui.sh / make iso
+# Rust build (nida-tui); бинарь кладётся при scripts/build-tui.sh / make iso
 installer/tui-cursive/target/
-installer/bin/vlanit-tui
-# приватный ключ релиза хранится ВНЕ репозитория (~/.vlanit-release-gnupg)
+installer/bin/nida-tui
+# приватный ключ релиза хранится ВНЕ репозитория (~/.nida-release-gnupg)
 .cursor/

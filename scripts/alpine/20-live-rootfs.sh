@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Alpine-трек: live rootfs = golden + installer + live services.
+set -Eeuo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+BUILD_DIR="$PROJECT_ROOT/build"
+GOLDEN="$BUILD_DIR/rootfs/alpine-golden"
+ROOTFS="$BUILD_DIR/rootfs/alpine-live"
+
+log() { printf '[alpine-live] %s\n' "$*"; }
+
+[ -d "$GOLDEN" ] || { echo "нет $GOLDEN — сначала 10-golden-rootfs"; exit 1; }
+ALPINE_IMAGE="${NIDA_ALPINE_IMAGE:-alpine:3.21}"
+STAGING="$BUILD_DIR/iso-staging"
+mkdir -p "$STAGING/live" "$ROOTFS"
+
+log "копия golden → live + installer (docker/root)"
+docker run --rm \
+    -v "$GOLDEN:/golden:ro" \
+    -v "$ROOTFS:/live" \
+    -v "$PROJECT_ROOT:/project:ro" \
+    "$ALPINE_IMAGE" sh -c '
+set -euo pipefail
+apk add --no-cache tar >/dev/null
+rm -rf /live/* /live/.[!.]* 2>/dev/null || true
+tar -C /golden -cf - . | tar -C /live -xf -
+rm -rf /live/opt/nida/installer
+mkdir -p /live/opt/nida/installer /live/opt/nida/provisioning
+tar -C /project/installer -cf - . | tar -C /live/opt/nida/installer -xf -
+rm -rf /live/opt/nida/installer/tui-cursive/target
+# glibc nida-tui (Debian) на musl Alpine не запускается — не кладём в live
+rm -f /live/opt/nida/installer/bin/nida-tui
+chmod 0755 /live/opt/nida/installer/nida-installer
+chmod 0755 /live/opt/nida/installer/bin/* 2>/dev/null || true
+chmod 0755 /live/opt/nida/installer/gui/*.sh 2>/dev/null || true
+chmod 0755 /live/opt/nida/installer/gui/server.py 2>/dev/null || true
+if [ -d /project/provisioning ]; then
+  tar -C /project/provisioning -cf - . | tar -C /live/opt/nida/provisioning -xf -
+fi
+install -D -m 0755 /project/live/nida-init /live/opt/nida/nida-init
+mkdir -p /live/etc/local.d /live/etc/nida
+ln -sf /etc/init.d/local /live/etc/runlevels/default/local 2>/dev/null || true
+echo nida.ui=dialog >/live/etc/nida/live-ui.conf
+rm -f /live/.dockerenv
+# live ≠ installed: firstboot/АТС только после установки
+rm -f /live/etc/runlevels/default/nida-firstboot \
+      /live/etc/runlevels/default/nida-atc-secret \
+      /live/etc/runlevels/default/mikopbx \
+      /live/etc/runlevels/default/nida-atc-password-heal \
+      /live/etc/runlevels/default/fail2ban
+if [ -f /live/etc/inittab ] && ! grep -q ttyS0 /live/etc/inittab; then
+  echo "ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100" >>/live/etc/inittab
+fi
+# tty1 = installer (не getty) — как Debian TTYPath=/dev/tty1
+sed -i "s|^tty1::|#tty1::|" /live/etc/inittab 2>/dev/null || true
+# dialog + UTF-8 кириллица: UniCyr (не Cyr_a*/CP866 → тофу).
+# GRUB Alpine: fbcon=nodefer (50-iso.sh при NIDA_ISO_SUFFIX=*alpine*) —
+# иначе deferred fbcon → setfont rc=71, глифы = □.
+cat >/live/etc/local.d/nida-installer.start <<EOF
+#!/bin/sh
+if grep -qw nida.live /proc/cmdline 2>/dev/null || grep -qw boot=live /proc/cmdline 2>/dev/null; then
+  export NIDA_UI="\${NIDA_UI:-dialog}"
+  export TERM=linux
+  export LANG=C.UTF-8
+  export LC_ALL=C.UTF-8
+  export NCURSES_NO_UTF8_ACS=1
+  i=0
+  while [ ! -c /dev/tty1 ] && [ "\$i" -lt 50 ]; do sleep 0.1; i=\$((i+1)); done
+  # разбудить VT, затем UTF-8 шрифт (Cyr_a* = CP866 → тофу)
+  printf "\\n" >/dev/tty1 2>/dev/null || true
+  FONT=/usr/share/consolefonts/UniCyr_8x16.psf.gz
+  [ -f "\$FONT" ] || FONT=/usr/share/consolefonts/UniCyrExt_8x16.psf.gz
+  setfont -C /dev/tty1 "\$FONT" || true
+  kbd_mode -u -C /dev/tty1 2>/dev/null || true
+  exec >/dev/tty1 2>&1 </dev/tty1
+  exec /opt/nida/installer/nida-installer
+fi
+EOF
+chmod 0755 /live/etc/local.d/nida-installer.start
+'
+
+log "squashfs"
+docker run --rm \
+    -v "$ROOTFS:/rootfs:ro" \
+    -v "$STAGING/live:/out" \
+    "$ALPINE_IMAGE" sh -c '
+apk add --no-cache squashfs-tools >/dev/null
+rm -f /out/rootfs.squashfs
+mksquashfs /rootfs /out/rootfs.squashfs -comp zstd -Xcompression-level 8
+'
+log "готово live rootfs + squashfs $(du -h "$STAGING/live/rootfs.squashfs" | cut -f1)"

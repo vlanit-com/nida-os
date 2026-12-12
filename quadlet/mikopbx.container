@@ -1,13 +1,13 @@
-# VLANit PBX OS — systemd Quadlet для MikoPBX (rootful Podman)
+# Nida OS — systemd Quadlet для MikoPBX (rootful Podman)
 # Помещается установщиком/сборкой в /etc/containers/systemd/mikopbx.container
 [Unit]
-Description=MikoPBX (VLANit PBX OS)
+Description=MikoPBX (Nida OS)
 Documentation=https://docs.mikopbx.com
-After=network-online.target vlanit-atc-secret.service
+After=network-online.target nida-atc-secret.service
 Wants=network-online.target
 
 [Container]
-Image=localhost/vlanit/mikopbx:2026.6.99-amd64
+Image=localhost/nida/mikopbx:2026.6.99-amd64
 ContainerName=mikopbx
 HostName=mikopbx
 Network=host
@@ -19,7 +19,7 @@ Volume=/var/spool/mikopbx/storage:/storage
 # применяет env вообще (имя/порты/пароль из мастера). Пустой файл-заглушка,
 # upstream: mikopbx/Core#1104. Значения в [Container] при этом видны в
 # podman exec mikopbx env, но provisioning без маркера не стартует.
-Volume=/var/lib/vlanit/dockerenv:/.dockerenv:ro
+Volume=/var/lib/nida/dockerenv:/.dockerenv:ro
 # часовой пояс АТС = часовой пояс устройства (issue #18)
 Volume=/etc/localtime:/etc/localtime:ro
 Environment=ID_WWW_USER=1001
@@ -27,14 +27,14 @@ Environment=ID_WWW_GROUP=1001
 Environment=SSH_PORT=23
 # пароль веб-админа — Podman secret (секьюрити-фидбек): в юните и в
 # podman inspect открытым текстом не хранится. Секрет создаёт firstboot
-# из /etc/vlanit/atc-admin-password (0600), target=ENV — DockerCloud
+# из /etc/nida/atc-admin-password (0600), target=ENV — DockerCloud
 # provisioning читает его как обычный env WEB_ADMIN_PASSWORD.
 Secret=atc-admin-password,type=env,target=WEB_ADMIN_PASSWORD
 
 PidsLimit=8192
 # лимит времени на остановку контейнера (SIGTERM -> SIGKILL): MikoPBX
 # корректно завершает звонки/записи дольше 10 с дефолта (полевой дефект 1.2.4).
-# Оба параметра — в настройке /etc/vlanit/mikopbx-container.conf (issue #16),
+# Оба параметра — в настройке /etc/nida/mikopbx-container.conf (issue #16),
 # установщик переписывает строки при генерации quadlet.
 StopTimeout=120
 

@@ -4,7 +4,7 @@
 
 ## 0. As-built
 
-- Архив: `vlanit-backup-<hostname>-<ts>.tar.zst` — каталог с
+- Архив: `nida-backup-<hostname>-<ts>.tar.zst` — каталог с
   `data.tar.zst` (cf + storage), `system-etc.tar.zst`, `SHA256SUMS`,
   `backup-manifest.json`.
 - Остановка контейнера — с **повторными попытками** (6 × 10 с): `systemctl stop`
@@ -18,12 +18,12 @@
 
 ## 1. Команда
 
-`vlanit-backup [mountpoint]` — без аргумента сканирует USB-носители
-(как `vlanit-update`), требует подтверждения.
+`nida-backup [mountpoint]` — без аргумента сканирует USB-носители
+(как `nida-update`), требует подтверждения.
 
 ## 2. Состав бэкапа
 
-`vlanit-backup-<hostname>-<ts>.tar.zst` на целевом USB:
+`nida-backup-<hostname>-<ts>.tar.zst` на целевом USB:
 
 - `cf/` — копия `/var/spool/mikopbx/cf` (остановка контейнера обязательна
   для согласованности SQLite);
@@ -46,7 +46,7 @@
 ## 4. Восстановление (не автоматизируется в 1.2)
 
 Полевой runbook со скринами: wiki
-[Runbooks](https://github.com/vlanit-com/vlanit-pbx-os/wiki/Runbooks)
+[Runbooks](https://github.com/vlanit-com/nida-os/wiki/Runbooks)
 (бэкап → restore; миграция со старого бокса — #41). Кратко: остановить
 `mikopbx`, `tar -C / --zstd -xf data.tar.zst`, при необходимости
 выборочно `system-etc` (не накатывать целиком с Ubuntu-бокса), старт

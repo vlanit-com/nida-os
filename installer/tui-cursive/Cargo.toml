@@ -1,8 +1,8 @@
 [package]
-name = "vlanit-tui"
+name = "nida-tui"
 version = "0.1.0"
 edition = "2021"
-description = "VLANit PBX OS installer TUI fallback (Cursive)"
+description = "Nida OS installer TUI fallback (Cursive)"
 license = "MIT"
 
 [dependencies]
@@ -11,7 +11,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [[bin]]
-name = "vlanit-tui"
+name = "nida-tui"
 path = "src/main.rs"
 
 [profile.release]

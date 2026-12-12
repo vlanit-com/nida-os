@@ -1,0 +1,14 @@
+[Unit]
+Description=Nida OTA test (QEMU, NIDA_TEST=ota only)
+ConditionKernelCommandLine=NIDA_TEST=ota
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/nida/nida-ota-test.sh
+StandardOutput=journal+console
+StandardError=journal+console
+TimeoutStartSec=1200
+
+[Install]
+WantedBy=multi-user.target

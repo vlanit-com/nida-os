@@ -12,7 +12,7 @@ WireGuard сейчас спрятан внутри экрана «Система
 - **Реестр экранов** (`installer/screens.yaml`): порядок, `enabled`,
   заголовок; GUI навигирует по включённым; шаблоны layout/экранов.
 - **Брендинг-профили** (`installer/branding/<name>/`): имя продукта,
-  цвета, логотип; переключение `VLANIT_BRANDING`.
+  цвета, логотип; переключение `NIDA_BRANDING`.
 - Выравнивание полей форм под NetSurf.
 - Доки/галерея под новый поток.
 - Контракт autoinstall / JSON `wireguard.*` **не ломается**.
@@ -31,8 +31,8 @@ WireGuard сейчас спрятан внутри экрана «Система
 ## Impact
 
 - `installer/gui/server.py`, `installer/gui/static/style.css`
-- `installer/tui-cursive/src/main.rs` (+ rebuild `vlanit-tui`)
-- `installer/vlanit-installer` (порядок dialog)
+- `installer/tui-cursive/src/main.rs` (+ rebuild `nida-tui`)
+- `installer/nida-installer` (порядок dialog)
 - `docs/installation.md`, `docs/gui-installer.md`, `docs/specs/gui-installer.md`
 - shots: `docs/gui-installer/shots/`
 - Backend `wireguard.sh` / `config-json.sh` / autoinstall YAML — без смены схемы

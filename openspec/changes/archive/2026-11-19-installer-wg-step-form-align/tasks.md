@@ -12,7 +12,7 @@
 ## 3. Cursive + dialog
 
 - [x] 3.1 `screen_wireguard`; порт editable; dialog система→WG→confirm+порт
-- [x] 3.2 `scripts/build-tui.sh` → `installer/bin/vlanit-tui`
+- [x] 3.2 `scripts/build-tui.sh` → `installer/bin/nida-tui`
 
 ## 4. Docs + shots
 

@@ -1,0 +1,94 @@
+# Сборка Alpine ISO Nida OS.
+# Отдельный хук от build-iso: тот же тег v*, свой образ, свои файлы релиза.
+# Debian ISO этот workflow не собирает и не перезаписывает.
+#
+# Триггеры:
+#   - push тега v*      -> make iso-alpine + подпись + догрузка в релиз тега;
+#   - workflow_dispatch -> сборка (+ догрузка при release: true).
+#
+# Релиз создаёт build-iso. Здесь только upload *-alpine-amd64.iso
+# и подписей, без --clobber: уже лежащий файл тега не меняется.
+name: build-iso-alpine
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Догрузить Alpine ISO в релиз v<version>"
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Payload MikoPBX (pull + verify digest)
+        run: bash scripts/pull-mikopbx.sh
+
+      - name: Сборка Alpine ISO
+        run: make iso-alpine
+
+      - name: Guard размера Alpine ISO
+        run: bash scripts/check-iso-size.sh dist/*-alpine-amd64.iso
+
+      - name: Подпись контрольных сумм (GPG)
+        env:
+          RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
+        run: |
+          sudo chown -R "$USER":"$USER" dist
+          bash scripts/sign-release.sh
+
+      - name: Артефакт Alpine ISO
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.release }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: nida-pbx-iso-alpine
+          path: |
+            dist/*-alpine-amd64.iso
+            dist/*-alpine-amd64.iso.sha256
+            dist/*-alpine-amd64.iso.sha256.asc
+          retention-days: 14
+
+      - name: Догрузка в релиз тега
+        if: ${{ github.event_name == 'push' || inputs.release }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            VER=$(grep -oP 'version:\s*"\K[0-9.]+' config/build.yaml | head -1)
+            TAG="v${VER}"
+          fi
+          # build-iso создаёт релиз. Ждём его, не создаём второй и не
+          # перезаписываем уже опубликованные файлы.
+          ready=0
+          for _ in $(seq 1 90); do
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            echo "ждём релиз $TAG (build-iso)"
+            sleep 30
+          done
+          [ "$ready" = 1 ] || { echo "релиз $TAG не появился" >&2; exit 1; }
+          existing="$(gh release view "$TAG" --json assets -q '.assets[].name')"
+          shopt -s nullglob
+          files=(dist/*-alpine-amd64.iso dist/*-alpine-amd64.iso.sha256 dist/*-alpine-amd64.iso.sha256.asc)
+          [ "${#files[@]}" -gt 0 ] || { echo "нет alpine-артефактов в dist/" >&2; exit 1; }
+          for f in "${files[@]}"; do
+            base="$(basename "$f")"
+            if printf '%s\n' "$existing" | grep -qx "$base"; then
+              echo "уже в релизе, не перезаписываем: $base"
+              continue
+            fi
+            gh release upload "$TAG" "$f"
+          done

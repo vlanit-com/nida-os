@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Обёртка: nida-doctor-gui → /opt/nida/doctor/launch-gui.sh
+exec /usr/local/sbin/nida-doctor --gui "$@"

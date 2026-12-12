@@ -1,9 +1,9 @@
-VLANit PBX OS @VLANIT_VERSION@ — Debian 13 + Podman + MikoPBX
+Nida OS @NIDA_VERSION@ — Debian 13 + Podman + MikoPBX
 
 Полезные команды:
   systemctl status mikopbx      — состояние контейнера MikoPBX
   podman logs mikopbx           — журнал MikoPBX
-  vlanit-snapshot list          — снапшоты Btrfs
-  journalctl -u vlanit-firstboot — журнал первичной настройки
+  nida-snapshot list          — снапшоты Btrfs
+  journalctl -u nida-firstboot — журнал первичной настройки
 
-Документация: https://github.com/MaksimPuganov/vlanit-pbx-os
+Документация: https://github.com/vlanit-com/nida-os

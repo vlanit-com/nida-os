@@ -1,18 +1,18 @@
-# Профиль брендинга GUI-установщика.
-# Переключение: VLANIT_BRANDING=default (имя каталога в installer/branding/).
-product_name: "VLANit PBX OS"
+# Профиль по умолчанию — зеркало nida (тёмная палитра).
+# Предпочтительно: NIDA_BRANDING=nida. Compat: VLANIT_BRANDING.
+product_name: "Nida OS"
 installer_heading: "установка"
 logo: logo.png
 colors:
   bg: "#0a0a0a"
-  card: "#161616"
-  text: "#f2f2f2"
-  muted: "#aaaaaa"
-  accent: "#e6b800"
-  border: "#333333"
-  input_bg: "#222222"
-  input_border: "#555555"
-  button_text: "#111111"
-  error_bg: "#3a1010"
-  error_border: "#cc4444"
-  error_text: "#ffcccc"
+  card: "#141414"
+  text: "#F6F7FA"
+  muted: "#9AA0A8"
+  accent: "#6D9B0A"
+  border: "#2a2a2a"
+  input_bg: "#141414"
+  input_border: "#4a4a4a"
+  button_text: "#0a0a0a"
+  error_bg: "#2a1210"
+  error_border: "#A3261B"
+  error_text: "#f0a8a0"

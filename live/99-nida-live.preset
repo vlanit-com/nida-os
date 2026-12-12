@@ -1,0 +1,2 @@
+# Nida Live: установщик на tty1 вместо getty
+enable nida-installer.service

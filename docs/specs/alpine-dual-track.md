@@ -1,0 +1,79 @@
+# Спецификация: Alpine dual-track (as-built)
+
+Статус: **as-built** (ISO + QEMU install/agent verify). ADR:
+`docs/adr/0005-alpine-dual-track-openrc.md`. OpenSpec change:
+`openspec/changes/alpine-dual-track` (archive after validate).
+
+## 0. Корень
+
+Dual-track: Debian (systemd/Quadlet/apt) остаётся; Alpine (OpenRC/Podman/apk)
+— второй установочный ISO. Поле: только greenfield. Payload АТС общий.
+
+## 1. Артефакты
+
+| Артефакт | Как получить |
+|---|---|
+| Alpine ISO | `make iso-alpine` → `dist/Nida-OS-*-alpine-amd64.iso` (~600 MiB) |
+| Alpine ISO по тегу | push `v*` → workflow `build-iso-alpine` (отдельно от `build-iso`) |
+| Debian ISO | `make iso` (без регрессии) |
+| QEMU install | `make test-alpine` или `NIDA_TEST_ISO=dist/…-alpine-….iso bash scripts/test-qemu.sh install` |
+
+Сборка Alpine: `scripts/alpine/{10,20,30,build}.sh` + reuse `40-staging` / `50-iso`.
+
+## 2. Runtime
+
+| Тема | Реализация |
+|---|---|
+| Init | OpenRC; `rc_cgroup_mode=unified` + `cgroups` в sysinit |
+| АТС | `rootfs/alpine/mikopbx.openrc` + Podman (`--cgroup-manager=cgroupfs`) |
+| Firstboot | `nida-firstboot` (oneshot `start()`); не стартует mikopbx сам (нет deadlock) |
+| Secret | `nida-atc-secret` oneshot → `podman secret` |
+| Doctor | `lib-checks.sh` ветка `ID_LIKE=alpine` / `NIDA_TRACK=alpine` (apk, OpenRC) |
+| Test agent | OpenRC `nida-test-agent` при `NIDA_TEST=1` |
+
+## 3. Boot / installer
+
+- `mkinitfs` features: `base keymap ata scsi usb virtio lvm btrfs`
+- Golden пересобирает `initramfs-lts` (не stock alpine без `sbin/lvm`)
+- Installer chroot: жёсткий mount `/dev`/`/sys` (efivarfs для grub), verify `sbin/lvm`+`sbin/btrfs` в initrd
+- GRUB: `root=/dev/vg0/root` + `rootflags=subvol=@` (mdev/LVM; не `/dev/mapper` и не UUID→`dm-N`)
+- Overlay golden: скрипт-файл (`build/alpine-overlay.sh`), без вложенных `sh -c '…'` кавычек; без `/.dockerenv` в tar
+
+## 4. Verify (факт)
+
+Прогон QEMU (2026-12-07): `NIDA_TEST_PASS` (45 checks) — install, OpenRC,
+SSH, nftables, Btrfs/LVM, Podman АТС (ready banner + webui внутри гостя),
+doctor/apk-совместимые проверки. ISO ~599 MiB.
+
+## 5. Паритет Debian → Alpine (сверка 2026-12-07)
+
+| Фича (Debian) | Alpine | Статус |
+|---|---|---|
+| OpenRC/Podman АТС + firstboot + secret | да | OK |
+| Doctor CLI + `lib-checks` alpine | да | OK |
+| ATC password heal (#10) | OpenRC `nida-atc-password-heal` | OK (после rebuild ISO) |
+| fail2ban sshd jail | apk + jail.d (polling/messages) | OK (после rebuild) |
+| Doctor/OTA GUI ассеты (#56/#58) | файлы в golden | OK; runtime без `netsurf-fb` |
+| `nida-update` / rollback / backup | да | OK |
+| nftables / sshd harden / registries | да | OK |
+| Installer primary HTML+FB | live `NIDA_UI=dialog` на tty1 | GAP GUI (нет netsurf-fb); dialog OK |
+| Live dialog locale/font | `LANG=C.UTF-8` + `setfont UniCyr_8x16` + GRUB `fbcon=nodefer nida.ui=dialog` (`NIDA_ISO_SUFFIX` → docker `50-iso`); без glibc `nida-tui` в live | OK |
+| issue/motd Alpine branding | `rootfs/alpine/etc-{issue,motd}` | OK (после rebuild) |
+| Plymouth тема nida | нет | GAP (follow-up) |
+| unattended-upgrades apt | apk / chrony | N/A (другой стек) |
+| logind HandlePowerKey | нет | N/A OpenRC |
+| Quadlet / systemd units | OpenRC equivalents | N/A |
+
+Скрины dialog-установки: `ISO=… bash scripts/shot-alpine-installer-walk.sh`
+→ `build/alpine-shots/` (`-vga std`, sendkeys).
+
+## 6. Follow-up
+
+- Hostfwd HTTPS с хоста (`:8443`) — retries в `test-qemu.sh`; при FAIL смотреть nft/timing
+- nft `skuid` localhost rule — паритет с Debian ruleset
+- Online host-update path на apk в `nida-update` (частично)
+- Plymouth theme + netsurf-fb (GUI doctor/installer) на Alpine
+
+WireGuard: установщик включает `wg-quick.wg0` (симлинк OpenRC), не шаблон
+`wg-quick`. Initramfs: feature `raid` (`dm-raid`) в golden и `install_bootloader`.
+OTA: пакет `gpgv` в golden (проверка подписи `nida-update`).

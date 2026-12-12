@@ -1,8 +1,8 @@
-# Сборка ISO VLANit PBX OS.
+# Сборка ISO Nida OS.
 # Правило релизов (идея #11, docs/ideas/engine-package.md):
 #   - тег и файлы релиза не меняются после публикации;
 #   - каждый релиз собирает CI из запушенных исходников (на коммите тега);
-#   - контрольные суммы подписаны GPG-ключом релиза (pub в rootfs/etc-vlanit-release.pub).
+#   - контрольные суммы подписаны GPG-ключом релиза (pub в rootfs/etc-nida-release.pub).
 #
 # Триггеры:
 #   - push тега v*          -> сборка + публикация релиза с этим тегом;
@@ -51,7 +51,7 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && !inputs.release }}
         uses: actions/upload-artifact@v4
         with:
-          name: vlanit-pbx-iso
+          name: nida-pbx-iso
           path: |
             dist/*.iso
             dist/*.iso.sha256
@@ -80,13 +80,13 @@ jobs:
             capture {print}
           ' CHANGELOG.md)"
           if [ -n "$NOTES" ]; then
-            printf 'VLANit PBX OS %s\n\n%s\n' "$VER" "$NOTES" > /tmp/release-notes.md
+            printf 'Nida OS %s\n\n%s\n' "$VER" "$NOTES" > /tmp/release-notes.md
             NOTES_ARG=(--notes-file /tmp/release-notes.md)
           else
             echo "WARN: секция ## $VER не найдена в CHANGELOG.md — автогенерация"
             NOTES_ARG=(--generate-notes)
           fi
           gh release create "$TAG" dist/*.iso dist/*.iso.sha256 dist/*.iso.sha256.asc \
-            --title "VLANit PBX OS ${VER}" \
+            --title "Nida OS ${VER}" \
             --verify-tag \
             "${NOTES_ARG[@]}"

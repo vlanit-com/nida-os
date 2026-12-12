@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# doctor/gui/server.py — read-only HTML UI для vlanit-doctor (issue #56).
-# Без JS; NetSurf-fb. Данные: vlanit-doctor --json.
+# doctor/gui/server.py — read-only HTML UI для nida-doctor (issue #56).
+# Без JS; NetSurf-fb. Данные: nida-doctor --json.
 from __future__ import annotations
 
 import html
@@ -13,13 +13,13 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parent
-STATIC = Path(os.environ.get("VLANIT_DOCTOR_STATIC", str(ROOT / "static")))
+STATIC = Path(os.environ.get("NIDA_DOCTOR_STATIC", str(ROOT / "static")))
 TEMPLATES = ROOT / "templates"
-PORT = int(os.environ.get("VLANIT_DOCTOR_PORT", "8766"))
-DOCTOR_CMD = os.environ.get("VLANIT_DOCTOR_CMD", "vlanit-doctor --json")
-DONE_FILE = Path(os.environ.get("VLANIT_DOCTOR_DONE", "/run/vlanit/doctor-gui-done"))
-UPDATE_BIN = os.environ.get("VLANIT_UPDATE_BIN", "vlanit-update")
-HANDOFF_FLAG = Path(os.environ.get("VLANIT_DOCTOR_HANDOFF", "/run/vlanit/doctor-update-handoff"))
+PORT = int(os.environ.get("NIDA_DOCTOR_PORT", "8766"))
+DOCTOR_CMD = os.environ.get("NIDA_DOCTOR_CMD", "nida-doctor --json")
+DONE_FILE = Path(os.environ.get("NIDA_DOCTOR_DONE", "/run/nida/doctor-gui-done"))
+UPDATE_BIN = os.environ.get("NIDA_UPDATE_BIN", "nida-update")
+HANDOFF_FLAG = Path(os.environ.get("NIDA_DOCTOR_HANDOFF", "/run/nida/doctor-update-handoff"))
 
 _cache_lock = threading.Lock()
 _cache: dict | None = None
@@ -29,8 +29,8 @@ _running = False
 
 def _ota_packages() -> list[str]:
     """USB-кандидаты; пустой список → кнопки нет.
-    Override: VLANIT_OTA_PACKAGES=path1:path2 (для скринов/тестов)."""
-    override = os.environ.get("VLANIT_OTA_PACKAGES", "").strip()
+    Override: NIDA_OTA_PACKAGES=path1:path2 (для скринов/тестов)."""
+    override = os.environ.get("NIDA_OTA_PACKAGES", "").strip()
     if override:
         return [p for p in override.split(":") if p and Path(p).is_file()]
     try:
@@ -38,7 +38,7 @@ def _ota_packages() -> list[str]:
             [
                 "bash",
                 "-c",
-                "source /opt/vlanit/lib/checks.sh 2>/dev/null; "
+                "source /opt/nida/lib/checks.sh 2>/dev/null; "
                 "command -v ota_list_usb_packages >/dev/null && ota_list_usb_packages",
             ],
             text=True,
@@ -50,14 +50,14 @@ def _ota_packages() -> list[str]:
 
 
 def _handoff_update(pkg: str) -> tuple[str, str]:
-    """Popen vlanit-update --gui. Doctor не шлёт YES.
+    """Popen nida-update --gui. Doctor не шлёт YES.
     Returns (status, detail): gui|cli|err."""
     import time
 
     HANDOFF_FLAG.parent.mkdir(parents=True, exist_ok=True)
     HANDOFF_FLAG.write_text(pkg + "\n", encoding="utf-8")
     env = os.environ.copy()
-    env["VLANIT_UPDATE_PKG"] = pkg
+    env["NIDA_UPDATE_PKG"] = pkg
     try:
         proc = subprocess.Popen(
             [UPDATE_BIN, "--gui", pkg],
@@ -81,7 +81,7 @@ def _handoff_update(pkg: str) -> tuple[str, str]:
             try:
                 with open(tty, "a", encoding="utf-8") as tf:
                     tf.write(
-                        f"\nvlanit-doctor: GUI недоступен — CLI: vlanit-update {pkg}\n"
+                        f"\nnida-doctor: GUI недоступен — CLI: nida-update {pkg}\n"
                     )
                 subprocess.Popen(
                     [UPDATE_BIN, pkg],
@@ -96,7 +96,7 @@ def _handoff_update(pkg: str) -> tuple[str, str]:
             return "cli", (err or "нет /dev/fb0 / netsurf-fb").strip()
         if rc == 0:
             return "gui", "update GUI завершён"
-        return "err", f"vlanit-update --gui exit {rc}: {err}"
+        return "err", f"nida-update --gui exit {rc}: {err}"
     except Exception as exc:  # noqa: BLE001
         return "err", str(exc)
 
@@ -169,7 +169,7 @@ def render_layout(title: str, body: str, *, refresh_sec: int | None = None) -> b
     )
     logo = ""
     if (STATIC / "logo.png").is_file():
-        logo = '<img class="brand" src="/static/logo.png" alt="VLANit">'
+        logo = '<img class="brand" src="/static/logo.png" alt="Nida">'
     page = (
         tpl.replace("$refresh_meta", refresh_meta)
         .replace("$title_esc", html.escape(title))
@@ -265,7 +265,7 @@ def page_overview(data: dict, *, problems_only: bool = False) -> bytes:
         )
 
     body = f"""
-<p class="muted">Хост: {html.escape(str(host))} · проверки read-only · OTA через vlanit-update</p>
+<p class="muted">Хост: {html.escape(str(host))} · проверки read-only · OTA через nida-update</p>
 <div class="card result-{cls}">
   <h2>Итог: {html.escape(str(result))}</h2>
   <p>{ok_n} OK · {fail_n} FAIL · {warn_n} WARN · {skip_n} SKIP</p>
@@ -283,7 +283,7 @@ def page_overview(data: dict, *, problems_only: bool = False) -> bytes:
   <a class="btn secondary" href="/quit">Выход</a>
 </p>
 """
-    return render_layout("VLANit doctor", body)
+    return render_layout("Nida doctor", body)
 
 
 def page_group(data: dict, group: str, *, problems_only: bool = False) -> bytes:
@@ -362,7 +362,7 @@ class Handler(BaseHTTPRequestHandler):
                 200,
                 render_layout(
                     "doctor · выход",
-                    '<p class="muted">Можно закрыть. CLI: <code>vlanit-doctor</code></p>',
+                    '<p class="muted">Можно закрыть. CLI: <code>nida-doctor</code></p>',
                 ),
             )
             return
@@ -388,7 +388,7 @@ class Handler(BaseHTTPRequestHandler):
                 DONE_FILE.parent.mkdir(parents=True, exist_ok=True)
                 DONE_FILE.write_text("handoff\n", encoding="utf-8")
                 body = (
-                    f'<p>Запущен <code>vlanit-update --gui</code>.</p>'
+                    f'<p>Запущен <code>nida-update --gui</code>.</p>'
                     f'<p class="muted">{html.escape(detail)}</p>'
                     f'<p class="muted">Пакет: <code>{html.escape(pkg)}</code></p>'
                     '<p class="actions"><a class="btn" href="/quit">Закрыть doctor</a></p>'
@@ -398,13 +398,13 @@ class Handler(BaseHTTPRequestHandler):
                     '<p class="err">GUI обновления недоступен — fallback CLI на консоли.</p>'
                     f'<p class="muted">{html.escape(detail)}</p>'
                     f'<p>Выполните при необходимости: '
-                    f'<code>vlanit-update {html.escape(pkg)}</code></p>'
+                    f'<code>nida-update {html.escape(pkg)}</code></p>'
                     '<p class="actions"><a class="btn" href="/">Назад</a></p>'
                 )
             else:
                 body = (
                     f'<p class="err">Handoff: {html.escape(detail)}</p>'
-                    f'<p><code>vlanit-update {html.escape(pkg)}</code></p>'
+                    f'<p><code>nida-update {html.escape(pkg)}</code></p>'
                     '<p class="actions"><a class="btn" href="/">Назад</a></p>'
                 )
             self._send(200, render_layout("doctor · update", body))
@@ -436,7 +436,7 @@ def main() -> None:
         DONE_FILE.unlink()
     threading.Thread(target=lambda: get_report(refresh=True), daemon=True).start()
     httpd = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    print(f"vlanit-doctor-gui: http://127.0.0.1:{PORT}/", flush=True)
+    print(f"nida-doctor-gui: http://127.0.0.1:{PORT}/", flush=True)
     httpd.serve_forever()
 
 

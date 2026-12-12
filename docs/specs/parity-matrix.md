@@ -4,7 +4,7 @@
 
 ## 0. Корень
 
-Миграция флота с Ubuntu-стика (`pbx-box-standard`) на VLANit PBX OS.
+Миграция флота с Ubuntu-стика (`pbx-box-standard`) на Nida OS.
 Нужна явная сверка системных настроек: что переносится, что заменено
 аналогом, что сознательно отброшено. Источник строк матрицы:
 `pbx-box-standard/media/DEBIAN13_MIGRATION_PLAN.md`.
@@ -12,7 +12,7 @@
 ## 1. Решение
 
 Полная таблица и итог — в wiki:
-[Parity-Matrix](https://github.com/vlanit-com/vlanit-pbx-os/wiki/Parity-Matrix).
+[Parity-Matrix](https://github.com/vlanit-com/nida-os/wiki/Parity-Matrix).
 
 Кратко:
 
@@ -27,7 +27,7 @@
 
 ## 2. Отклонённые альтернативы
 
-- Держать ufw «для Ansible» — нет: VLANit PBX OS не наследует роли стика.
+- Держать ufw «для Ansible» — нет: Nida OS не наследует роли стика.
 - Тащить avahi «как было» — нет потребителя в схеме IP/WG.
 - Ставить qemu/libvirt в golden «на всякий» — YAGNI, раздувает образ.
 
