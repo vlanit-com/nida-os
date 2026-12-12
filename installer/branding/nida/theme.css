@@ -1,0 +1,19 @@
+/* Nida dark tokens — переопределяют fallback в style.css. */
+:root {
+  --nida-bg: #0a0a0a;
+  --nida-card: #141414;
+  --nida-text: #F6F7FA;
+  --nida-muted: #9AA0A8;
+  --nida-accent: #6D9B0A;
+  --nida-accent-2: #BAD52A;
+  --nida-border: #2a2a2a;
+  --nida-input-bg: #141414;
+  --nida-input-border: #4a4a4a;
+  --nida-button-text: #0a0a0a;
+  --nida-error-bg: #2a1210;
+  --nida-error-border: #A3261B;
+  --nida-error-text: #f0a8a0;
+  --nida-tile-on: #1a2208;
+  --nida-bar-track: #1a1a1a;
+  --nida-code-bg: #1a1a1a;
+}

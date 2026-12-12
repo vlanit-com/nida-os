@@ -1,11 +1,10 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="180" viewBox="0 0 640 180">
-  <rect width="640" height="180" fill="#111111"/>
-  <text x="16" y="28" fill="#e6b800" font-family="DejaVu Sans,sans-serif" font-size="16">RAID1 mirror</text>
-  <rect x="40" y="50" width="240" height="50" fill="#2a2a2a" stroke="#e6b800"/>
-  <text x="110" y="80" fill="#eeeeee" font-size="14">Disk A</text>
-  <rect x="360" y="50" width="240" height="50" fill="#2a2a2a" stroke="#e6b800"/>
-  <text x="430" y="80" fill="#eeeeee" font-size="14">Disk B</text>
-  <line x1="280" y1="75" x2="360" y2="75" stroke="#e6b800" stroke-width="2"/>
-  <text x="200" y="130" fill="#aaaaaa" font-size="12">Same layout / failover</text>
+  <rect width="640" height="180" fill="#0a0a0a"/>
+  <text x="16" y="28" fill="#6D9B0A" font-family="DejaVu Sans,sans-serif" font-size="16">RAID1 mirror</text>
+  <rect x="40" y="50" width="240" height="50" fill="#141414" stroke="#6D9B0A"/>
+  <text x="110" y="80" fill="#F6F7FA" font-size="14">Disk A</text>
+  <rect x="360" y="50" width="240" height="50" fill="#141414" stroke="#6D9B0A"/>
+  <text x="430" y="80" fill="#F6F7FA" font-size="14">Disk B</text>
+  <line x1="280" y1="75" x2="360" y2="75" stroke="#6D9B0A" stroke-width="2"/>
+  <text x="200" y="130" fill="#9AA0A8" font-size="12">Same layout / failover</text>
 </svg>

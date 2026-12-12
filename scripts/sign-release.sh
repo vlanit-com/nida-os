@@ -2,16 +2,16 @@
 # scripts/sign-release.sh — GPG-подпись контрольных сумм релиза (идея #11).
 #
 # Подписывает dist/*.sha256 отсоединённой подписью (detached ascii-armored):
-#   VLANit-PBX-X.Y.Z-amd64.iso.sha256 -> .sha256.asc
+#   Nida-OS-X.Y.Z-amd64.iso.sha256 -> .sha256.asc
 #
-# Ключ релиза (ed25519, «VLANit PBX OS Release»):
-#   - публичный: rootfs/etc-vlanit-release.pub (в репозитории, в образе ОС)
+# Ключ релиза (ed25519, «Nida OS Release»):
+#   - публичный: rootfs/etc-nida-release.pub (в репозитории, в образе ОС)
 #   - приватный: CI — секрет RELEASE_GPG_PRIVATE_KEY (GitHub Secrets);
-#     локально — GNUPGHOME=$HOME/.vlanit-release-gnupg (как у build-update-package.sh)
+#     локально — GNUPGHOME=$HOME/.nida-release-gnupg (как у build-update-package.sh)
 #
 # Проверка подписи у получателя:
-#   gpg --no-default-keyring --keyring rootfs/etc-vlanit-release.pub \
-#       --verify VLANit-PBX-1.2.6-amd64.iso.sha256.asc
+#   gpg --no-default-keyring --keyring rootfs/etc-nida-release.pub \
+#       --verify Nida-OS-1.2.6-amd64.iso.sha256.asc
 set -Eeuo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

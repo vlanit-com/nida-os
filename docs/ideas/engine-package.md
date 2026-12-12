@@ -1,4 +1,4 @@
-# Идеи развития VLANit PBX OS (бэклог, НЕ в работе)
+# Идеи развития Nida OS (бэклог, НЕ в работе)
 
 Источник: полевой фидбек (Alexander Kuznetsov), тест 1.2.4, 2026-11-13.
 Тема: сделать ОС независимой от конкретной АТС внутри («пакет движка»).
@@ -23,7 +23,7 @@ pod + контейнеры + тома. Установщик и OTA работа�
 - хуки: до бэкапа / после восстановления;
 - файл версии пакета.
 
-Тогда `vlanit-update`, `vlanit-rollback`, `vlanit-backup` — движко-нейтральны.
+Тогда `nida-update`, `nida-rollback`, `nida-backup` — движко-нейтральны.
 Формат: `engine.yaml` в корне пакета + каталог `quadlet/` с юнитами.
 
 ## 3. Сеть движка на мосту
@@ -67,7 +67,7 @@ pod + контейнеры + тома. Установщик и OTA работа�
 ## 9. Журналы пакета
 
 - срок хранения журналов — настройка пакета движка;
-- одна команда собирает логи всех контейнеров пакета (`vlanit-logs`).
+- одна команда собирает логи всех контейнеров пакета (`nida-logs`).
 
 ## 10. Сборка под arm64
 
@@ -80,9 +80,9 @@ pod + контейнеры + тома. Установщик и OTA работа�
   триггерит workflow build-iso, релиз публикуется с этим тегом
   (`--verify-tag`), ручной запуск сохранён как workflow_dispatch;
 - контрольные суммы подписаны GPG-ключом релиза
-  (`scripts/sign-release.sh`, pub — `rootfs/etc-vlanit-release.pub`,
+  (`scripts/sign-release.sh`, pub — `rootfs/etc-nida-release.pub`,
   приватный ключ — GitHub Secret `RELEASE_GPG_PRIVATE_KEY`);
-  проверка: `gpg --no-default-keyring --keyring rootfs/etc-vlanit-release.pub
+  проверка: `gpg --no-default-keyring --keyring rootfs/etc-nida-release.pub
   --verify <file>.sha256.asc`.
 
 ## 12. Роль установки «edge»

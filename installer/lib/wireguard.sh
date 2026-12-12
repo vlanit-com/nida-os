@@ -19,7 +19,7 @@ configure_target_wireguard() {
     local priv
     priv="$(cat "$SYS_MNT/$WG_CONF_DIR/privatekey")"
     cat > "$SYS_MNT/$WG_CONF_DIR/wg0.conf" <<EOF
-# VLANit PBX OS — WireGuard (создано установщиком)
+# Nida OS — WireGuard (создано установщиком)
 [Interface]
 PrivateKey = $priv
 Address = $address
@@ -37,13 +37,31 @@ EOF
     rm -f "$SYS_MNT/$WG_CONF_DIR/privatekey"
 
     # форвардинг (нужен для маршрутизации трафика пиров)
-    cat > "$SYS_MNT/etc/sysctl.d/99-vlanit-wireguard.conf" <<'EOF'
+    cat > "$SYS_MNT/etc/sysctl.d/99-nida-wireguard.conf" <<'EOF'
 net.ipv4.ip_forward = 1
 net.ipv6.conf.all.forwarding = 1
 EOF
 
-    chroot "$SYS_MNT" systemctl enable wg-quick@wg0.service || \
-        die "WireGuard: не удалось включить wg-quick@wg0"
+    if is_alpine_root "$SYS_MNT"; then
+        # OpenRC: нужен симлинк wg-quick.<iface>, не шаблон wg-quick
+        if [ -f "$SYS_MNT/etc/init.d/wg-quick" ]; then
+            ln -sf wg-quick "$SYS_MNT/etc/init.d/wg-quick.wg0"
+            chroot "$SYS_MNT" rc-update del wg-quick default 2>/dev/null || true
+            chroot "$SYS_MNT" rc-update add wg-quick.wg0 default || \
+                die "WireGuard: rc-update wg-quick.wg0"
+        else
+            mkdir -p "$SYS_MNT/etc/local.d"
+            cat >"$SYS_MNT/etc/local.d/wg0.start" <<'EOF'
+#!/bin/sh
+[ -f /etc/wireguard/wg0.conf ] && wg-quick up wg0
+EOF
+            chmod 0755 "$SYS_MNT/etc/local.d/wg0.start"
+            chroot "$SYS_MNT" rc-update add local default 2>/dev/null || true
+        fi
+    else
+        chroot "$SYS_MNT" systemctl enable wg-quick@wg0.service || \
+            die "WireGuard: не удалось включить wg-quick@wg0"
+    fi
     log "WireGuard: wg0 ($address, порт $listen_port) настроен"
 }
 

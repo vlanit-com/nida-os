@@ -1,0 +1,7 @@
+# Nida: авто-активация служб после установки
+enable nida-firstboot.service
+enable nida-atc-password-heal.service
+enable nida-atc-secret.service
+enable ssh.service
+enable systemd-networkd.service
+enable systemd-resolved.service

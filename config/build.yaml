@@ -1,6 +1,6 @@
-# Основной конфиг сборки VLANit PBX OS
+# Основной конфиг сборки Nida OS
 distro:
-  name: VLANit PBX OS
+  name: Nida OS
   version: "1.4.7"
   codename: trixie
   arch: amd64
@@ -13,8 +13,8 @@ debian:
 mikopbx:
   image: mikopbx/mikopbx:2026.6.99-amd64
   digest: "sha256:6489e2a72ee6c670383ce7f61e21ad419880193ecad964d93e91596256c1c4b0"
-  # приводится к виду localhost/vlanit/mikopbx:<tag> при импорте
-  local_name: localhost/vlanit/mikopbx:2026.6.99-amd64
+  # приводится к виду localhost/nida/mikopbx:<tag> при импорте
+  local_name: localhost/nida/mikopbx:2026.6.99-amd64
   tag: "2026.6.99-amd64"
   container_name: mikopbx
 
@@ -32,9 +32,12 @@ provisioning:
   schema_version: 1
 
 output:
-  iso_name: VLANit-PBX-1.4.7-amd64.iso
+  iso_name: Nida-OS-1.4.7-amd64.iso
   # Guard размера ISO (scripts/check-iso-size.sh, CI build-iso). Baseline —
   # v1.4.4 + cargo/tui ≈849 MiB; 1.4.6–1.4.7 без роста payload.
   # fail если size > baseline×(1+margin/100).
   iso_baseline_mib: 849
   iso_size_margin_pct: 5
+  # Alpine-трек (check-iso-size.sh при имени *-alpine-*.iso, CI build-iso-alpine).
+  # Замер 1.4.4: ~600 MiB. Тот же iso_size_margin_pct.
+  iso_alpine_baseline_mib: 620

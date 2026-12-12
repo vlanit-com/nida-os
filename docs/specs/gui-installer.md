@@ -17,13 +17,13 @@ multi-field формы. Нужен графический primary с обяза�
   handlers `RENDERERS[id]`.
 - **Шаблоны:** `installer/gui/templates/layout.html` (chrome + brand CSS).
 - **Брендинг:** `installer/branding/<profile>/` (`branding.yaml`,
-  `theme.css`, logo); `VLANIT_BRANDING` (default `default`).
+  `theme.css`, logo); `NIDA_BRANDING` (default `default`).
 - **WireGuard:** отдельный collect-экран (вкл после установки / нет +
   адрес/порт).
-- **Fallback:** `vlanit-tui` (Cursive), затем `dialog` (переходный).
-- **Контракт:** `/run/vlanit/install-config.json` + `vlanit-probe`;
+- **Fallback:** `nida-tui` (Cursive), затем `dialog` (переходный).
+- **Контракт:** `/run/nida/install-config.json` + `nida-probe`;
   stages — `install-run.sh`. Autoinstall YAML без смены схемы.
-- **Сборка TUI:** `scripts/build-tui.sh` → `installer/bin/vlanit-tui`.
+- **Сборка TUI:** `scripts/build-tui.sh` → `installer/bin/nida-tui`.
 
 ## Отклонённые альтернативы
 
@@ -39,7 +39,7 @@ multi-field формы. Нужен графический primary с обяза�
 - Регресс QEMU: `regress-full.sh` Т1–Т9+mirror PASS на ISO 1.4.0
   (`docs/testing.md`)
 - Релиз: теги `v1.4.0` / `v1.4.1`, wiki Installation-Screens / Branding
-- Fallback cmdline: `vlanit.ui=gui|tui|dialog`
+- Fallback cmdline: `nida.ui=gui|tui|dialog`
 
 Критерий эпика #46 (код + стенд + docs/wiki) — выполнен. Полевой
 netsurf-fb / скрины с флота — **не** критерий закрытия эпика; вынесены

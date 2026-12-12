@@ -1,0 +1,14 @@
+[Unit]
+Description=Nida backup test (QEMU, NIDA_TEST=backup only)
+ConditionKernelCommandLine=NIDA_TEST=backup
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/nida/nida-backup-test.sh
+StandardOutput=journal+console
+StandardError=journal+console
+TimeoutStartSec=1200
+
+[Install]
+WantedBy=multi-user.target

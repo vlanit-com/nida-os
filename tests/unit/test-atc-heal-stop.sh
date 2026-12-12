@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# unit: vlanit-atc-password-heal — stop mikopbx → exit 0 (issue #45)
+# unit: nida-atc-password-heal — stop mikopbx → exit 0 (issue #45)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-HEAL_SRC="$ROOT/rootfs/vlanit-atc-password-heal.sh"
+HEAL_SRC="$ROOT/rootfs/nida-atc-password-heal.sh"
 [ -f "$HEAL_SRC" ] || { echo "FAIL: нет $HEAL_SRC"; exit 1; }
 
 # fake bin: mikopbx никогда не running, логи без баннера
-mkdir -p "$TMP/bin" "$TMP/etc/vlanit" "$TMP/var/lib/vlanit"
-printf 'testpass' >"$TMP/etc/vlanit/atc-admin-password"
-chmod 600 "$TMP/etc/vlanit/atc-admin-password"
+mkdir -p "$TMP/bin" "$TMP/etc/nida" "$TMP/var/lib/nida"
+printf 'testpass' >"$TMP/etc/nida/atc-admin-password"
+chmod 600 "$TMP/etc/nida/atc-admin-password"
 echo Asia/Dubai >"$TMP/etc/timezone"
 
 cat >"$TMP/bin/systemctl" <<'EOF'
@@ -45,12 +45,12 @@ exit 0
 EOF
 chmod +x "$TMP/bin/curl"
 
-# подмена путей: скрипт хардкодит /etc/vlanit — chroot-подобно через
+# подмена путей: скрипт хардкодит /etc/nida — chroot-подобно через
 # sed во временную копию
 sed \
-  -e "s|/etc/vlanit/atc-admin-password|$TMP/etc/vlanit/atc-admin-password|g" \
+  -e "s|/etc/nida/atc-admin-password|$TMP/etc/nida/atc-admin-password|g" \
   -e "s|/etc/timezone|$TMP/etc/timezone|g" \
-  -e "s|/var/lib/vlanit/|$TMP/var/lib/vlanit/|g" \
+  -e "s|/var/lib/nida/|$TMP/var/lib/nida/|g" \
   "$HEAL_SRC" >"$TMP/heal.sh"
 chmod +x "$TMP/heal.sh"
 

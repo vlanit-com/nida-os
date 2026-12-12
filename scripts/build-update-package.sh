@@ -4,7 +4,7 @@
 # Использование:
 #   bash scripts/build-update-package.sh <mikopbx-image.tar.zst> <outdir> <distro_min_version>
 #
-# Требует приватный ключ релиза (GNUPGHOME=~/.vlanit-release-gnupg).
+# Требует приватный ключ релиза (GNUPGHOME=~/.nida-release-gnupg).
 set -Eeuo pipefail
 
 IMG="${1:?укажите образ АТС (*.tar.zst)}"
@@ -31,7 +31,7 @@ cat > "$STAGE/manifest.json" <<EOF
 }
 EOF
 
-PKG="vlanit-update-${MIN_VER}+atsc${NEW_VER}-$(date +%Y%m%d).tar"
+PKG="nida-update-${MIN_VER}+atsc${NEW_VER}-$(date +%Y%m%d).tar"
 tar -C "$STAGE" -cf "$OUTDIR/$PKG" manifest.json "$IMG_NAME"
 rm -f "$STAGE/$IMG_NAME" "$STAGE/manifest.json"
 

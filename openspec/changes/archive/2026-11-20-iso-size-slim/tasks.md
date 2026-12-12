@@ -7,7 +7,7 @@
 ## 2. Live initrd (#31)
 
 - [x] 2.1 `conf.d` MODULES=list + modules (GPU) в live перед mkinitramfs
-- [x] 2.2 Убедиться, что hook vlanit-live остаётся источником storage/FS
+- [x] 2.2 Убедиться, что hook nida-live остаётся источником storage/FS
 
 ## 3. Docs / OpenSpec
 

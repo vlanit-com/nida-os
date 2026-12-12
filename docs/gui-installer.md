@@ -1,8 +1,8 @@
-# GUI-установщик VLANit PBX OS
+# GUI-установщик Nida OS
 
 **Primary:** HTML-мастер на `netsurf-fb` (`sdl` + `SDL_VIDEODRIVER=fbcon`
-на `/dev/fb0`). **Запасные:** Cursive TUI (`vlanit-tui`), затем `dialog`.
-`vlanit.ui=gui|tui|dialog` — только принудительный выбор, не дефолт.
+на `/dev/fb0`). **Запасные:** Cursive TUI (`nida-tui`), затем `dialog`.
+`nida.ui=gui|tui|dialog` — только принудительный выбор, не дефолт.
 Спека: [`docs/specs/gui-installer.md`](specs/gui-installer.md);
 полевое #60/#61: [`docs/specs/field-gui-tui-60-61.md`](specs/field-gui-tui-60-61.md).
 Идея #12: [`docs/ideas/gui-installer.md`](ideas/gui-installer.md).
@@ -15,13 +15,13 @@
 Пересъёмка:
 
 ```bash
-docker run --rm -v "$PWD:/build" -w /build vlanit-build:1.2 \
+docker run --rm -v "$PWD:/build" -w /build nida-build:1.2 \
   python3 scripts/render-gui-assets.py
-bash scripts/shot-gui-html.sh
-cp -a build/release-shots/gui-installer/*.png docs/gui-installer/shots/
+SHOT_OUT="$PWD/docs/gui-installer/shots" bash scripts/shot-gui-html.sh
+# или: bash scripts/shot-gui-html.sh && cp -a build/release-shots/gui-installer/*.png docs/gui-installer/shots/
 ```
 
-Брендинг: `VLANIT_BRANDING=<profile>` → `installer/branding/<profile>/`.
+Брендинг: `NIDA_BRANDING=<profile>` → `installer/branding/<profile>/`.
 Экраны: `installer/screens.yaml` (`enabled: false` — пропуск шага).
 
 ---
@@ -89,19 +89,19 @@ IP, URL веб-админки, опционально сген. пароль / W
 | Условие | UI |
 |---|---|
 | `/dev/fb0` + `netsurf-fb` | **HTML primary** (`sdl`+fbcon; Debian без surface `linux`, #60) |
-| нет fb / GUI упал | Cursive TUI (`vlanit-tui`) |
+| нет fb / GUI упал | Cursive TUI (`nida-tui`) |
 | нет бинаря TUI | `dialog` (тема 1.3.3) |
-| `vlanit.ui=…` | принудительно gui/tui/dialog |
+| `nida.ui=…` | принудительно gui/tui/dialog |
 | `autoinstall.yaml` | без UI |
 
 Лог collect: `UI primary=gui; fallback=tui|dialog`; при падении netsurf —
-`GUI fail → fallback tui` (лог `/run/vlanit/gui-netsurf.log`).
+`GUI fail → fallback tui` (лог `/run/nida/gui-netsurf.log`).
 
 ## Связанные файлы
 
 - `installer/screens.yaml` — реестр экранов (порядок / enabled)
 - `installer/branding/<profile>/` — branding.yaml, theme.css, logo
 - `installer/gui/` — HTTP, templates, static
-- `installer/bin/vlanit-probe` — JSON для UI
+- `installer/bin/nida-probe` — JSON для UI
 - `installer/lib/{config-json,install-run,ui-select}.sh`
 - `installer/tui-cursive/` — Cursive; сборка `scripts/build-tui.sh`

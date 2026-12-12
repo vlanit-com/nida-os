@@ -21,7 +21,7 @@
 - `tests/unit/` — точечные unit (disk, doctor, config-json, quadlet, …).
 - `scripts/test-qemu.sh` — QEMU-сценарии.
 - `scripts/regress-full.sh` — полный регресс.
-- Тест-агент на устройстве: `rootfs/vlanit-test-agent.sh` (id: одна фича —
+- Тест-агент на устройстве: `rootfs/nida-test-agent.sh` (id: одна фича —
   одна проверка) — единый источник полевых/стендовых id-проверок.
 
 ## Перед ISO/QEMU

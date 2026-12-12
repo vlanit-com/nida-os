@@ -51,11 +51,11 @@ check_wireguard-active; rc=$?
 unset -f systemctl
 [ "$rc" = "2" ] && ok "wireguard не включён -> SKIP" || bad "wireguard SKIP: rc=$rc"
 
-# 4. hostname: совпадение vlanit
-hostname() { echo "vlanit-pbx-test"; }
+# 4. hostname: совпадение nida
+hostname() { echo "nida-pbx-test"; }
 check_hostname; rc=$?
 unset -f hostname
-[ "$rc" = "0" ] && ok "hostname vlanit -> OK" || bad "hostname: rc=$rc"
+[ "$rc" = "0" ] && ok "hostname nida -> OK" || bad "hostname: rc=$rc"
 
 # 5. nft-no-testnet: правила без тестовой подсети -> OK
 nft() { echo 'chain input { type filter hook input priority filter; policy drop; }'; }
@@ -139,7 +139,7 @@ unset -f lsblk
 [ "$rc" = "2" ] && ok "ota-package-present no-usb -> SKIP" || bad "ota-package SKIP: rc=$rc"
 
 # 14. ota-last-result: нет лога → SKIP
-[ ! -s /var/log/vlanit-update.log ] && {
+[ ! -s /var/log/nida-update.log ] && {
   check_ota-last-result; rc=$?
   [ "$rc" = "2" ] && ok "ota-last-result no-log -> SKIP" || bad "ota-last SKIP: rc=$rc"
 }

@@ -9,7 +9,7 @@ cd "$PROJECT_ROOT"
 VERSION="$(sed -n 's/^  version: //p' config/build.yaml | head -1 | tr -d '"')"
 # абсолютный путь: usb-storage у QEMU открывает ISO read-write —
 # root-owned 644 из make iso даёт Permission denied для пользователя.
-ISO="${ISO:-$PROJECT_ROOT/dist/VLANit-PBX-$VERSION-amd64.iso}"
+ISO="${ISO:-$PROJECT_ROOT/dist/Nida-OS-$VERSION-amd64.iso}"
 OUT="build/release-shots/$VERSION"
 TESTDIR="build/qemu/walk-theme_$$"
 OVMF_DIR="tools/root/usr/share/OVMF"
@@ -30,8 +30,8 @@ VARS="$TESTDIR/OVMF_VARS.fd"
 DISK1="$TESTDIR/d1.qcow2"
 DISK2="$TESTDIR/d2.qcow2"
 cp "$OVMF_VARS_SRC" "$VARS"
-qemu-img create -f qcow2 "$DISK1" 40G >/dev/null
-qemu-img create -f qcow2 "$DISK2" 40G >/dev/null
+qemu-img create -f qcow2 "$DISK1" 16G >/dev/null
+qemu-img create -f qcow2 "$DISK2" 16G >/dev/null
 
 mon() {
     local i=0
@@ -65,7 +65,7 @@ cleanup() { [ -f "$PIDF" ] && kill "$(cat "$PIDF")" 2>/dev/null || true; }
 trap cleanup EXIT
 
 qemu-system-x86_64 \
-    -name vlanit-walk-theme \
+    -name nida-walk-theme \
     -machine q35 -enable-kvm -m 4096 -smp 2 \
     -drive "if=pflash,format=raw,readonly=on,file=$OVMF_CODE" \
     -drive "if=pflash,format=raw,file=$VARS" \
@@ -119,7 +119,7 @@ sleep 40; shot "10-gauge-mid"
 # зеркало дольше — ждём финал до ~25 мин
 for i in $(seq 1 40); do
     sleep 30
-    if grep -qE 'VLANIT_INSTALL_DONE|Установка завершена' "$TESTDIR/serial.log" 2>/dev/null; then
+    if grep -qE 'NIDA_INSTALL_DONE|Установка завершена' "$TESTDIR/serial.log" 2>/dev/null; then
         break
     fi
     if (( i % 4 == 0 )); then shot "11-gauge-bootloader" || true; fi

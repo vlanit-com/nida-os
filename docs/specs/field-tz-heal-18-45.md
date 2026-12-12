@@ -12,8 +12,8 @@
 
 **Решение:**
 1. Дефолт IANA во всех UI: `Asia/Dubai` (GUI `server.py`, dialog
-   `vlanit-installer`, TUI `main.rs`).
-2. В VLANIT-ENV quadlet рядом с `TZ=<пояс>` — `PBX_TIMEZONE=<пояс>`
+   `nida-installer`, TUI `main.rs`).
+2. В NIDA-ENV quadlet рядом с `TZ=<пояс>` — `PBX_TIMEZONE=<пояс>`
    (`PbxSettings::PBX_TIMEZONE`). DockerCloud применяет env при каждом
    старте контейнера → `PBXTimezone` с первого старта АТС без ожидания
    heal. Heal REST остаётся запасным выравниванием.
@@ -30,7 +30,7 @@
 heal → heal крутит 10 мин (120×5 с), PATCH к остановленной АТС,
 exit 1 → `degraded`.
 
-**Решение:** в `vlanit-atc-password-heal.sh` на каждом витке ожидания /
+**Решение:** в `nida-atc-password-heal.sh` на каждом витке ожидания /
 ретраев — проверка `mikopbx_running` (юнит active или контейнер
 Running). Стоп → log + **exit 0** (без failed).
 

@@ -1,19 +1,19 @@
-# Общие функции VLANit Installer (источникится из vlanit-installer)
+# Общие функции Nida Installer (источникится из nida-installer)
 : "${DIALOG_OK:=0}" "${DIALOG_CANCEL:=1}" "${DIALOG_ESC:=255}"
 
-ISO_MOUNT="/media/vlanit"
+ISO_MOUNT="/media/nida"
 PAYLOAD="$ISO_MOUNT/payload"
-LOG_FILE="/var/log/vlanit-install.log"
+LOG_FILE="/var/log/nida-install.log"
 
 # --- фирменная тема и backtitle всех диалогов ---
-# INSTALLER_DIR обычно задан vlanit-installer; при самостоятельном
+# INSTALLER_DIR обычно задан nida-installer; при самостоятельном
 # source (юнит-тесты) выводим из пути common.sh (installer/lib → installer).
 : "${INSTALLER_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 # DIALOGRC применяется ко всем dialog процесса (меню, gauge, msgbox).
 [ -f "$INSTALLER_DIR/dialogrc" ] && export DIALOGRC="$INSTALLER_DIR/dialogrc"
-# backtitle — марка + версия; устанавливается в vlanit-installer после
+# backtitle — марка + версия; устанавливается в nida-installer после
 # чтения манифеста (до первого диалога).
-DIALOG_BACKTITLE="VLANit PBX OS — установка"
+DIALOG_BACKTITLE="Nida OS - установка"
 # Обёртка: каждый вызов dialog получает --backtitle. Переопределение
 # функцией, а не правкой ~20 вызовов: один источник (ponytail #26-правило
 # о дублировании). command dialog — бинарник, рекурсии нет.
@@ -41,7 +41,7 @@ log() {
 die() {
     log "ОШИБКА: $*"
     if [ -n "${AUTOMODE:-}" ]; then
-        echo "VLANIT_INSTALL_FAILED: $*" > /dev/console 2>/dev/null || true
+        echo "NIDA_INSTALL_FAILED: $*" > /dev/console 2>/dev/null || true
         exit 1
     fi
     progress_abort
@@ -100,3 +100,16 @@ installer_root_mib() {
 # Минимальный размер Data-LV, ГиБ: ниже этого установщик отказывает
 # в установке (проверка до деструктивных операций).
 DATA_MIN_GIB=8
+
+# Трек ОС целевого rootfs ($1 = mountpoint) или текущего хоста.
+is_alpine_root() {
+    local root="${1:-}"
+    local f
+    if [ -n "$root" ]; then
+        f="$root/etc/os-release"
+    else
+        f="/etc/os-release"
+    fi
+    [ -f "$f" ] || return 1
+    grep -Eq '^ID_LIKE=.*alpine|^NIDA_TRACK=alpine|^ID=alpine' "$f"
+}

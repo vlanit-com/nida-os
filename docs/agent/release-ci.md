@@ -5,14 +5,18 @@
 
 ## CI `build-iso` (с 1.2.6)
 
-- Workflow: `.github/workflows/build-iso.yml`.
-- Push тега `v*` → сборка ISO из исходников тега → GPG-подпись checksums →
-  публикация релиза (`--verify-tag`).
+- Workflow Debian: `.github/workflows/build-iso.yml`.
+- Workflow Alpine: `.github/workflows/build-iso-alpine.yml` — отдельный
+  хук на тот же тег `v*`. Собирает `make iso-alpine`, подписывает checksums,
+  догружает `*-alpine-amd64.iso` в релиз, который создал `build-iso`.
+  Уже опубликованные файлы не перезаписывает (без `--clobber`).
+- Push тега `v*` → оба workflow из исходников тега. Debian публикует релиз
+  (`--verify-tag`). Alpine ждёт релиз и добавляет только свои файлы.
 - Ручной запуск: `workflow_dispatch` (артефакт или `release: true`).
 - **Тег и файлы релиза после публикации не меняются.** Локально ISO не
   пересобирать «поверх» опубликованного релиза — бамп версии → новый тег.
 - Подпись: `scripts/sign-release.sh` → `dist/*.iso.sha256`; pub —
-  `rootfs/etc-vlanit-release.pub`; секрет CI —
+  `rootfs/etc-nida-release.pub`; секрет CI —
   `RELEASE_GPG_PRIVATE_KEY`. Проверка подписи обязательна при выкладке
   ISO из любого источника.
 - Push workflow-файлов требует scope `workflow` у токена

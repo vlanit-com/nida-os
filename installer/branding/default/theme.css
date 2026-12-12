@@ -1,15 +1,19 @@
-/* Цвета профиля — переопределяют :root из branding.yaml (дубль для ручного CSS). */
+/* Тёмные Nida-токены (профиль default = nida). */
 :root {
-  --vlanit-bg: #0a0a0a;
-  --vlanit-card: #161616;
-  --vlanit-text: #f2f2f2;
-  --vlanit-muted: #aaaaaa;
-  --vlanit-accent: #e6b800;
-  --vlanit-border: #333333;
-  --vlanit-input-bg: #222222;
-  --vlanit-input-border: #555555;
-  --vlanit-button-text: #111111;
-  --vlanit-error-bg: #3a1010;
-  --vlanit-error-border: #cc4444;
-  --vlanit-error-text: #ffcccc;
+  --nida-bg: #0a0a0a;
+  --nida-card: #141414;
+  --nida-text: #F6F7FA;
+  --nida-muted: #9AA0A8;
+  --nida-accent: #6D9B0A;
+  --nida-accent-2: #BAD52A;
+  --nida-border: #2a2a2a;
+  --nida-input-bg: #141414;
+  --nida-input-border: #4a4a4a;
+  --nida-button-text: #0a0a0a;
+  --nida-error-bg: #2a1210;
+  --nida-error-border: #A3261B;
+  --nida-error-text: #f0a8a0;
+  --nida-tile-on: #1a2208;
+  --nida-bar-track: #1a1a1a;
+  --nida-code-bg: #1a1a1a;
 }

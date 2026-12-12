@@ -1,0 +1,364 @@
+#!/usr/bin/env bash
+# Nida Installer — entry: autoinstall | HTML GUI | Cursive TUI | dialog.
+set -Eeuo pipefail
+
+export LC_ALL=ru_RU.UTF-8
+INSTALLER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export INSTALLER_DIR
+for lib in common hardware disk network deploy wireguard progress config-json install-run ui-select; do
+    # shellcheck disable=SC1090
+    . "$INSTALLER_DIR/lib/$lib.sh"
+done
+
+ISO_MOUNT="/media/nida"
+PAYLOAD="$ISO_MOUNT/payload"
+mkdir -p "$(dirname "$LOG_FILE")" /run/nida
+touch "$LOG_FILE"
+
+[ -d "$PAYLOAD" ] || { echo "payload не найден на $ISO_MOUNT" >&2; exit 1; }
+
+AUTOMODE=""
+AUTO_FILE="$ISO_MOUNT/autoinstall.yaml"
+if [ -f "$AUTO_FILE" ]; then
+    AUTOMODE=1
+    export AUTOMODE
+    log "обнаружен autoinstall: $AUTO_FILE"
+fi
+
+manifest_version="$(yaml_get "$PAYLOAD/release-manifest.yaml" distro.version 1.0)"
+DIALOG_BACKTITLE="Nida OS $manifest_version - установка"
+export DIALOG_BACKTITLE
+
+collect_hardware_info
+
+# ---------- autoinstall: YAML → переменные ----------
+collect_from_autoinstall() {
+    TARGET_DISK="$(yaml_get "$AUTO_FILE" disk "")"
+    echo "$TARGET_DISK" | grep -q "^/dev/" || die "autoinstall: некорректный диск: $TARGET_DISK"
+    mapfile -t DISKS < <(list_candidate_disks)
+    [ "${#DISKS[@]}" -gt 0 ] || die "не найдено подходящих внутренних дисков"
+    known=0
+    for d in "${DISKS[@]}"; do [ "${d%%|*}" = "$TARGET_DISK" ] && known=1; done
+    [ "$known" -eq 1 ] || die "autoinstall: диск $TARGET_DISK не в списке кандидатов (защита)"
+    MIRROR_DISK=""
+    mirror="$(yaml_get "$AUTO_FILE" mirror no | tr 'A-Z' 'a-z')"
+    if [ "$mirror" = "yes" ] || [ "$mirror" = "true" ]; then
+        MIRROR_DISK="$(yaml_get "$AUTO_FILE" mirror_disk "")"
+        if [ -z "$MIRROR_DISK" ]; then
+            for d in "${DISKS[@]}"; do
+                [ "${d%%|*}" != "$TARGET_DISK" ] && { MIRROR_DISK="${d%%|*}"; break; }
+            done
+        fi
+        [ -n "$MIRROR_DISK" ] || die "autoinstall: mirror: yes, но второй диск не найден"
+        known=0
+        for d in "${DISKS[@]}"; do [ "${d%%|*}" = "$MIRROR_DISK" ] && known=1; done
+        [ "$known" -eq 1 ] || die "autoinstall: mirror_disk $MIRROR_DISK не в списке кандидатов"
+        [ "$MIRROR_DISK" != "$TARGET_DISK" ] || die "autoinstall: mirror_disk совпадает с disk"
+        disk_is_clean_target "$MIRROR_DISK" || die "autoinstall: на $MIRROR_DISK есть смонтированные разделы"
+    fi
+    disk_is_clean_target "$TARGET_DISK" || die "autoinstall: на $TARGET_DISK есть смонтированные разделы"
+    SYS_SIZE_PCT_OVERRIDE="$(yaml_get "$AUTO_FILE" system_size_pct "")"
+    export SYS_SIZE_PCT_OVERRIDE
+
+    NET_IFACE="$(yaml_get "$AUTO_FILE" network.interface "")"
+    [ -z "$NET_IFACE" ] && NET_IFACE="$(list_interfaces | head -1)"
+    NET_MODE="$(yaml_get "$AUTO_FILE" network.mode dhcp)"
+    NET_ADDR="$(yaml_get "$AUTO_FILE" network.address "")"
+    NET_GW="$(yaml_get "$AUTO_FILE" network.gateway "")"
+    NET_DNS="$(yaml_get "$AUTO_FILE" network.dns "9.9.9.9")"
+
+    SYS_HOSTNAME="$(yaml_get "$AUTO_FILE" hostname nida-pbx)"
+    ADMIN_USER="$(yaml_get "$AUTO_FILE" admin.user nida)"
+    ADMIN_PASS="$(yaml_get "$AUTO_FILE" admin.password "")"
+    SSH_ENABLED="$(yaml_get "$AUTO_FILE" ssh.enabled yes | tr 'A-Z' 'a-z')"
+    case "$SSH_ENABLED" in yes|true) SSH_ENABLED="yes" ;; *) SSH_ENABLED="no" ;; esac
+    TZ_NAME="$(yaml_get "$AUTO_FILE" timezone UTC)"
+    [ -n "$ADMIN_PASS" ] || die "autoinstall: задайте admin.password"
+
+    WG_ENABLED="$(yaml_get "$AUTO_FILE" wireguard.enabled no | tr 'A-Z' 'a-z')"
+    WG_ADDR="$(yaml_get "$AUTO_FILE" wireguard.address 10.66.66.1/24)"
+    WG_PORT="$(yaml_get "$AUTO_FILE" wireguard.listen_port 51820)"
+    WG_PEERS_FILE=""
+    if [ "$WG_ENABLED" = "yes" ] || [ "$WG_ENABLED" = "true" ]; then
+        WG_ENABLED="yes"
+        WG_PEERS_FILE="$(mktemp)"
+        python3 - "$AUTO_FILE" > "$WG_PEERS_FILE" <<'PYEOF'
+import sys, yaml
+data = yaml.safe_load(open(sys.argv[1])) or {}
+for peer in (data.get("wireguard", {}).get("peers") or []):
+    pk = peer.get("public_key", "").strip()
+    ips = peer.get("allowed_ips", "").strip()
+    if pk:
+        print("[Peer]")
+        print(f"PublicKey = {pk}")
+        if ips:
+            print(f"AllowedIPs = {ips}")
+        print()
+PYEOF
+    fi
+
+    PBX_NAME="$(yaml_get "$AUTO_FILE" mikopbx.name Nida-OS)"
+    PBX_ADMIN_LOGIN="$(yaml_get "$AUTO_FILE" mikopbx.web_admin_login admin)"
+    PBX_ADMIN_PASS="$(yaml_get "$AUTO_FILE" mikopbx.web_admin_password "")"
+    KERNEL_ARGS="$(yaml_get "$AUTO_FILE" kernel_args "")"
+
+    confirm="$(yaml_get "$AUTO_FILE" confirm "")"
+    case "$confirm" in yes|Yes|YES|true|True|TRUE) : ;; *) die "autoinstall: confirm: yes обязателен" ;; esac
+    log "автоподтверждение (autoinstall)"
+
+    export TARGET_DISK MIRROR_DISK NET_IFACE NET_MODE NET_ADDR NET_GW NET_DNS
+    export SYS_HOSTNAME ADMIN_USER ADMIN_PASS SSH_ENABLED TZ_NAME
+    export WG_ENABLED WG_ADDR WG_PORT WG_PEERS_FILE
+    export PBX_NAME PBX_ADMIN_LOGIN PBX_ADMIN_PASS KERNEL_ARGS
+}
+
+# ---------- dialog fallback (переходный) ----------
+collect_from_dialog() {
+    if [ "$HW_BOOT_MODE" != "UEFI" ]; then
+        dialog --title "Режим загрузки" --msgbox \
+            "Загрузка выполнена не в UEFI-режиме.\nNida OS $manifest_version устанавливается только на UEFI.\n\nРежим: $HW_BOOT_MODE" 10 60
+        exit 1
+    fi
+    hw_text="Процессор: $HW_CPU_MODEL ($HW_CPU_CORES ядер)
+ОЗУ: $HW_RAM_MB МБ
+Сетевые интерфейсы: ${HW_INTERFACES:-нет}
+Режим загрузки: $HW_BOOT_MODE"
+    warn="$(hardware_warnings)"
+    [ -n "$warn" ] && hw_text="$hw_text
+
+ПРЕДУПРЕЖДЕНИЯ:
+$warn"
+    dialog --title "Экран 1. Проверка оборудования" --msgbox "$hw_text" 14 70 || exit 1
+
+    mapfile -t DISKS < <(list_candidate_disks)
+    [ "${#DISKS[@]}" -gt 0 ] || die "не найдено подходящих внутренних дисков"
+    menu_items=(); i=1
+    for d in "${DISKS[@]}"; do
+        IFS='|' read -r dev size tran model <<< "$d"
+        menu_items+=("$i" "$dev  $(human_gb "$size") GiB  ${model:-unknown}  [${tran:-sata}]")
+        eval "DISK_$i='$dev'"
+        i=$((i+1))
+    done
+    TARGET_DISK="" MIRROR_DISK=""
+    while true; do
+        choice="$(dialog --title "Экран 2. Выбор диска" --menu \
+            "ВНИМАНИЕ: выбранный диск будет полностью очищен.\n\nДоступные накопители:" \
+            18 78 10 "${menu_items[@]}" --stdout)" || exit 1
+        TARGET_DISK="$(eval echo \$DISK_$choice)"
+        size_bytes="$(disk_size_bytes "$TARGET_DISK")"
+        warn_gb="$(yaml_get "$PAYLOAD/build.yaml" installer.warn_disk_gb 64)"
+        warn_bytes=$((warn_gb * 1024 * 1024 * 1024))
+        msg="Диск: $TARGET_DISK ($(human_gb "$size_bytes") GiB)\nВсе данные на диске будут удалены."
+        [ "$size_bytes" -lt "$warn_bytes" ] && msg="$msg\n\nПРЕДУПРЕЖДЕНИЕ: диск меньше $warn_gb GiB."
+        dialog --title "Подтверждение диска" --yesno "$msg\n\nПродолжить?" 12 70 && break
+    done
+    if [ "${#DISKS[@]}" -ge 2 ]; then
+        c="$(dialog --title "Режим дисков" --menu \
+            "Обнаружено несколько накопителей. Режим установки:" 11 70 4 \
+            1 "Один диск (второй останется пустым)" \
+            2 "Зеркало RAID1 двух дисков (отказоустойчивость)" --stdout)" || exit 1
+        if [ "$c" = "2" ]; then
+            items=(); i=1
+            for d in "${DISKS[@]}"; do
+                dev="${d%%|*}"
+                [ "$dev" = "$TARGET_DISK" ] && continue
+                IFS='|' read -r _d size tran model <<< "$d"
+                items+=("$i" "$dev  $(human_gb "$size") GiB  ${model:-unknown}  [${tran:-sata}]")
+                eval "MDISK_$i='$dev'"
+                i=$((i+1))
+            done
+            c="$(dialog --title "Зеркало: второй диск" --menu \
+                "Второй диск зеркала (будет полностью очищен):" \
+                14 70 8 "${items[@]}" --stdout)" || exit 1
+            MIRROR_DISK="$(eval echo \$MDISK_$c)"
+            a_bytes="$(disk_size_bytes "$TARGET_DISK")"
+            b_bytes="$(disk_size_bytes "$MIRROR_DISK")"
+            min_disk_bytes=$(( a_bytes < b_bytes ? a_bytes : b_bytes ))
+            msg="Зеркало: $TARGET_DISK + $MIRROR_DISK"
+            if [ "$a_bytes" != "$b_bytes" ]; then
+                msg="$msg\n\nПРЕДУПРЕЖДЕНИЕ: размеры различаются ($(human_gb "$a_bytes")/$(human_gb "$b_bytes") GiB).
+Занято будет $(human_gb "$min_disk_bytes") GiB на каждом диске;
+остаток большего диска не используется."
+            fi
+            dialog --title "Подтверждение зеркала" --yesno "$msg\n\nПродолжить?" 13 70 || exit 1
+        fi
+    fi
+
+    NET_IFACE="" NET_MODE="dhcp" NET_ADDR="" NET_GW="" NET_DNS="9.9.9.9"
+    ifaces=(); i=1
+    for f in $(list_interfaces); do
+        mac="$(iface_mac "$f")"
+        ifaces+=("$i" "$f  ($mac)")
+        eval "IFACE_$i='$f'"
+        i=$((i+1))
+    done
+    [ "${#ifaces[@]}" -gt 0 ] || die "не найдено сетевых интерфейсов"
+    c="$(dialog --title "Экран 3. Настройка сети" --menu "Выберите Ethernet-интерфейс:" \
+        14 70 8 "${ifaces[@]}" --stdout)" || exit 1
+    NET_IFACE="$(eval echo \$IFACE_$c)"
+    c="$(dialog --title "Режим сети" --menu "Режим получения адреса:" 10 60 4 \
+        1 "DHCP (автоматически)" 2 "Статический IPv4" --stdout)" || exit 1
+    if [ "$c" = "2" ]; then
+        NET_MODE="static"
+        NET_ADDR="$(dialog --title "Статический IPv4" --inputbox "Адрес с префиксом (напр. 192.168.1.10/24):" 8 60 --stdout)" || exit 1
+        NET_GW="$(dialog --title "Шлюз" --inputbox "Адрес шлюза:" 8 60 --stdout)" || exit 1
+        NET_DNS="$(dialog --title "DNS" --inputbox "DNS-серверы (через пробел):" 8 60 "9.9.9.9" --stdout)" || exit 1
+    fi
+
+    SYS_HOSTNAME="nida-pbx" ADMIN_USER="nida" ADMIN_PASS="" SSH_ENABLED="yes" TZ_NAME="Asia/Dubai"
+    WG_ENABLED="no" WG_ADDR="10.66.66.1/24" WG_PORT="51820" WG_PEERS_FILE=""
+    SYS_HOSTNAME="$(dialog --title "Экран 4. Параметры системы" --inputbox "Hostname:" 8 60 "nida-pbx" --stdout)" || exit 1
+    ADMIN_USER="$(dialog --title "Локальный администратор" --inputbox "Имя пользователя:" 8 60 "nida" --stdout)" || exit 1
+    while :; do
+        ADMIN_PASS="$(dialog --title "Пароль администратора" --passwordbox "Пароль (мин. 8 символов, не используйте стандартные пароли):" 8 60 --stdout)" || exit 1
+        [ "${#ADMIN_PASS}" -ge 8 ] && break
+        dialog --msgbox "Пароль короче 8 символов." 7 50
+    done
+    c="$(dialog --title "SSH" --menu "SSH-сервер:" 9 60 3 1 "Включить" 2 "Отключить" --stdout)" || exit 1
+    [ "$c" = "2" ] && SSH_ENABLED="no"
+    while :; do
+        TZ_NAME="$(dialog --title "Часовой пояс" --inputbox "Часовой пояс (IANA, напр. Asia/Dubai):" 8 60 "Asia/Dubai" --stdout)" || exit 1
+        [ -f "/usr/share/zoneinfo/$TZ_NAME" ] && break
+        dialog --msgbox "Неизвестный часовой пояс: $TZ_NAME" 7 60
+    done
+
+    PBX_NAME="Nida-OS" PBX_ADMIN_LOGIN="admin" PBX_ADMIN_PASS=""
+    PBX_NAME="$(dialog --title "MikoPBX" --inputbox "Имя АТС (PBX_NAME):" 8 60 "Nida-OS" --stdout)" || exit 1
+    PBX_ADMIN_PASS="$(dialog --title "MikoPBX" --passwordbox "Пароль веб-админа MikoPBX (пусто = будет сгенерирован и показан):" 8 60 --stdout)" || exit 1
+
+    # Экран 5. WireGuard — отдельный шаг (вкл после установки или нет)
+    c="$(dialog --title "Экран 5. WireGuard" --menu "Включить WireGuard после установки?" \
+        10 64 3 1 "Включить после установки" 2 "Не включать" --stdout)" || exit 1
+    if [ "$c" = "1" ]; then
+        WG_ENABLED="yes"
+        WG_ADDR="$(dialog --title "WireGuard" --inputbox "Адрес интерфейса wg0 (CIDR):" \
+            8 60 "10.66.66.1/24" --stdout)" || exit 1
+        WG_PORT="$(dialog --title "WireGuard" --inputbox "Listen port:" \
+            8 60 "51820" --stdout)" || exit 1
+        case "$WG_PORT" in
+            ''|*[!0-9]*) dialog --msgbox "Порт WireGuard — целое число." 7 50; exit 1 ;;
+        esac
+    else
+        WG_ENABLED="no"
+    fi
+
+    warn="$(hardware_warnings)"
+    mirror_line=""
+    [ -n "$MIRROR_DISK" ] && mirror_line="
+Зеркало: RAID1 ($TARGET_DISK + $MIRROR_DISK)"
+    wg_line="выкл"
+    [ "$WG_ENABLED" = "yes" ] && wg_line="вкл ($WG_ADDR, порт $WG_PORT)"
+    summary="Целевой диск: $TARGET_DISK$mirror_line
+Режим сети: $NET_MODE (интерфейс $NET_IFACE)
+Hostname: $SYS_HOSTNAME
+Часовой пояс: $TZ_NAME
+Админ: $ADMIN_USER
+SSH: $SSH_ENABLED
+Имя АТС: $PBX_NAME
+WireGuard: $wg_line
+Версия системы: Nida OS $manifest_version
+
+ВСЕ ДАННЫЕ НА ДИСКЕ БУДУТ УДАЛЕНЫ."
+    [ -n "$warn" ] && summary="$warn
+$summary"
+    dialog --title "Экран 6. Подтверждение установки" --yesno "$summary\n\nНачать установку?" 20 72 || exit 1
+
+    KERNEL_ARGS=""
+    export TARGET_DISK MIRROR_DISK NET_IFACE NET_MODE NET_ADDR NET_GW NET_DNS
+    export SYS_HOSTNAME ADMIN_USER ADMIN_PASS SSH_ENABLED TZ_NAME
+    export WG_ENABLED WG_ADDR WG_PORT WG_PEERS_FILE
+    export PBX_NAME PBX_ADMIN_LOGIN PBX_ADMIN_PASS KERNEL_ARGS
+}
+
+# ---------- сбор параметров ----------
+UI_MODE="autoinstall"
+if [ -n "$AUTOMODE" ]; then
+    collect_from_autoinstall
+else
+    set +e
+    ui_collect_config
+    rc=$?
+    set -e
+    if [ "$rc" -eq 0 ]; then
+        UI_MODE="json"
+        : "${UI_FRONTEND:=gui}"
+        config_json_load /run/nida/install-config.json
+        WG_PEERS_FILE=""
+        export WG_PEERS_FILE
+    elif [ "$rc" -eq 2 ]; then
+        UI_MODE="dialog"
+        UI_FRONTEND=dialog
+        collect_from_dialog
+    else
+        die "не удалось собрать параметры установки (UI)"
+    fi
+fi
+export UI_FRONTEND="${UI_FRONTEND:-dialog}"
+
+log "целевой диск: $TARGET_DISK${MIRROR_DISK:+, зеркало: $MIRROR_DISK}"
+log "сеть: $NET_IFACE, режим $NET_MODE (UI=$UI_MODE)"
+apply_live_network "$NET_IFACE" "$NET_MODE" "$NET_ADDR" "$NET_GW" "$NET_DNS"
+
+install_ensure_pbx_password
+install_validate_preflight
+case "$UI_MODE" in
+    json) export PROGRESS_UI=json ;;
+    autoinstall) export PROGRESS_UI=none ;;
+    *) export PROGRESS_UI=dialog ;;
+esac
+# GUI: поднять progress-сервер + netsurf на время stages
+GUI_PROG_PIDS=()
+if [ "${UI_FRONTEND:-}" = "gui" ]; then
+    rm -f /run/nida/gui-done
+    printf '{"percent":0,"text":"Подготовка..."}\n' > /run/nida/progress.json
+    NIDA_GUI_MODE=progress python3 "$INSTALLER_DIR/gui/server.py" &
+    GUI_PROG_PIDS+=($!)
+    if [ -c /dev/fb0 ]; then
+        netsurf-fb -f linux "http://127.0.0.1:${NIDA_GUI_PORT:-8765}/" &
+    else
+        netsurf-fb -f sdl -w 1024 -h 768 "http://127.0.0.1:${NIDA_GUI_PORT:-8765}/" &
+    fi
+    GUI_PROG_PIDS+=($!)
+fi
+install_run_stages
+for p in "${GUI_PROG_PIDS[@]:-}"; do kill "$p" 2>/dev/null || true; done
+
+finish_text="$(install_finish_text)"
+printf '%s\n' "$finish_text" > /run/nida/finish.txt
+
+if [ -n "$AUTOMODE" ]; then
+    echo "$finish_text"
+    echo "NIDA_INSTALL_DONE"
+    echo "NIDA_INSTALL_DONE" > /dev/console 2>/dev/null || true
+    sync
+    sleep 2
+    reboot -f
+fi
+
+# HTML finish, если primary был GUI
+if [ "${UI_FRONTEND:-}" = "gui" ]; then
+    export NIDA_GUI_MODE=finish
+    python3 "$INSTALLER_DIR/gui/server.py" &
+    FIN_PID=$!
+    sleep 0.3
+    if [ -c /dev/fb0 ]; then
+        netsurf-fb -f linux "http://127.0.0.1:${NIDA_GUI_PORT:-8765}/" &
+    else
+        netsurf-fb -f sdl -w 1024 -h 768 "http://127.0.0.1:${NIDA_GUI_PORT:-8765}/" &
+    fi
+    NS_PID=$!
+    for _ in $(seq 1 600); do
+        if [ -f /run/nida/gui-done ] && grep -q reboot /run/nida/gui-done 2>/dev/null; then
+            break
+        fi
+        kill -0 "$NS_PID" 2>/dev/null || break
+        sleep 1
+    done
+    kill "$NS_PID" "$FIN_PID" 2>/dev/null || true
+    sync; reboot -f
+fi
+
+dialog --title "Экран 7. Установка завершена" --msgbox "$finish_text" 16 72 || true
+if dialog --title "Перезагрузка" --yesno "Перезагрузить устройство сейчас?" 7 50; then
+    sync; reboot -f
+fi

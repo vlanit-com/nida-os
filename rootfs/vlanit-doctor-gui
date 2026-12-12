@@ -1,3 +1,0 @@
-#!/usr/bin/env bash
-# Обёртка: vlanit-doctor-gui → /opt/vlanit/doctor/launch-gui.sh
-exec /usr/local/sbin/vlanit-doctor --gui "$@"

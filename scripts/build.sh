@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/build.sh — оркестратор сборки VLANit PBX OS.
+# scripts/build.sh — оркестратор сборки Nida OS.
 # Выполняется ВНУТРИ привилегированного build-контейнера (scripts/Dockerfile.build).
 set -Eeuo pipefail
 
@@ -24,11 +24,11 @@ log "проверка SHA256 payload"
 ( cd "$BUILD_DIR/payload" && sha256sum -c mikopbx.tar.zst.sha256 ) || \
     fail "контрольная сумма mikopbx.tar.zst не соответствует манифесту"
 
-log "=== сборка vlanit-tui (Cursive) ==="
+log "=== сборка nida-tui (Cursive) ==="
 bash "$PROJECT_ROOT/scripts/build-tui.sh" 2>&1 | tee "$LOG_DIR/build-tui.log" || \
-    fail "vlanit-tui: build-tui.sh завершился с ошибкой"
-[ -x "$PROJECT_ROOT/installer/bin/vlanit-tui" ] || \
-    fail "vlanit-tui не собран (нужен cargo в vlanit-build ≥1.2; см. #61)"
+    fail "nida-tui: build-tui.sh завершился с ошибкой"
+[ -x "$PROJECT_ROOT/installer/bin/nida-tui" ] || \
+    fail "nida-tui не собран (нужен cargo в nida-build ≥1.2; см. #61)"
 
 STEPS=(10-golden-rootfs 20-live-rootfs 30-initramfs 40-staging 50-iso)
 for step in "${STEPS[@]}"; do

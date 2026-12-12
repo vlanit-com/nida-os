@@ -1,4 +1,4 @@
-# Установка VLANit PBX OS
+# Установка Nida OS
 
 ## 1. Создание загрузочной флэшки
 
@@ -12,7 +12,7 @@
 проверяет смонтированные разделы и требует явного подтверждения.
 
 ```bash
-sudo bash scripts/write-usb.sh dist/VLANit-PBX-1.4.7-amd64.iso /dev/sdX
+sudo bash scripts/write-usb.sh dist/Nida-OS-1.4.7-amd64.iso /dev/sdX
 ```
 
 (`/dev/sdX` — ваша флэшка, например `/dev/sdb`; точное имя смотрите
@@ -21,7 +21,7 @@ sudo bash scripts/write-usb.sh dist/VLANit-PBX-1.4.7-amd64.iso /dev/sdX
 Эквивалент вручную:
 
 ```bash
-sudo dd if=VLANit-PBX-1.4.7-amd64.iso of=/dev/sdX bs=4M status=progress oflag=sync
+sudo dd if=Nida-OS-1.4.7-amd64.iso of=/dev/sdX bs=4M status=progress oflag=sync
 sync
 ```
 
@@ -46,7 +46,7 @@ sync
 # узнать идентификатор флэшки, например disk4
 diskutil list
 diskutil unmountDisk /dev/disk4
-sudo dd if=VLANit-PBX-1.4.7-amd64.iso of=/dev/rdisk4 bs=4m
+sudo dd if=Nida-OS-1.4.7-amd64.iso of=/dev/rdisk4 bs=4m
 diskutil eject /dev/disk4
 ```
 
@@ -63,13 +63,13 @@ diskutil eject /dev/disk4
 неизменённым от сборки:
 
 ```bash
-# 1) подпись контрольной суммы (публичный ключ — в репозитории, rootfs/etc-vlanit-release.pub)
-gpg --no-default-keyring --keyring rootfs/etc-vlanit-release.pub \
-    --verify dist/VLANit-PBX-1.4.7-amd64.iso.sha256.asc
-# ожидается: «Действительная подпись VLANit PBX OS Release»
+# 1) подпись контрольной суммы (публичный ключ — в репозитории, rootfs/etc-nida-release.pub)
+gpg --no-default-keyring --keyring rootfs/etc-nida-release.pub \
+    --verify dist/Nida-OS-1.4.7-amd64.iso.sha256.asc
+# ожидается: «Действительная подпись Nida OS Release»
 
 # 2) целостность образа
-sha256sum -c dist/VLANit-PBX-1.4.7-amd64.iso.sha256   # сверить образ до записи
+sha256sum -c dist/Nida-OS-1.4.7-amd64.iso.sha256   # сверить образ до записи
 # после записи — сравнить первые блоки (Linux):
 sudo head -c 1G /dev/sdX | sha256sum   # должно совпасть с началом образа
 ```
@@ -78,12 +78,12 @@ sudo head -c 1G /dev/sdX | sha256sum   # должно совпасть с нач
 
 1. Вставьте USB, включите устройство, войдите в меню загрузки (F11/F12/Boot Menu).
 2. Выберите UEFI-загрузку с USB. Требуется UEFI (Legacy BIOS не поддерживается).
-3. В меню GRUB выберите «Установить VLANit PBX OS … (UEFI)».
+3. В меню GRUB выберите «Установить Nida OS … (UEFI)».
 
-Live-среда загрузится и запустит VLANit Installer. **Primary** —
+Live-среда загрузится и запустит Nida Installer. **Primary** —
 графический HTML-мастер (`netsurf-fb` на framebuffer). **Запасные:**
-Cursive TUI (`vlanit-tui`), затем `dialog` (если нет бинаря TUI или GUI
-не удержался). Параметр GRUB `vlanit.ui=gui|tui|dialog` только
+Cursive TUI (`nida-tui`), затем `dialog` (если нет бинаря TUI или GUI
+не удержался). Параметр GRUB `nida.ui=gui|tui|dialog` только
 принудительно переключает UI; без него всегда пробуется HTML.
 
 Галерея экранов: [`docs/gui-installer.md`](gui-installer.md).
@@ -105,7 +105,7 @@ GUI и TUI — одни шаги, бэкенд общий. Галерея:
    (при «нет» не применяются).
 6. **Подтверждение** — сводка (в т.ч. WG) перед стиранием диска.
 7. **Установка** — прогресс % / статус / ETA; журнал
-   `/var/log/vlanit-install.log`.
+   `/var/log/nida-install.log`.
 8. **Завершение** — IP, URL веб, пароль АТС / WG pubkey при наличии,
    reboot.
 
@@ -130,7 +130,7 @@ systemd-timesyncd. Через autoinstall.yaml: ключ `timezone`
 - создаёт `/etc/wireguard/wg0.conf` (адрес, например `10.66.66.1/24`,
   порт 51820, права 600);
 - включает `wg-quick@wg0.service` (автозапуск при загрузке);
-- включает форвардинг IPv4/IPv6 (`/etc/sysctl.d/99-vlanit-wireguard.conf`);
+- включает форвардинг IPv4/IPv6 (`/etc/sysctl.d/99-nida-wireguard.conf`);
 - показывает **публичный ключ устройства** на экране завершения — его нужно
   добавить на пир.
 
@@ -162,19 +162,19 @@ MikoPBX занимает до 3–6 минут.
 
 ## 5. Диагностика после установки
 
-Сводный контроль — **`vlanit-doctor`** (read-only; те же проверки, что у
+Сводный контроль — **`nida-doctor`** (read-only; те же проверки, что у
 тест-агента). На консоли с монитором удобнее GUI:
 
 ```bash
-sudo vlanit-doctor                 # CLI: OK / FAIL / WARN / SKIP
-sudo vlanit-doctor --fix-hints     # команды исправления под FAIL/WARN
-sudo vlanit-doctor --gui           # HTML + framebuffer (как установщик)
-# или: sudo vlanit-doctor-gui
+sudo nida-doctor                 # CLI: OK / FAIL / WARN / SKIP
+sudo nida-doctor --fix-hints     # команды исправления под FAIL/WARN
+sudo nida-doctor --gui           # HTML + framebuffer (как установщик)
+# или: sudo nida-doctor-gui
 ```
 
 - Код `--quiet`: **0** = нет FAIL (WARN допустим, напр. degraded зеркало).
 - GUI: сводка → группы; «Только FAIL/WARN»; без `/dev/fb0` — подсказка CLI.
-- USB с пакетом OTA → кнопка **Обновить АТС** → [`vlanit-update --gui`](update-gui.md).
+- USB с пакетом OTA → кнопка **Обновить АТС** → [`nida-update --gui`](update-gui.md).
 - Галереи: [`doctor-gui.md`](doctor-gui.md), [`update-gui.md`](update-gui.md).
 
 ![Сводка doctor](doctor-gui/shots/01-overview.png)
@@ -186,10 +186,10 @@ sudo vlanit-doctor --gui           # HTML + framebuffer (как установщ
 ```bash
 systemctl status mikopbx          # состояние контейнера
 podman logs mikopbx               # журнал MikoPBX
-journalctl -u vlanit-firstboot    # первичная настройка
+journalctl -u nida-firstboot    # первичная настройка
 journalctl -b                     # журнал загрузки
 btrfs subvolume list /            # subvolumes
-vlanit-snapshot list              # снапшоты
+nida-snapshot list              # снапшоты
 ip a; ip r                        # сеть
 ```
 
@@ -205,10 +205,10 @@ ip a; ip r                        # сеть
 disk: /dev/sda
 # mirror: yes            # зеркало RAID1 двух дисков
 # mirror_disk: /dev/sdb # второй диск (если не задан — первый другой кандидат)
-hostname: vlanit-pbx-001
+hostname: nida-pbx-001
 network: { mode: dhcp }
-admin: { user: vlanit, password: "..." }
-mikopbx: { name: VLANit-PBX-001, web_admin_password: "..." }
+admin: { user: nida, password: "..." }
+mikopbx: { name: Nida-OS-001, web_admin_password: "..." }
 confirm: yes
 ```
 

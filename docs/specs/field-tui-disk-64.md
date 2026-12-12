@@ -4,7 +4,7 @@
 
 ## Корень
 
-`installer/bin/vlanit-probe` ветка `ifaces`:
+`installer/bin/nida-probe` ветка `ifaces`:
 
 ```bash
 { … printf …; } | python3 - <<'PY'
@@ -20,7 +20,7 @@ TUI после экрана «Диск» (один диск → skip mirror) о�
 `install-config.json` → установщик: «не удалось собрать параметры
 установки (UI)».
 
-`vlanit.ui=dialog` не использует `vlanit-probe ifaces` — поэтому ставится.
+`nida.ui=dialog` не использует `nida-probe ifaces` — поэтому ставится.
 
 `[]` в строке диска — пустой `tran` (virtio), не чекбокс.
 
@@ -35,8 +35,8 @@ TUI после экрана «Диск» (один диск → skip mirror) о�
 
 | Место | Паттерн `| cmd <<` | Статус |
 |---|---|---|
-| `vlanit-probe ifaces` | да | **исправлено** |
-| `vlanit-probe hardware/disks` | env + heredoc | ок |
+| `nida-probe ifaces` | да | **исправлено** |
+| `nida-probe hardware/disks` | env + heredoc | ок |
 | `config-json.sh` | `python3 - "$path" <<` (argv) | ок |
 | GUI `server.py` → probe ifaces | потребитель бага | чинится вместе с probe |
 | dialog collect | свой `list_interfaces` | ок |
@@ -44,5 +44,5 @@ TUI после экрана «Диск» (один диск → skip mirror) о�
 ## Проверка
 
 - `tests/unit/test-probe-ifaces.sh`
-- `vlanit-probe ifaces` → непустой `interfaces` при наличии NIC
+- `nida-probe ifaces` → непустой `interfaces` при наличии NIC
 - TUI: Диск → Далее → экран «Сеть» (не die UI)

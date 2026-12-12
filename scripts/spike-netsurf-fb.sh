@@ -22,27 +22,27 @@ echo "netsurf-fb: $(command -v netsurf-fb)"
 dpkg-query -W -f='${Package} ${Version} ${Installed-Size}KiB\n' netsurf-fb netsurf-common 2>/dev/null || true
 
 # Минимальная HTML-страница с кириллицей (формы без JS)
-SPIKE_DIR="${SPIKE_DIR:-/tmp/vlanit-netsurf-spike}"
+SPIKE_DIR="${SPIKE_DIR:-/tmp/nida-netsurf-spike}"
 mkdir -p "$SPIKE_DIR"
 cat > "$SPIKE_DIR/index.html" <<'EOF'
 <!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>VLANit spike</title>
+<title>Nida spike</title>
 <style>
 body{font-family:DejaVu Sans,sans-serif;background:#111;color:#eee;margin:2em}
-h1{color:#e6b800}
+h1{color:#6D9B0A}
 label{display:block;margin:0.8em 0 0.2em}
 input,button{font-size:1.1em;padding:0.3em}
 .err{color:#f66}
 </style>
 </head>
 <body>
-<h1>VLANit — спайк netsurf-fb</h1>
+<h1>Nida — спайк netsurf-fb</h1>
 <p>Кириллица: проверка оборудования, диск, сеть.</p>
 <form method="get" action="index.html">
-<label>Hostname <input name="hostname" value="vlanit-pbx"></label>
+<label>Hostname <input name="hostname" value="nida-pbx"></label>
 <label>Пароль <input type="password" name="pass" value=""></label>
 <button type="submit">Далее</button>
 </form>

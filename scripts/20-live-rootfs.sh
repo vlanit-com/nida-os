@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/20-live-rootfs.sh — Live-среда установщика (Debian 13 + VLANit Installer).
+# scripts/20-live-rootfs.sh — Live-среда установщика (Debian 13 + Nida Installer).
 # Выполняется внутри build-контейнера от root.
 set -Eeuo pipefail
 
@@ -90,32 +90,30 @@ if command -v python3 >/dev/null && [ -f "$PROJECT_ROOT/scripts/render-gui-asset
     python3 "$PROJECT_ROOT/scripts/render-gui-assets.py" || true
 fi
 
-log "установка VLANit Installer и provisioning"
-install -d -m 0755 "$ROOTFS/opt/vlanit"
-cp -a "$PROJECT_ROOT/installer/." "$ROOTFS/opt/vlanit/installer/"
+log "установка Nida Installer и provisioning"
+install -d -m 0755 "$ROOTFS/opt/nida"
+cp -a "$PROJECT_ROOT/installer/." "$ROOTFS/opt/nida/installer/"
 # исходники Rust/target не нужны в live
-rm -rf "$ROOTFS/opt/vlanit/installer/tui-cursive/target"
-cp -a "$PROJECT_ROOT/provisioning/." "$ROOTFS/opt/vlanit/provisioning/"
-# branding для GUI (логотип)
-install -d -m 0755 "$ROOTFS/usr/share/vlanit/branding"
-install -m 0644 "$PROJECT_ROOT/branding/vlanit-logo-on-dark.svg" \
-    "$ROOTFS/usr/share/vlanit/branding/vlanit-logo-on-dark.svg"
+rm -rf "$ROOTFS/opt/nida/installer/tui-cursive/target"
+cp -a "$PROJECT_ROOT/provisioning/." "$ROOTFS/opt/nida/provisioning/"
+# branding kit + GUI logos/fonts
+bash "$PROJECT_ROOT/scripts/install-nida-branding.sh" "$ROOTFS" live
 # владение — строго root (cp -a сохраняет uid сборочной машины; полевой дефект 1.2.4)
-chown -R root:root "$ROOTFS/opt/vlanit" "$ROOTFS/usr/share/vlanit"
-chmod 0755 "$ROOTFS/opt/vlanit/installer/vlanit-installer"
-chmod 0755 "$ROOTFS/opt/vlanit/installer/bin/"* 2>/dev/null || true
-chmod 0755 "$ROOTFS/opt/vlanit/installer/gui/"*.sh 2>/dev/null || true
-chmod 0755 "$ROOTFS/opt/vlanit/installer/gui/server.py"
+chown -R root:root "$ROOTFS/opt/nida" "$ROOTFS/usr/share/nida"
+chmod 0755 "$ROOTFS/opt/nida/installer/nida-installer"
+chmod 0755 "$ROOTFS/opt/nida/installer/bin/"* 2>/dev/null || true
+chmod 0755 "$ROOTFS/opt/nida/installer/gui/"*.sh 2>/dev/null || true
+chmod 0755 "$ROOTFS/opt/nida/installer/gui/server.py"
 install -D -m 0644 "$PROJECT_ROOT/installer/lib/netsurf-fb.sh" \
-    "$ROOTFS/opt/vlanit/lib/netsurf-fb.sh"
-install -D -m 0755 "$PROJECT_ROOT/live/vlanit-init" "$ROOTFS/opt/vlanit/vlanit-init"
-install -D -m 0755 "$PROJECT_ROOT/live/initramfs-hook-vlanit-live" \
-    "$ROOTFS/etc/initramfs-tools/hooks/vlanit-live"
-install -D -m 0644 "$PROJECT_ROOT/live/vlanit-installer.service" \
-    "$ROOTFS/etc/systemd/system/vlanit-installer.service"
-install -D -m 0644 "$PROJECT_ROOT/live/99-vlanit-live.preset" \
-    "$ROOTFS/etc/systemd/system-preset/99-vlanit-live.preset"
-echo "vlanit-pbx-live" > "$ROOTFS/etc/hostname"
+    "$ROOTFS/opt/nida/lib/netsurf-fb.sh"
+install -D -m 0755 "$PROJECT_ROOT/live/nida-init" "$ROOTFS/opt/nida/nida-init"
+install -D -m 0755 "$PROJECT_ROOT/live/initramfs-hook-nida-live" \
+    "$ROOTFS/etc/initramfs-tools/hooks/nida-live"
+install -D -m 0644 "$PROJECT_ROOT/live/nida-installer.service" \
+    "$ROOTFS/etc/systemd/system/nida-installer.service"
+install -D -m 0644 "$PROJECT_ROOT/live/99-nida-live.preset" \
+    "$ROOTFS/etc/systemd/system-preset/99-nida-live.preset"
+echo "nida-pbx-live" > "$ROOTFS/etc/hostname"
 # кириллица в TUI мастера: консольный шрифт с Cyrillic
 cat > "$ROOTFS/etc/vconsole.conf" <<'EOF'
 FONT=CyrSlav-DejaVu30x16
@@ -123,9 +121,9 @@ EOF
 # ssh в live-среде не нужен (ключи удалены, сервис падает)
 chroot "$ROOTFS" systemctl mask ssh.service 2>/dev/null || true
 # preset-файл попадает в rootfs уже после установки пакетов — включаем явно
-chroot "$ROOTFS" systemctl enable vlanit-installer.service 2>/dev/null || true
+chroot "$ROOTFS" systemctl enable nida-installer.service 2>/dev/null || true
 
-# Plymouth: фирменная тема VLANit — splash на загрузке live-установщика
+# Plymouth: фирменная тема Nida — splash на загрузке live-установщика
 # (тот же скрипт, что и в golden; installer.service ждёт plymouth-quit-wait)
 "$PROJECT_ROOT/scripts/install-plymouth-theme.sh" "$ROOTFS"
 # #29/#30/#32 — после тем и пакетов

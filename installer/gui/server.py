@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""VLANit installer HTML UI (NetSurf-fb, без JS).
+"""Nida installer HTML UI (NetSurf-fb, без JS).
 
-Слушает 127.0.0.1:8765. Собирает config → /run/vlanit/install-config.json,
-пишет /run/vlanit/gui-done и выходит (bash запускает stages).
+Слушает 127.0.0.1:8765. Собирает config → /run/nida/install-config.json,
+пишет /run/nida/gui-done и выходит (bash запускает stages).
 
 Экраны: installer/screens.yaml (порядок + enabled).
-Брендинг: installer/branding/<VLANIT_BRANDING>/ (default).
+Брендинг: installer/branding/<NIDA_BRANDING>/ (default: nida).
+Compat один релиз: VLANIT_BRANDING, если NIDA_BRANDING не задан.
 """
 from __future__ import annotations
 
@@ -26,20 +27,23 @@ except ImportError:  # pragma: no cover
     yaml = None  # noqa: N816
 
 HOST = "127.0.0.1"
-PORT = int(os.environ.get("VLANIT_GUI_PORT", "8765"))
-INSTALLER_DIR = Path(os.environ.get("INSTALLER_DIR", "/opt/vlanit/installer"))
-STATIC = Path(os.environ.get("VLANIT_GUI_STATIC", str(INSTALLER_DIR / "gui" / "static")))
+PORT = int(os.environ.get("NIDA_GUI_PORT", "8765"))
+INSTALLER_DIR = Path(os.environ.get("INSTALLER_DIR", "/opt/nida/installer"))
+STATIC = Path(os.environ.get("NIDA_GUI_STATIC", str(INSTALLER_DIR / "gui" / "static")))
 TEMPLATES = INSTALLER_DIR / "gui" / "templates"
 SCREENS_FILE = INSTALLER_DIR / "screens.yaml"
-BRAND_NAME = os.environ.get("VLANIT_BRANDING", "default")
+BRAND_NAME = os.environ.get("NIDA_BRANDING") or os.environ.get("VLANIT_BRANDING") or "nida"
 BRAND_DIR = INSTALLER_DIR / "branding" / BRAND_NAME
-PROBE = INSTALLER_DIR / "bin" / "vlanit-probe"
-RUN_DIR = Path("/run/vlanit")
+if not BRAND_DIR.is_dir():
+    BRAND_NAME = "nida" if (INSTALLER_DIR / "branding" / "nida").is_dir() else "default"
+    BRAND_DIR = INSTALLER_DIR / "branding" / BRAND_NAME
+PROBE = INSTALLER_DIR / "bin" / "nida-probe"
+RUN_DIR = Path("/run/nida")
 CONFIG_PATH = RUN_DIR / "install-config.json"
 DONE_FLAG = RUN_DIR / "gui-done"
 PROGRESS_PATH = RUN_DIR / "progress.json"
 FINISH_PATH = RUN_DIR / "finish.txt"
-MODE = os.environ.get("VLANIT_GUI_MODE", "collect")  # collect | progress | finish
+MODE = os.environ.get("NIDA_GUI_MODE", "collect")  # collect | progress | finish
 
 # --- registry + branding ---
 
@@ -61,7 +65,7 @@ def load_branding() -> dict:
     cfg_path = BRAND_DIR / "branding.yaml"
     if not cfg_path.is_file():
         return {
-            "product_name": "VLANit PBX OS",
+            "product_name": "Nida OS",
             "logo": "logo.png",
             "colors": {},
         }
@@ -125,18 +129,18 @@ def prev_collect_id(sid: str) -> str | None:
 def brand_css() -> str:
     colors = BRAND.get("colors") or {}
     mapping = {
-        "bg": "--vlanit-bg",
-        "card": "--vlanit-card",
-        "text": "--vlanit-text",
-        "muted": "--vlanit-muted",
-        "accent": "--vlanit-accent",
-        "border": "--vlanit-border",
-        "input_bg": "--vlanit-input-bg",
-        "input_border": "--vlanit-input-border",
-        "button_text": "--vlanit-button-text",
-        "error_bg": "--vlanit-error-bg",
-        "error_border": "--vlanit-error-border",
-        "error_text": "--vlanit-error-text",
+        "bg": "--nida-bg",
+        "card": "--nida-card",
+        "text": "--nida-text",
+        "muted": "--nida-muted",
+        "accent": "--nida-accent",
+        "border": "--nida-border",
+        "input_bg": "--nida-input-bg",
+        "input_border": "--nida-input-border",
+        "button_text": "--nida-button-text",
+        "error_bg": "--nida-error-bg",
+        "error_border": "--nida-error-border",
+        "error_text": "--nida-error-text",
     }
     lines = [":root {"]
     for key, var in mapping.items():
@@ -152,11 +156,11 @@ def brand_logo_html() -> str:
     logo = BRAND.get("logo") or "logo.png"
     path = BRAND_DIR / logo
     if path.is_file():
-        return f'<img class="brand" src="/branding/{html.escape(logo)}" alt="{esc(BRAND.get("product_name", "VLANit"))}">'
+        return f'<img class="brand" src="/branding/{html.escape(logo)}" alt="{esc(BRAND.get("product_name", "Nida"))}">'
     # fallback static
     for name in ("logo.png", "logo.svg"):
         if (STATIC / name).exists():
-            return f'<img class="brand" src="/static/{name}" alt="VLANit">'
+            return f'<img class="brand" src="/static/{name}" alt="Nida">'
     return ""
 
 
@@ -171,15 +175,15 @@ state: dict = {
     "net_addr": "",
     "net_gw": "",
     "net_dns": "9.9.9.9",
-    "hostname": "vlanit-pbx",
-    "admin_user": "vlanit",
+    "hostname": "nida-pbx",
+    "admin_user": "nida",
     "admin_pass": "",
     "ssh": "yes",
     "timezone": "Asia/Dubai",
     "wg": "no",
     "wg_addr": "10.66.66.1/24",
     "wg_port": "51820",
-    "pbx_name": "VLANit-PBX",
+    "pbx_name": "Nida-OS",
     "pbx_pass": "",
 }
 
@@ -564,14 +568,14 @@ def validate_and_advance(form: dict) -> None:
         return
 
     if sid == "system":
-        state["hostname"] = (form.get("hostname") or ["vlanit-pbx"])[0].strip() or "vlanit-pbx"
-        state["admin_user"] = (form.get("admin_user") or ["vlanit"])[0].strip() or "vlanit"
+        state["hostname"] = (form.get("hostname") or ["nida-pbx"])[0].strip() or "nida-pbx"
+        state["admin_user"] = (form.get("admin_user") or ["nida"])[0].strip() or "nida"
         ap = (form.get("admin_pass") or [""])[0]
         if ap:
             state["admin_pass"] = ap
         state["ssh"] = (form.get("ssh") or ["yes"])[0]
         state["timezone"] = (form.get("timezone") or ["Asia/Dubai"])[0].strip()
-        state["pbx_name"] = (form.get("pbx_name") or ["VLANit-PBX"])[0]
+        state["pbx_name"] = (form.get("pbx_name") or ["Nida-OS"])[0]
         state["pbx_pass"] = (form.get("pbx_pass") or [""])[0]
         if len(state["admin_pass"]) < 8:
             state["error"] = "Пароль короче 8 символов."

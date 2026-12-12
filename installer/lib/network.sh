@@ -14,21 +14,41 @@ iface_mac() {
 # Применить конфиг к живой среде (чтобы post-install проверки работали)
 apply_live_network() {
     local ifname="$1" mode="$2" address="$3" gateway="$4" dns="$5"
+    if is_alpine_root; then
+        mkdir -p /etc/network
+        {
+            echo "auto lo"
+            echo "iface lo inet loopback"
+            echo
+            echo "auto $ifname"
+            if [ "$mode" = "dhcp" ]; then
+                echo "iface $ifname inet dhcp"
+            else
+                echo "iface $ifname inet static"
+                echo "    address ${address%/*}"
+                echo "    netmask 255.255.255.0"
+                [ -n "$gateway" ] && echo "    gateway $gateway"
+                for d in $dns; do echo "    dns-nameservers $d"; done
+            fi
+        } >/etc/network/interfaces
+        ifup "$ifname" 2>/dev/null || true
+        return 0
+    fi
     mkdir -p /etc/systemd/network
-    cat > /etc/systemd/network/10-vlanit-installer.network <<EOF
+    cat > /etc/systemd/network/10-nida-installer.network <<EOF
 [Match]
 Name=$ifname
 
 [Network]
 EOF
     if [ "$mode" = "dhcp" ]; then
-        echo "DHCP=yes" >> /etc/systemd/network/10-vlanit-installer.network
+        echo "DHCP=yes" >> /etc/systemd/network/10-nida-installer.network
     else
         {
             echo "Address=$address"
             echo "Gateway=$gateway"
             for d in $dns; do echo "DNS=$d"; done
-        } >> /etc/systemd/network/10-vlanit-installer.network
+        } >> /etc/systemd/network/10-nida-installer.network
     fi
     systemctl restart systemd-networkd 2>/dev/null || true
 }
@@ -39,6 +59,26 @@ write_target_network() {
     local mac
     mac="$(iface_mac "$ifname")"
     [ -n "$mac" ] || die "не найден MAC адрес интерфейса $ifname"
+    if is_alpine_root "$target"; then
+        mkdir -p "$target/etc/network"
+        {
+            echo "auto lo"
+            echo "iface lo inet loopback"
+            echo
+            echo "auto $ifname"
+            if [ "$mode" = "dhcp" ]; then
+                echo "iface $ifname inet dhcp"
+            else
+                echo "iface $ifname inet static"
+                echo "    address ${address%/*}"
+                echo "    netmask 255.255.255.0"
+                [ -n "$gateway" ] && echo "    gateway $gateway"
+                for d in $dns; do echo "    dns-nameservers $d"; done
+            fi
+            echo "# MAC $mac"
+        } >"$target/etc/network/interfaces"
+        return 0
+    fi
     mkdir -p "$target/etc/systemd/network"
     {
         echo "[Match]"
@@ -52,5 +92,5 @@ write_target_network() {
             echo "Gateway=$gateway"
             for d in $dns; do echo "DNS=$d"; done
         fi
-    } > "$target/etc/systemd/network/10-vlanit.network"
+    } > "$target/etc/systemd/network/10-nida.network"
 }

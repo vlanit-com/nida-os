@@ -1,34 +1,35 @@
-# Руководство: vlanit-doctor GUI
+# Руководство: nida-doctor GUI
 
-Диагностика установленной VLANit PBX OS на консоли (HTML + `netsurf-fb`),
+Диагностика установленной Nida OS на консоли (HTML + `netsurf-fb`),
 по аналогии с GUI-установщиком. Issue #56.
-Спека: [`docs/specs/vlanit-doctor-gui.md`](specs/vlanit-doctor-gui.md).
-CLI as-built: [`docs/specs/1.2.8-vlanit-doctor.md`](specs/1.2.8-vlanit-doctor.md).
+Спека: [`docs/specs/nida-doctor-gui.md`](specs/nida-doctor-gui.md).
+CLI as-built: [`docs/specs/1.2.8-nida-doctor.md`](specs/1.2.8-nida-doctor.md).
 Установка / после firstboot: [`docs/installation.md`](installation.md) §5.
 OTA с консоли: [`docs/update-gui.md`](update-gui.md) (issue #58).
 
-Скрины — mock (`scripts/shot-update-gui.sh` для 05–06; ранее — doctor
-fixtures). На боксе тот же UI, данные живые.
+Скрины — mock: `scripts/shot-update-gui.sh` (05–06 + update GUI);
+00–04 — тот же doctor server с fixture JSON (как `tests/unit/test-doctor-gui.sh`).
+На боксе тот же UI, данные живые.
 
 ## Запуск
 
 На устройстве (нужен `/dev/fb0`, обычно root):
 
 ```bash
-sudo vlanit-doctor --gui
+sudo nida-doctor --gui
 # или
-sudo vlanit-doctor-gui
+sudo nida-doctor-gui
 ```
 
-Без framebuffer — exit ≠0 и hint CLI. Стенд QEMU: `VLANIT_FB_SURFACE=sdl`.
+Без framebuffer — exit ≠0 и hint CLI. Стенд QEMU: `NIDA_FB_SURFACE=sdl`.
 
 CLI (SSH / скрипты):
 
 ```bash
-vlanit-doctor              # полный отчёт
-vlanit-doctor --quiet      # 0 = нет FAIL (WARN допустим)
-vlanit-doctor --fix-hints
-vlanit-doctor --json
+nida-doctor              # полный отчёт
+nida-doctor --quiet      # 0 = нет FAIL (WARN допустим)
+nida-doctor --fix-hints
+nida-doctor --json
 ```
 
 ## Что видно
@@ -37,8 +38,8 @@ vlanit-doctor --json
 2. **Сводка** — итог OK / WARN / FAIL, счётчики по группам.
 3. **Группа** — каждая проверка + hint при FAIL/WARN.
 4. **Только FAIL/WARN** — фильтр проблем.
-5. **Обновить АТС** — только если на USB есть `vlanit-update-*.tar`+`.asc`
-   → handoff в `vlanit-update --gui` (нет FB → CLI на консоли).
+5. **Обновить АТС** — только если на USB есть `nida-update-*.tar`+`.asc`
+   → handoff в `nida-update --gui` (нет FB → CLI на консоли).
    Confirm YES **не** в doctor — только в мастере обновления.
 
 Статусы: **OK** · **FAIL** · **WARN** · **SKIP**.
@@ -75,7 +76,7 @@ vlanit-doctor --json
 
 ![Сводка + Обновить АТС](doctor-gui/shots/05-overview-update.png)
 
-## Handoff → vlanit-update --gui
+## Handoff → nida-update --gui
 
 После нажатия doctor сообщает о запуске мастера и предлагает закрыться
 (освободить framebuffer). Дальше — шаги в [`update-gui.md`](update-gui.md).

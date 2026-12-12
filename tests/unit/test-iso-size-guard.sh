@@ -43,4 +43,18 @@ if bash "$TMP/repo/scripts/check-iso-size.sh" "$TMP/repo/dist/fake.iso" >/tmp/is
 fi
 grep -q 'FAIL' /tmp/iso-size-fail.log
 
+# Alpine-имя читает iso_alpine_baseline_mib, не debian baseline.
+cat > "$TMP/repo/config/build.yaml" <<'YAML'
+output:
+  iso_name: fake.iso
+  iso_baseline_mib: 1
+  iso_size_margin_pct: 5
+  iso_alpine_baseline_mib: 10
+YAML
+dd if=/dev/zero of="$TMP/repo/dist/fake-alpine-amd64.iso" bs=1M count=2 status=none
+bash "$TMP/repo/scripts/check-iso-size.sh" "$TMP/repo/dist/fake-alpine-amd64.iso" \
+    >/tmp/iso-size-alpine.log
+grep -q 'check-iso-size: OK' /tmp/iso-size-alpine.log
+grep -q 'baseline=10' /tmp/iso-size-alpine.log
+
 echo "PASS test-iso-size-guard"

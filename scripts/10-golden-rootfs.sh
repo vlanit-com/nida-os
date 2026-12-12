@@ -85,15 +85,15 @@ chroot "$ROOTFS" sh -c '
     [ "$INSTALLED" = "$CANDIDATE" ] || { echo "ОШИБКА: ядро устарело"; exit 1; }
 '
 
-# --- установка VLANit-компонентов в rootfs ---
-log "копирование VLANit provisioning / quadlet / snapshots"
-install -d -m 0755 "$ROOTFS/opt/vlanit"
-cp -a "$PROJECT_ROOT/provisioning/." "$ROOTFS/opt/vlanit/provisioning/"
-cp -a "$PROJECT_ROOT/snapshots/vlanit-snapshot" "$ROOTFS/opt/vlanit/"
+# --- установка Nida-компонентов в rootfs ---
+log "копирование Nida provisioning / quadlet / snapshots"
+install -d -m 0755 "$ROOTFS/opt/nida"
+cp -a "$PROJECT_ROOT/provisioning/." "$ROOTFS/opt/nida/provisioning/"
+cp -a "$PROJECT_ROOT/snapshots/nida-snapshot" "$ROOTFS/opt/nida/"
 # владение — строго root: cp -a сохраняет uid хостовой сборочной машины
 # (в rootless-режиме — uid 1000), что ломает sudo и права в установленной
 # системе (полевой дефект 1.2.4)
-chown -R root:root "$ROOTFS/opt/vlanit"
+chown -R root:root "$ROOTFS/opt/nida"
 install -D -m 0644 "$PROJECT_ROOT/quadlet/mikopbx.container" \
     "$ROOTFS/etc/containers/systemd/mikopbx.container"
 # пароль веб-админа — в файле; читает только root (аудит cso #1)
@@ -110,89 +110,83 @@ install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-issue" \
     "$ROOTFS/etc/issue"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-issue" \
     "$ROOTFS/etc/issue.net"
-# версия в макетах (motd) — из config/build.yaml; placeholder @VLANIT_VERSION@,
+# версия в макетах (motd) — из config/build.yaml; placeholder @NIDA_VERSION@,
 # тот же источник, что имя ISO и меню GRUB (50-iso.sh): литерал версии в
 # артефактах уже дважды давал релиз с чужой строкой (1.3.0, 1.3.1).
 DISTRO_VERSION="$(sed -n 's/^  version: //p' "$PROJECT_ROOT/config/build.yaml" | head -1 | tr -d '"')"
 [ -n "$DISTRO_VERSION" ] || { echo "[golden] ОШИБКА: version не найден в config/build.yaml" >&2; exit 1; }
-sed "s/@VLANIT_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/etc-motd" > "$BUILD_DIR/motd.rendered"
+sed "s/@NIDA_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/etc-motd" > "$BUILD_DIR/motd.rendered"
 install -D -m 0644 "$BUILD_DIR/motd.rendered" \
     "$ROOTFS/etc/motd"
 
 # Параметры контейнера АТС (issue #16): установщик читает и пишет в quadlet
-install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-vlanit-mikopbx-container.conf" \
-    "$ROOTFS/etc/vlanit/mikopbx-container.conf"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-nida-mikopbx-container.conf" \
+    "$ROOTFS/etc/nida/mikopbx-container.conf"
 
 # OTA: команды обновления/отката, ключ релиза, конфиг канала
-install -D -m 0755 "$PROJECT_ROOT/snapshots/vlanit-update" \
-    "$ROOTFS/usr/local/sbin/vlanit-update"
-install -D -m 0755 "$PROJECT_ROOT/snapshots/vlanit-rollback" \
-    "$ROOTFS/usr/local/sbin/vlanit-rollback"
-install -D -m 0755 "$PROJECT_ROOT/snapshots/vlanit-backup" \
-    "$ROOTFS/usr/local/sbin/vlanit-backup"
+install -D -m 0755 "$PROJECT_ROOT/snapshots/nida-update" \
+    "$ROOTFS/usr/local/sbin/nida-update"
+install -D -m 0755 "$PROJECT_ROOT/snapshots/nida-rollback" \
+    "$ROOTFS/usr/local/sbin/nida-rollback"
+install -D -m 0755 "$PROJECT_ROOT/snapshots/nida-backup" \
+    "$ROOTFS/usr/local/sbin/nida-backup"
 # маркер Docker-среды для provisioning MikoPBX (issue #10): монтируется
 # в контейнер как /.dockerenv:ro; без него DockerCloud не применяет env
-install -d -m 0755 "$ROOTFS/var/lib/vlanit"
-touch "$ROOTFS/var/lib/vlanit/dockerenv"
+install -d -m 0755 "$ROOTFS/var/lib/nida"
+touch "$ROOTFS/var/lib/nida/dockerenv"
 
 # диагностика (issue #9): doctor + общая библиотека проверок
-install -D -m 0755 "$PROJECT_ROOT/rootfs/vlanit-doctor" \
-    "$ROOTFS/usr/local/sbin/vlanit-doctor"
-install -D -m 0755 "$PROJECT_ROOT/rootfs/vlanit-doctor-gui" \
-    "$ROOTFS/usr/local/sbin/vlanit-doctor-gui"
+install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-doctor" \
+    "$ROOTFS/usr/local/sbin/nida-doctor"
+install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-doctor-gui" \
+    "$ROOTFS/usr/local/sbin/nida-doctor-gui"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/lib-checks.sh" \
-    "$ROOTFS/opt/vlanit/lib/checks.sh"
+    "$ROOTFS/opt/nida/lib/checks.sh"
 install -D -m 0644 "$PROJECT_ROOT/installer/lib/netsurf-fb.sh" \
-    "$ROOTFS/opt/vlanit/lib/netsurf-fb.sh"
+    "$ROOTFS/opt/nida/lib/netsurf-fb.sh"
 # doctor GUI (issue #56): HTTP + netsurf-fb
-install -d -m 0755 "$ROOTFS/opt/vlanit/doctor/static" \
-    "$ROOTFS/opt/vlanit/doctor/templates"
+install -d -m 0755 "$ROOTFS/opt/nida/doctor/static" \
+    "$ROOTFS/opt/nida/doctor/templates"
 install -D -m 0755 "$PROJECT_ROOT/doctor/gui/server.py" \
-    "$ROOTFS/opt/vlanit/doctor/server.py"
+    "$ROOTFS/opt/nida/doctor/server.py"
 install -D -m 0755 "$PROJECT_ROOT/doctor/gui/launch-gui.sh" \
-    "$ROOTFS/opt/vlanit/doctor/launch-gui.sh"
+    "$ROOTFS/opt/nida/doctor/launch-gui.sh"
 install -D -m 0644 "$PROJECT_ROOT/doctor/gui/templates/layout.html" \
-    "$ROOTFS/opt/vlanit/doctor/templates/layout.html"
+    "$ROOTFS/opt/nida/doctor/templates/layout.html"
 install -D -m 0644 "$PROJECT_ROOT/doctor/gui/static/style.css" \
-    "$ROOTFS/opt/vlanit/doctor/static/style.css"
-if [ -f "$PROJECT_ROOT/installer/branding/default/logo.png" ]; then
-    install -D -m 0644 "$PROJECT_ROOT/installer/branding/default/logo.png" \
-        "$ROOTFS/opt/vlanit/doctor/static/logo.png"
-fi
+    "$ROOTFS/opt/nida/doctor/static/style.css"
 # OTA GUI (issue #58): HTTP + netsurf-fb, handoff из doctor
-install -d -m 0755 "$ROOTFS/opt/vlanit/update/static"
+install -d -m 0755 "$ROOTFS/opt/nida/update/static"
 install -D -m 0755 "$PROJECT_ROOT/update/gui/server.py" \
-    "$ROOTFS/opt/vlanit/update/server.py"
+    "$ROOTFS/opt/nida/update/server.py"
 install -D -m 0755 "$PROJECT_ROOT/update/gui/launch-gui.sh" \
-    "$ROOTFS/opt/vlanit/update/launch-gui.sh"
+    "$ROOTFS/opt/nida/update/launch-gui.sh"
 install -D -m 0644 "$PROJECT_ROOT/update/gui/static/style.css" \
-    "$ROOTFS/opt/vlanit/update/static/style.css"
-if [ -f "$PROJECT_ROOT/installer/branding/default/logo.png" ]; then
-    install -D -m 0644 "$PROJECT_ROOT/installer/branding/default/logo.png" \
-        "$ROOTFS/opt/vlanit/update/static/logo.png"
-fi
-install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-vlanit-release.pub" \
-    "$ROOTFS/etc/vlanit/release.pub"
-install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-vlanit-update.conf" \
-    "$ROOTFS/etc/vlanit/update.conf"
+    "$ROOTFS/opt/nida/update/static/style.css"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-nida-release.pub" \
+    "$ROOTFS/etc/nida/release.pub"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-nida-update.conf" \
+    "$ROOTFS/etc/nida/update.conf"
 
 # безопасность: автообновления, sshd, fail2ban
-install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-apt-20vlanit-auto-upgrades" \
-    "$ROOTFS/etc/apt/apt.conf.d/20vlanit-auto-upgrades"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-apt-20nida-auto-upgrades" \
+    "$ROOTFS/etc/apt/apt.conf.d/20nida-auto-upgrades"
 # degraded-активация vg0 в initramfs (штатная автоактивация — только
 # когда VG полна; при умершем диске зеркала без хука корень не найден)
 install -D -m 0755 \
-    "$PROJECT_ROOT/rootfs/etc-initramfs-tools-scripts-local-block-vlanit-lvm" \
-    "$ROOTFS/etc/initramfs-tools/scripts/local-block/vlanit-lvm"
-install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-ssh-01-vlanit.conf" \
-    "$ROOTFS/etc/ssh/sshd_config.d/01-vlanit.conf"
+    "$PROJECT_ROOT/rootfs/etc-initramfs-tools-scripts-local-block-nida-lvm" \
+    "$ROOTFS/etc/initramfs-tools/scripts/local-block/nida-lvm"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-ssh-01-nida.conf" \
+    "$ROOTFS/etc/ssh/sshd_config.d/01-nida.conf"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-ssh-service-d-00-keygen.conf" \
     "$ROOTFS/etc/systemd/system/ssh.service.d/00-keygen.conf"
-install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-fail2ban-vlanit-sshd.conf" \
-    "$ROOTFS/etc/fail2ban/jail.d/vlanit-sshd.conf"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-fail2ban-nida-sshd.conf" \
+    "$ROOTFS/etc/fail2ban/jail.d/nida-sshd.conf"
 
-# Plymouth: фирменная тема VLANit (общий скрипт — та же логика в live rootfs)
+# Plymouth: фирменная тема Nida (общий скрипт — та же логика в live rootfs)
 "$PROJECT_ROOT/scripts/install-plymouth-theme.sh" "$ROOTFS"
+# Brand kit: logos/fonts в /usr/share/nida и GUI static
+bash "$PROJECT_ROOT/scripts/install-nida-branding.sh" "$ROOTFS" golden
 # GPU KMS-модули в initramfs: без них ранний plymouth в initramfs сидит на
 # текстовом фолбэке и графический splash не показывается (spec 1.3.2)
 install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-initramfs-tools-modules" \
@@ -214,50 +208,50 @@ EOF
 # firewall default-deny (ADR-0003) и поведение кнопки питания
 install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-nftables.conf" \
     "$ROOTFS/etc/nftables.conf"
-install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-logind-01-vlanit.conf" \
-    "$ROOTFS/etc/systemd/logind.conf.d/01-vlanit.conf"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-logind-01-nida.conf" \
+    "$ROOTFS/etc/systemd/logind.conf.d/01-nida.conf"
 
 # персистентные журналы (без /var/log/journal journald пишет в tmpfs)
 mkdir -p "$ROOTFS/var/log/journal" "$ROOTFS/etc/systemd/journald.conf.d"
-cat > "$ROOTFS/etc/systemd/journald.conf.d/01-vlanit.conf" <<'EOF'
+cat > "$ROOTFS/etc/systemd/journald.conf.d/01-nida.conf" <<'EOF'
 [Journal]
 Storage=persistent
 SystemMaxUse=200M
 EOF
 
 # first-boot служба
-install -D -m 0644 "$PROJECT_ROOT/rootfs/vlanit-firstboot.service" \
-    "$ROOTFS/etc/systemd/system/vlanit-firstboot.service"
-install -D -m 0755 "$PROJECT_ROOT/rootfs/vlanit-firstboot.sh" \
-    "$ROOTFS/opt/vlanit/vlanit-firstboot.sh"
-install -D -m 0644 "$PROJECT_ROOT/rootfs/99-vlanit.preset" \
-    "$ROOTFS/etc/systemd/system-preset/99-vlanit.preset"
-install -D -m 0755 "$PROJECT_ROOT/rootfs/vlanit-test-agent.sh" \
-    "$ROOTFS/opt/vlanit/vlanit-test-agent.sh"
-install -D -m 0644 "$PROJECT_ROOT/rootfs/vlanit-test-agent.service" \
-    "$ROOTFS/etc/systemd/system/vlanit-test-agent.service"
-install -D -m 0755 "$PROJECT_ROOT/rootfs/vlanit-ota-test.sh" \
-    "$ROOTFS/opt/vlanit/vlanit-ota-test.sh"
-install -D -m 0644 "$PROJECT_ROOT/rootfs/vlanit-ota-test.service" \
-    "$ROOTFS/etc/systemd/system/vlanit-ota-test.service"
-install -D -m 0755 "$PROJECT_ROOT/rootfs/vlanit-backup-test.sh" \
-    "$ROOTFS/opt/vlanit/vlanit-backup-test.sh"
-install -D -m 0644 "$PROJECT_ROOT/rootfs/vlanit-backup-test.service" \
-    "$ROOTFS/etc/systemd/system/vlanit-backup-test.service"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-firstboot.service" \
+    "$ROOTFS/etc/systemd/system/nida-firstboot.service"
+install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-firstboot.sh" \
+    "$ROOTFS/opt/nida/nida-firstboot.sh"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/99-nida.preset" \
+    "$ROOTFS/etc/systemd/system-preset/99-nida.preset"
+install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-test-agent.sh" \
+    "$ROOTFS/opt/nida/nida-test-agent.sh"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-test-agent.service" \
+    "$ROOTFS/etc/systemd/system/nida-test-agent.service"
+install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-ota-test.sh" \
+    "$ROOTFS/opt/nida/nida-ota-test.sh"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-ota-test.service" \
+    "$ROOTFS/etc/systemd/system/nida-ota-test.service"
+install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-backup-test.sh" \
+    "$ROOTFS/opt/nida/nida-backup-test.sh"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-backup-test.service" \
+    "$ROOTFS/etc/systemd/system/nida-backup-test.service"
 # preset-файл попадает в rootfs уже после установки пакетов — включаем службы явно
-install -D -m 0755 "$PROJECT_ROOT/rootfs/vlanit-atc-password-heal.sh" \
-    "$ROOTFS/opt/vlanit/vlanit-atc-password-heal.sh"
-install -D -m 0644 "$PROJECT_ROOT/rootfs/vlanit-atc-password-heal.service" \
-    "$ROOTFS/etc/systemd/system/vlanit-atc-password-heal.service"
+install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-atc-password-heal.sh" \
+    "$ROOTFS/opt/nida/nida-atc-password-heal.sh"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-atc-password-heal.service" \
+    "$ROOTFS/etc/systemd/system/nida-atc-password-heal.service"
 # secret пароля веб-админа — ранняя служба ДО mikopbx (issue #34)
-install -D -m 0755 "$PROJECT_ROOT/rootfs/vlanit-atc-secret.sh" \
-    "$ROOTFS/opt/vlanit/vlanit-atc-secret.sh"
-install -D -m 0644 "$PROJECT_ROOT/rootfs/vlanit-atc-secret.service" \
-    "$ROOTFS/etc/systemd/system/vlanit-atc-secret.service"
-for unit in vlanit-firstboot.service vlanit-test-agent.service \
-            vlanit-ota-test.service vlanit-backup-test.service \
-            vlanit-atc-password-heal.service \
-            vlanit-atc-secret.service \
+install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-atc-secret.sh" \
+    "$ROOTFS/opt/nida/nida-atc-secret.sh"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-atc-secret.service" \
+    "$ROOTFS/etc/systemd/system/nida-atc-secret.service"
+for unit in nida-firstboot.service nida-test-agent.service \
+            nida-ota-test.service nida-backup-test.service \
+            nida-atc-password-heal.service \
+            nida-atc-secret.service \
             systemd-networkd.service systemd-resolved.service \
             systemd-timesyncd.service nftables.service \
             ssh.service fail2ban.service; do

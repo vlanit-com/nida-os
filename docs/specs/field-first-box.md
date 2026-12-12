@@ -23,7 +23,7 @@ KMS/firmware/USB-boot/реальные SSD.
 
 ### A. Подготовка
 - [ ] ISO 1.3.2 (или актуальный тег): `sha256sum -c` + GPG
-      (`rootfs/etc-vlanit-release.pub`)
+      (`rootfs/etc-nida-release.pub`)
 - [ ] Железо: 2× SSD ≥64 ГиБ, UEFI, сеть, консоль/HDMI
 - [ ] Запись USB (`write-usb.sh` / см. `docs/installation.md`)
 - [ ] Сняты данные со старого бокса (если миграция): backup MikoPBX / #41
@@ -36,7 +36,7 @@ KMS/firmware/USB-boot/реальные SSD.
 - [ ] Reboot с диска, Plymouth/консоль без emergency
 
 ### C. После firstboot
-- [ ] `vlanit-doctor` — без неожиданных FAIL (`--fix-hints` при FAIL)
+- [ ] `nida-doctor` — без неожиданных FAIL (`--fix-hints` при FAIL)
 - [ ] SSH под админом (root по SSH закрыт)
 - [ ] HTTPS веб-АТС, вход с паролем из мастера
 - [ ] `podman ps` / `systemctl status mikopbx` — active

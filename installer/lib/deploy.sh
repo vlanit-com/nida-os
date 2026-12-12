@@ -3,7 +3,7 @@
 # firstboot-конфигурация.
 # Все деструктивные операции — только после confirm_install() в основном скрипте.
 
-SYS_MNT="/mnt/vlanit-target"
+SYS_MNT="/mnt/nida-target"
 VG_NAME="vg0"
 LV_ROOT="/dev/${VG_NAME}/root"
 LV_DATA="/dev/${VG_NAME}/data"
@@ -44,17 +44,17 @@ create_storage() {
     fi
 
     log "mkfs.vfat $(partition_device "$disk_a" 1) (EFI)"
-    mkfs.vfat -F 32 -n VLANIT_EFI "$(partition_device "$disk_a" 1)" || die "mkfs.vfat EFI не выполнен"
+    mkfs.vfat -F 32 -n NIDA_EFI "$(partition_device "$disk_a" 1)" || die "mkfs.vfat EFI не выполнен"
     if [ -n "$disk_b" ]; then
-        # метка ≤11 символов (ограничение mkfs.vfat; «VLANIT_EFI_B» молча
+        # метка ≤11 символов (ограничение mkfs.vfat; «NIDA_EFI_B» молча
         # роняла установщик через set -e — полевой дефект найден стендом)
         log "mkfs.vfat $(partition_device "$disk_b" 1) (EFI-B)"
-        mkfs.vfat -F 32 -n VLANIT-ESPB "$(partition_device "$disk_b" 1)" || die "mkfs.vfat EFI-B не выполнен"
+        mkfs.vfat -F 32 -n NIDA-ESPB "$(partition_device "$disk_b" 1)" || die "mkfs.vfat EFI-B не выполнен"
     fi
     log "mkfs.btrfs $LV_ROOT (System)"
-    mkfs.btrfs -f -L vlanit-system "$LV_ROOT" || die "mkfs.btrfs System не выполнен"
+    mkfs.btrfs -f -L nida-system "$LV_ROOT" || die "mkfs.btrfs System не выполнен"
     log "mkfs.btrfs $LV_DATA (Data)"
-    mkfs.btrfs -f -L vlanit-data "$LV_DATA" || die "mkfs.btrfs Data не выполнен"
+    mkfs.btrfs -f -L nida-data "$LV_DATA" || die "mkfs.btrfs Data не выполнен"
 
     log "создание subvolumes"
     mount "$LV_ROOT" /mnt
@@ -123,26 +123,45 @@ EOF
     ln -sf "/usr/share/zoneinfo/$tz" "$SYS_MNT/etc/localtime"
 
     # GRUB defaults: uuid корня определяется через fstab/grub-probe
+    # Alpine nlplug-findfs + mdev: /dev/mapper/vg0-root часто нет (есть /dev/vg0/root) —
+    # форсируем UUID + rootfstype, иначе first boot падает в emergency shell.
+    local alpine_grub_extra=""
+    if is_alpine_root "$SYS_MNT"; then
+        # virtio+dm явно: nlplug coldplug иногда не успевает до mount.
+        # btrfs в modules OK — в initrd теперь есть /sbin/btrfs.
+        alpine_grub_extra="modules=virtio_blk,virtio_pci,virtio_scsi,dm-mod,btrfs"
+    fi
     cat > "$SYS_MNT/etc/default/grub" <<EOF
 GRUB_DEFAULT=0
 GRUB_TIMEOUT=5
-GRUB_DISTRIBUTOR="VLANit PBX OS"
+GRUB_DISTRIBUTOR="Nida OS"
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash console=tty0 console=ttyS0,115200"
-GRUB_CMDLINE_LINUX="$kernel_args"
+GRUB_CMDLINE_LINUX="$kernel_args $alpine_grub_extra"
 GRUB_DISABLE_OS_PROBER=true
+GRUB_DISABLE_LINUX_UUID=false
 GRUB_COLOR_NORMAL="white/black"
 GRUB_COLOR_HIGHLIGHT="black/yellow"
 EOF
 
     # локальный администратор (chroot)
     local encrypted
-    encrypted="$(openssl passwd -6 "$admin_pass")"
+    encrypted="$(openssl passwd -6 "$admin_pass" 2>/dev/null || openssl passwd -1 "$admin_pass")"
     log "chroot: создание администратора"
-    chroot "$SYS_MNT" /bin/sh -c "
-        useradd -m -s /bin/bash '$admin_user' 2>/dev/null || true
-        usermod -aG sudo '$admin_user'
-        echo '$admin_user:$encrypted' | chpasswd -e
-    " || die "не удалось создать администратора"
+    if is_alpine_root "$SYS_MNT"; then
+        chroot "$SYS_MNT" /bin/sh -c "
+            mkdir -p /dev /proc /sys /run
+            adduser -D -s /bin/bash '$admin_user' || true
+            id '$admin_user' >/dev/null 2>&1 || adduser -D -s /bin/ash '$admin_user'
+            addgroup '$admin_user' wheel 2>/dev/null || true
+            echo '$admin_user:$admin_pass' | chpasswd
+        " || die "не удалось создать администратора (alpine)"
+    else
+        chroot "$SYS_MNT" /bin/sh -c "
+            useradd -m -s /bin/bash '$admin_user' 2>/dev/null || true
+            usermod -aG sudo '$admin_user'
+            echo '$admin_user:$encrypted' | chpasswd -e
+        " || die "не удалось создать администратора"
+    fi
 
     # SSH host keys — генерируем ПРИ УСТАНОВКЕ (уникальны на устройстве,
     # в Golden Image их нет): sshd стартует с первой загрузки без падений
@@ -150,33 +169,62 @@ EOF
     log "chroot: ssh-keygen -A"
     chroot "$SYS_MNT" /usr/bin/ssh-keygen -A || die "не удалось сгенерировать SSH host keys"
 
-    log "chroot: systemctl enable/disable ssh"
-    if [ "$ssh_enabled" = "yes" ]; then
-        chroot "$SYS_MNT" systemctl enable ssh.service || true
+    log "chroot: enable/disable ssh"
+    if is_alpine_root "$SYS_MNT"; then
+        if [ "$ssh_enabled" = "yes" ]; then
+            chroot "$SYS_MNT" rc-update add sshd default 2>/dev/null || true
+        else
+            chroot "$SYS_MNT" rc-update del sshd default 2>/dev/null || true
+        fi
     else
-        chroot "$SYS_MNT" systemctl disable ssh.service || true
+        if [ "$ssh_enabled" = "yes" ]; then
+            chroot "$SYS_MNT" systemctl enable ssh.service || true
+        else
+            chroot "$SYS_MNT" systemctl disable ssh.service || true
+        fi
     fi
     log "chroot: configure_target_system завершён"
 }
 
 configure_target_mikopbx() {
     local pbx_name="$1" admin_login="$2" admin_pass="$3" tz="${4:-Asia/Dubai}"
+    install -d -m 0700 "$SYS_MNT/etc/nida"
+    printf '%s' "$admin_pass" > "$SYS_MNT/etc/nida/atc-admin-password"
+    chmod 600 "$SYS_MNT/etc/nida/atc-admin-password"
+
+    if is_alpine_root "$SYS_MNT"; then
+        # Alpine: env-файл для OpenRC mikopbx (не Quadlet)
+        local envf="$SYS_MNT/etc/nida/mikopbx.env"
+        {
+            printf 'PBX_NAME=%s\n' "$pbx_name"
+            printf 'WEB_ADMIN_LOGIN=%s\n' "$admin_login"
+            printf 'TZ=%s\n' "$tz"
+            printf 'PBX_TIMEZONE=%s\n' "$tz"
+            printf 'SSH_PORT=23\n'
+            printf 'ID_WWW_USER=1001\n'
+            printf 'ID_WWW_GROUP=1001\n'
+        } >"$envf"
+        chmod 600 "$envf"
+        [ -x "$SYS_MNT/etc/init.d/mikopbx" ] || die "OpenRC mikopbx отсутствует в Golden Image"
+        return 0
+    fi
+
     local quadlet="$SYS_MNT/etc/containers/systemd/mikopbx.container"
     [ -f "$quadlet" ] || die "quadlet-файл отсутствует в Golden Image"
-    # блок VLANIT-ENV (идемпотентно, маркеры совместимы с vlanit-provision).
+    # блок NIDA-ENV (идемпотентно, маркеры совместимы с nida-provision).
     # ВАЖНО: блок должен быть в секции [Container] — Quadlet передаёт
     # Environment= в контейнер (--env) только оттуда; из [Service] переменная
     # остаётся окружением systemd-юнита, контейнер её не видит (дефект 1.2.4:
     # пароль веб-админа «из мастера» не доходил до MikoPBX).
-    if ! grep -q "# VLANIT-ENV-BEGIN" "$quadlet"; then
-        sed -i 's/^\[Container\]$/[Container]\n# VLANIT-ENV-BEGIN\n# VLANIT-ENV-END/' "$quadlet"
+    if ! grep -q "# NIDA-ENV-BEGIN" "$quadlet"; then
+        sed -i 's/^\[Container\]$/[Container]\n# NIDA-ENV-BEGIN\n# NIDA-ENV-END/' "$quadlet"
     fi
     # параметры контейнера из настройки устройства (issue #16):
-    # /etc/vlanit/mikopbx-container.conf (STOP_TIMEOUT, PIDS_LIMIT)
+    # /etc/nida/mikopbx-container.conf (STOP_TIMEOUT, PIDS_LIMIT)
     local stop_timeout=120 pids_limit=8192
-    if [ -f "$SYS_MNT/etc/vlanit/mikopbx-container.conf" ]; then
-        stop_timeout="$(sed -n 's/^STOP_TIMEOUT=//p' "$SYS_MNT/etc/vlanit/mikopbx-container.conf" | head -1)"
-        pids_limit="$(sed -n 's/^PIDS_LIMIT=//p' "$SYS_MNT/etc/vlanit/mikopbx-container.conf" | head -1)"
+    if [ -f "$SYS_MNT/etc/nida/mikopbx-container.conf" ]; then
+        stop_timeout="$(sed -n 's/^STOP_TIMEOUT=//p' "$SYS_MNT/etc/nida/mikopbx-container.conf" | head -1)"
+        pids_limit="$(sed -n 's/^PIDS_LIMIT=//p' "$SYS_MNT/etc/nida/mikopbx-container.conf" | head -1)"
     fi
     case "$stop_timeout" in ''|*[!0-9]*) stop_timeout=120 ;; esac
     case "$pids_limit"   in ''|*[!0-9]*) pids_limit=8192  ;; esac
@@ -184,14 +232,14 @@ configure_target_mikopbx() {
     sed -i -E "s/^PidsLimit=.*/PidsLimit=$pids_limit/" "$quadlet"
     python3 - "$quadlet" "$pbx_name" "$admin_login" "$admin_pass" "$tz" <<'PYEOF'
 import sys
-sys.path.insert(0, "/opt/vlanit/provisioning")  # live-среда: общий модуль
-import vlanit_quadlet
+sys.path.insert(0, "/opt/nida/provisioning")  # live-среда: общий модуль
+import nida_quadlet
 
 path, name, login, passwd, tz = sys.argv[1:6]
-# общая реализация блока VLANIT-ENV с vlanit-provision (ponytail #25).
+# общая реализация блока NIDA-ENV с nida-provision (ponytail #25).
 # Пароль НЕ пишем в quadlet — он уезжает в Podman secret (см. Secret= в
-# шаблоне); firstboot создаёт секрет из /etc/vlanit/atc-admin-password.
-vlanit_quadlet.write_env_block(path, [
+# шаблоне); firstboot создаёт секрет из /etc/nida/atc-admin-password.
+nida_quadlet.write_env_block(path, [
     ("PBX_NAME", name),
     ("WEB_ADMIN_LOGIN", login),
     # часовой пояс АТС = пояс устройства (issue #18):
@@ -202,10 +250,6 @@ vlanit_quadlet.write_env_block(path, [
 ])
 PYEOF
     chmod 600 "$quadlet"
-    # пароль веб-админа: root-600 файл -> Podman secret (firstboot создаст)
-    install -d -m 0700 "$SYS_MNT/etc/vlanit"
-    printf '%s' "$admin_pass" > "$SYS_MNT/etc/vlanit/atc-admin-password"
-    chmod 600 "$SYS_MNT/etc/vlanit/atc-admin-password"
 }
 
 # chroot-операции: initramfs + загрузчик.
@@ -214,27 +258,79 @@ install_bootloader() {
     local disk_b="${1:-}"
     mount_chroot_fs
 
-    log "update-initramfs (chroot)"
-    chroot "$SYS_MNT" /bin/sh -c \
-        "export DEBIAN_FRONTEND=noninteractive; update-initramfs -u -k all" \
-        || die "сбой update-initramfs"
+    if is_alpine_root "$SYS_MNT"; then
+        log "mkinitfs (chroot alpine, lvm+btrfs+virtio)"
+        mkdir -p "$SYS_MNT/etc/mkinitfs/features.d"
+        # conf с хоста — без вложенных кавычек в chroot sh -c
+        cat >"$SYS_MNT/etc/mkinitfs/mkinitfs.conf" <<'EOF'
+features="base keymap ata scsi usb virtio lvm btrfs raid"
+EOF
+        if [ ! -s "$SYS_MNT/etc/mkinitfs/features.d/virtio.modules" ]; then
+            cat >"$SYS_MNT/etc/mkinitfs/features.d/virtio.modules" <<'EOF'
+kernel/drivers/virtio
+kernel/drivers/block/virtio_blk.ko*
+kernel/drivers/scsi/virtio_scsi.ko*
+EOF
+        fi
+        chroot "$SYS_MNT" /bin/sh -c '
+            set -e
+            test -x /sbin/btrfs || { echo "нет /sbin/btrfs (btrfs-progs)"; exit 1; }
+            test -x /sbin/lvm || { echo "нет /sbin/lvm (lvm2)"; exit 1; }
+            K=$(ls /lib/modules | sort -V | tail -1)
+            test -n "$K"
+            cat /etc/mkinitfs/mkinitfs.conf
+            rm -f /boot/initramfs-lts "/boot/initramfs-$K"
+            mkinitfs -o /boot/initramfs-lts "$K"
+            # verify critical userspace landed in image
+            zcat /boot/initramfs-lts | cpio -t 2>/dev/null | grep -q "sbin/btrfs" \
+              || { echo "initramfs без sbin/btrfs"; exit 1; }
+            zcat /boot/initramfs-lts | cpio -t 2>/dev/null | grep -q "sbin/lvm" \
+              || { echo "initramfs без sbin/lvm"; exit 1; }
+            zcat /boot/initramfs-lts | cpio -t 2>/dev/null | grep -q "dm-raid" \
+              || { echo "initramfs без dm-raid"; exit 1; }
+            ls -la /boot/initramfs-lts
+            ln -sf initramfs-lts "/boot/initramfs-$K" 2>/dev/null || true
+            ln -sf vmlinuz-lts "/boot/vmlinuz-$K" 2>/dev/null || true
+        ' || die "сбой mkinitfs"
+    else
+        log "update-initramfs (chroot)"
+        chroot "$SYS_MNT" /bin/sh -c \
+            "export DEBIAN_FRONTEND=noninteractive; update-initramfs -u -k all" \
+            || die "сбой update-initramfs"
+    fi
 
     log "grub-install (chroot, ESP-A)"
     chroot "$SYS_MNT" /bin/sh -c \
         "grub-install --target=x86_64-efi --efi-directory=/boot/efi \
-            --bootloader-id=VLANIT --recheck" \
+            --bootloader-id=NIDA --recheck" \
         || die "сбой grub-install"
 
     log "fallback BOOTX64 (chroot)"
     chroot "$SYS_MNT" /bin/sh -c \
         "mkdir -p /boot/efi/EFI/BOOT && \
-         cp /boot/efi/EFI/VLANIT/grubx64.efi /boot/efi/EFI/BOOT/BOOTX64.efi" \
+         cp /boot/efi/EFI/NIDA/grubx64.efi /boot/efi/EFI/BOOT/BOOTX64.efi" \
         || die "сбой записи fallback BOOTX64"
 
     log "grub-mkconfig (chroot)"
     chroot "$SYS_MNT" /bin/sh -c \
         "grub-mkconfig -o /boot/grub/grub.cfg" \
         || die "сбой grub-mkconfig"
+
+    if is_alpine_root "$SYS_MNT"; then
+        # Alpine initramfs = mdev: LVM даёт /dev/vg0/root, а не всегда
+        # /dev/mapper/… или /dev/dm-N (findfs UUID → dm-N без узла → ENOENT).
+        log "alpine grub: root=/dev/vg0/root"
+        sed -i \
+            -e 's|root=UUID=[^ ]*|root=/dev/vg0/root|g' \
+            -e 's|root=/dev/mapper/vg0-root|root=/dev/vg0/root|g' \
+            -e 's|root=/dev/dm-[0-9]*|root=/dev/vg0/root|g' \
+            "$SYS_MNT/boot/grub/grub.cfg"
+        # на всякий случай: явный LV в GRUB_CMDLINE на будущие mkconfig
+        if ! grep -q 'root=/dev/vg0/root' "$SYS_MNT/etc/default/grub"; then
+            sed -i 's|^GRUB_CMDLINE_LINUX="|GRUB_CMDLINE_LINUX="root=/dev/vg0/root |' \
+                "$SYS_MNT/etc/default/grub"
+        fi
+    fi
 
     if [ -n "$disk_b" ]; then
         # ESP-B: байт-в-байт копия ESP-A — диск B самодостаточен
@@ -243,36 +339,49 @@ install_bootloader() {
         local esp_b
         esp_b="$(partition_device "$disk_b" 1)"
         log "ESP-B: копирование $esp_b"
-        mkdir -p /mnt/vlanit-esp-b
-        mount "$esp_b" /mnt/vlanit-esp-b || die "не удалось смонтировать $esp_b"
-        cp -a "$SYS_MNT/boot/efi/." /mnt/vlanit-esp-b/
+        mkdir -p /mnt/nida-esp-b
+        mount "$esp_b" /mnt/nida-esp-b || die "не удалось смонтировать $esp_b"
+        cp -a "$SYS_MNT/boot/efi/." /mnt/nida-esp-b/
         chroot "$SYS_MNT" efibootmgr -c -d "$disk_b" -p 1 \
-            -L "VLANIT-B" -l '\EFI\VLANIT\grubx64.efi' 2>/dev/null \
+            -L "NIDA-B" -l '\EFI\NIDA\grubx64.efi' 2>/dev/null \
             || log "WARN: UEFI-запись для диска B не создана (fallback BOOTX64 всё равно есть)"
-        umount /mnt/vlanit-esp-b
+        umount /mnt/nida-esp-b
     fi
 }
 
-# chroot-окружение: bind /proc /sys /dev /run (нужны podman и grub)
+# chroot-окружение: bind /proc /sys /dev /run (podman, grub, mkinitfs, efibootmgr)
 mount_chroot_fs() {
-    for d in proc sys dev dev/pts run; do
+    mkdir -p "$SYS_MNT/proc" "$SYS_MNT/sys" "$SYS_MNT/dev" "$SYS_MNT/dev/pts" \
+             "$SYS_MNT/run" "$SYS_MNT/tmp"
+    for d in proc sys dev run; do
         mountpoint -q "$SYS_MNT/$d" 2>/dev/null && continue
-        mount --rbind "/$d" "$SYS_MNT/$d" 2>/dev/null || true
+        # rbind для sys — сохраняет efivarfs (нужен efibootmgr/grub-install)
+        if [ "$d" = "proc" ]; then
+            mount -t proc proc "$SYS_MNT/proc" || die "mount proc для chroot"
+        else
+            mount --rbind "/$d" "$SYS_MNT/$d" || die "mount $d для chroot"
+        fi
     done
+    if ! mountpoint -q "$SYS_MNT/dev/pts" 2>/dev/null; then
+        mount --rbind /dev/pts "$SYS_MNT/dev/pts" 2>/dev/null || \
+            mount -t devpts devpts "$SYS_MNT/dev/pts" 2>/dev/null || true
+    fi
+    # mkinitfs требует /dev/null и рабочий /tmp
+    [ -e "$SYS_MNT/dev/null" ] || die "chroot: нет /dev/null после mount"
 }
 
 # Импорт образа MikoPBX в rootful Podman целевой системы (офлайн)
 import_mikopbx_image() {
-    local target_image="localhost/vlanit/mikopbx:2026.6.99-amd64"
-    mkdir -p "$SYS_MNT/var/lib/vlanit/payload"
+    local target_image="localhost/nida/mikopbx:2026.6.99-amd64"
+    mkdir -p "$SYS_MNT/var/lib/nida/payload"
     log "копирование payload MikoPBX в целевую систему"
-    cp "$PAYLOAD/mikopbx-2026.6.99-amd64.tar.zst" "$SYS_MNT/var/lib/vlanit/payload/"
+    cp "$PAYLOAD/mikopbx-2026.6.99-amd64.tar.zst" "$SYS_MNT/var/lib/nida/payload/"
 
     log "импорт образа MikoPBX в Podman (chroot)"
     mount_chroot_fs
     chroot "$SYS_MNT" /bin/sh -c "
         if ! podman image exists '$target_image'; then
-            zstd -dc /var/lib/vlanit/payload/mikopbx-2026.6.99-amd64.tar.zst | podman load
+            zstd -dc /var/lib/nida/payload/mikopbx-2026.6.99-amd64.tar.zst | podman load
             src_tag=\$(podman images --format '{{.Repository}}:{{.Tag}}' | grep mikopbx | head -1)
             [ -n \"\$src_tag\" ] && podman tag \"\$src_tag\" '$target_image'
         fi

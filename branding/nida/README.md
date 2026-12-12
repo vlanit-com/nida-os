@@ -2,7 +2,7 @@
 
 The product is now **Nida OS**: the operating system of **Nida Edge**, the telephony server in the client's office. One line to use under the name: «The phone system runs in your office, managed from the cloud.» («Телефонная система работает у вас в офисе, управляется из облака.») Call the device «Nida Edge» or «edge».
 
-What to rename: the ISO file, os-release, the GRUB menu and boot splash, the installer and doctor screens, and every «VLANit PBX OS» string. The old `branding/vlanit-logo-on-dark.svg` gives way to the Nida wordmark below.
+What to rename: the ISO file, os-release, the GRUB menu and boot splash, the installer and doctor screens, and every «Nida OS» string. The old `branding/nida-logo-on-dark.svg` gives way to the Nida wordmark below.
 
 ## Files
 
@@ -16,9 +16,16 @@ The full design reference (Figma spec and frames, portal prototype screens at ph
 
 ## 2. Colours
 
+Product GUIs (installer / doctor / update) use a **dark** adaptation:
+bg `#0a0a0a`, surface `#141414`, text `#F6F7FA`, accent `#6D9B0A` /
+`#BAD52A`, logo `nida-wordmark-on-dark.svg`. See `docs/branding.md`.
+
+The table below is the light portal kit (Figma / nida.css) for reference:
+
 | Token | Hex | Use |
 |-|-|-|
 | `--bg` | #F6F7FA | Page background (Figma bg-page) |
+
 | `--surface` | #FFFFFF | Cards, tiles, inputs, step bar |
 | `--ink` | #141414 | Text, primary button fill (Figma text) |
 | `--ink-2` | #333333 | Secondary text, hints (Figma text-2) |

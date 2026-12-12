@@ -4,23 +4,23 @@
 
 ## 0. As-built: реализация и отличия от исходных решений
 
-- Команды: `vlanit-update`, `vlanit-rollback` в `/usr/local/sbin` (Golden Image).
-- Неинтерактивный режим: `VLANIT_ASSUME_YES=1 vlanit-update <пакет>`
+- Команды: `nida-update`, `nida-rollback` в `/usr/local/sbin` (Golden Image).
+- Неинтерактивный режим: `NIDA_ASSUME_YES=1 nida-update <пакет>`
   (нужен для скриптов и тестов; без него вне TTY команда отказывает с кодом 3).
-- Пакет: `vlanit-update-<min_ver>+atsc<версия>-<дата>.tar` + `.asc`;
+- Пакет: `nida-update-<min_ver>+atsc<версия>-<дата>.tar` + `.asc`;
   сборка — `scripts/build-update-package.sh` (требует приватный ключ релиза
-  в `~/.vlanit-release-gnupg`, вне репозитория; публичный ключ —
-  `rootfs/etc-vlanit-release.pub`, зашит в ОС).
+  в `~/.nida-release-gnupg`, вне репозитория; публичный ключ —
+  `rootfs/etc-nida-release.pub`, зашит в ОС).
 - Откат: вместо удаления subvolumes используется **переименование**
   (`@` → `@.rolled-back-<ts>`): смонтированный subvolume удалить нельзя.
 - Онлайн-ветка apt упрощена: `apt-get update` + `unattended-upgrades`
   (security) без постраничного анализа; ошибка apt не откатывает обновление АТС.
-- Поиск USB: только смонтированные носители с маской `vlanit-update-*.tar`;
+- Поиск USB: только смонтированные носители с маской `nida-update-*.tar`;
   поиск ISO-метки носителя не используется.
 
 ## 1. Объём
 
-- **Обновление АТС**: замена образа `localhost/vlanit/mikopbx:<ver>` на новый.
+- **Обновление АТС**: замена образа `localhost/nida/mikopbx:<ver>` на новый.
   Конфигурация (`/var/spool/mikopbx/cf`) и записи (`/storage`) сохраняются.
 - **Обновление системы**: `apt-get upgrade` security/updates из репозиториев
   Debian (только при онлайн-канале и наличии сети).
@@ -30,7 +30,7 @@
 
 ## 2. Формат пакета обновления
 
-Файл: `vlanit-update-<distro_ver>+atscver>-<ts>.tar` (tar, без сжатия — слои
+Файл: `nida-update-<distro_ver>+atscver>-<ts>.tar` (tar, без сжатия — слои
 уже сжаты) + рядом `*.asc` (detached GPG-подпись) + `manifest.json` внутри:
 
 ```json
@@ -51,25 +51,25 @@
 ## 3. Доверие
 
 - Пара ключей релиза генерируется выпускающим (хранится вне репозитория,
-  публичный ключ — в `rootfs/etc-vlanit-release.pub`).
+  публичный ключ — в `rootfs/etc-nida-release.pub`).
 - Устройство проверяет detached-подпись `gpgv` с зашитым ключом;
   `manifest.json` обязателен — без него пакет отклоняется.
 
 ## 4. Команды
 
-### `vlanit-update [путь-к-пакету]`
+### `nida-update [путь-к-пакету]`
 
 1. Без аргумента: сканирование смонтированных USB-носителей
-   (`lsblk -o LABEL,MOUNTPOINT,TRAN`, метка `VLANIT_UPDATE` или любой tar,
-   соответствующий маске `vlanit-update-*.tar`); при найденных нескольких —
+   (`lsblk -o LABEL,MOUNTPOINT,TRAN`, метка `NIDA_UPDATE` или любой tar,
+   соответствующий маске `nida-update-*.tar`); при найденных нескольких —
    выбор из списка.
-2. Опция `--online`: проверка URL релизов (из `/etc/vlanit/update.conf`),
+2. Опция `--online`: проверка URL релизов (из `/etc/nida/update.conf`),
    скачивание во временный каталог.
 3. Проверка: подпись → manifest → совместимость версий → SHA256 образа.
 4. Показ сводки (версии, объём, риск) и явное подтверждение `YES`.
 5. Применение:
-   - `vlanit-snapshot create pre-update` (read-only, на всё);
-   - импорт образа: `zstd -dc | podman load`, тег `localhost/vlanit/mikopbx:<new>`;
+   - `nida-snapshot create pre-update` (read-only, на всё);
+   - импорт образа: `zstd -dc | podman load`, тег `localhost/nida/mikopbx:<new>`;
    - смена тега в quadlet (`/etc/containers/systemd/mikopbx.container`),
      `systemctl daemon-reload`;
    - остановка контейнера, старт с новым образом;
@@ -77,13 +77,13 @@
      (только security, sources — штатные Debian; при сбое apt — предупреждение,
      но АТС остаётся обновлённой).
 6. Health-check: баннер готовности в логах / HTTP до 5 минут; при таймауте —
-   аварийное сообщение с указанием `vlanit-rollback`.
-7. Журнал: `/var/log/vlanit-update.log`; секреты не пишутся.
+   аварийное сообщение с указанием `nida-rollback`.
+7. Журнал: `/var/log/nida-update.log`; секреты не пишутся.
 
 Остановка обновления до пункта 5 не оставляет следов; после импорта образа
 отмена возможна только через откат.
 
-### `vlanit-rollback [имя-снапшота]`
+### `nida-rollback [имя-снапшота]`
 
 1. Без аргумента: список снапшотов с пометкой `pre-update*`, выбор.
 2. Предупреждение: контейнер будет остановлен, данные в `/cf` и `/storage`,
@@ -94,13 +94,13 @@
 4. После перезагрузки первичная проверка аналогична health-check OTA.
 
 Требование: снапшоты pre-update не удаляются автоматически; команда
-`vlanit-snapshot delete` — ручная.
+`nida-snapshot delete` — ручная.
 
 ## 5. Размещение в коде
 
-- `snapshots/vlanit-update` — команда обновления;
-- `snapshots/vlanit-rollback` — команда отката (использует `vlanit-snapshot`);
-- `rootfs/vlanit-update.conf` — конфиг канала доставки (URL, интервал
+- `snapshots/nida-update` — команда обновления;
+- `snapshots/nida-rollback` — команда отката (использует `nida-snapshot`);
+- `rootfs/nida-update.conf` — конфиг канала доставки (URL, интервал
   напоминаний; по умолчанию URL пуст = только USB).
 
 ## 6. Сценарии отказов

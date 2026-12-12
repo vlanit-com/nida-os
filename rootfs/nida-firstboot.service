@@ -1,0 +1,16 @@
+[Unit]
+Description=Nida first boot provisioning
+ConditionPathExists=!/var/lib/nida/firstboot-done
+# после multi-user: избегаем циклов транзакции systemd при старте служб
+After=multi-user.target
+Wants=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/nida/nida-firstboot.sh
+RemainAfterExit=true
+StandardOutput=journal+console
+StandardError=journal+console
+
+[Install]
+WantedBy=multi-user.target

@@ -6,18 +6,18 @@
 ## Primary / fallback
 
 - **Primary:** HTML + FB-браузер (`installer/gui/`, обычно `netsurf-fb`).
-- **Fallback:** Cursive TUI (`installer/tui-cursive/` → `installer/bin/vlanit-tui`).
+- **Fallback:** Cursive TUI (`installer/tui-cursive/` → `installer/bin/nida-tui`).
 - **dialog / whiptail / newt** — не primary (переходный fallback).
-- Принудительно: kernel cmdline `vlanit.ui=gui|tui|dialog`.
+- Принудительно: kernel cmdline `nida.ui=gui|tui|dialog`.
 - Источник требований при изменении установщика (кроме бампа версии):
   OpenSpec → см. [openspec.md](openspec.md).
 
 ## Контракт
 
-- Конфиг: JSON `/run/vlanit/install-config.json`.
-- Probe: `installer/bin/vlanit-probe`; раннер: `installer/lib/install-run.sh`.
+- Конфиг: JSON `/run/nida/install-config.json`.
+- Probe: `installer/bin/nida-probe`; раннер: `installer/lib/install-run.sh`.
 - Реестр экранов: `installer/screens.yaml` (добавление/выключение шагов).
-- Брендинг: `installer/branding/<profile>/`, переключение `VLANIT_BRANDING`.
+- Брендинг: `installer/branding/<profile>/`, переключение `NIDA_BRANDING`.
 
 ## UI и документация
 
@@ -29,13 +29,13 @@
   текст и скрины обновлять вместе.
 - Галерея: `docs/gui-installer.md` + `docs/gui-installer/shots/`.
 - Пользовательская установка: `docs/installation.md`.
-- Wiki: [Home](https://github.com/vlanit-com/vlanit-pbx-os/wiki) —
+- Wiki: [Home](https://github.com/vlanit-com/nida-os/wiki) —
   Quick-Start, Installation-Screens, Branding, Runbooks и др.
 
 ## Сборка TUI / payload в worktree
 
 - TUI: `scripts/build-tui.sh` (Docker `rust:1.85-bookworm`) →
-  `installer/bin/vlanit-tui`.
+  `installer/bin/nida-tui`.
 - Для `make iso` в worktree нужен **реальный** `build/payload` (symlink на
   payload другого checkout часто не виден в docker-mount).
 

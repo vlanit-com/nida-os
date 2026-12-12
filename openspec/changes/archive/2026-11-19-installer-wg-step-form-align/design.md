@@ -24,9 +24,9 @@ dialog уже отдельный. Backend: `WG_ENABLED`/`WG_ADDR`/`WG_PORT` →
    `gui/templates/layout.html` + опционально `gui/templates/<id>.html`
    для статичных кусков; динамика (options) остаётся в handler.
 3. **Брендинг** `installer/branding/<profile>/branding.yaml` +
-   `theme.css` + logo; `VLANIT_BRANDING` (default: `default`). CSS
+   `theme.css` + logo; `NIDA_BRANDING` (default: `default`). CSS
    variables инжектятся в layout; structural CSS в `static/style.css`
-   через `var(--vlanit-accent, …)`.
+   через `var(--nida-accent, …)`.
 4. **Поля addr/port всегда на экране WG** — при `no` бэкенд игнорирует.
 5. **Cursive/dialog** — тот же порядок экранов (WG отдельным шагом);
    полный YAML-драйвер Cursive — non-goal (пока handlers в Rust/bash).

@@ -1,9 +1,9 @@
-# Build-контейнер VLANit PBX OS.
+# Build-контейнер Nida OS.
 # Сборка полностью происходит внутри привилегированного контейнера Debian 13,
 # чтобы не требовать root на сборочной машине.
 FROM debian:13
 
-# cargo/rustc 1.85 — сборка vlanit-tui внутри make iso (CI/build-iso:
+# cargo/rustc 1.85 — сборка nida-tui внутри make iso (CI/build-iso:
 # вложенного docker нет, бинарь в gitignore).
 RUN apt-get update && apt-get install -y --no-install-recommends \
         mmdebstrap \
