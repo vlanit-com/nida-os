@@ -128,13 +128,14 @@ collect_from_dialog() {
     hw_text="Процессор: $HW_CPU_MODEL ($HW_CPU_CORES ядер)
 ОЗУ: $HW_RAM_MB МБ
 Сетевые интерфейсы: ${HW_INTERFACES:-нет}
-Режим загрузки: $HW_BOOT_MODE"
+Режим загрузки: $HW_BOOT_MODE
+$(tpm_status_line)"
     warn="$(hardware_warnings)"
     [ -n "$warn" ] && hw_text="$hw_text
 
 ПРЕДУПРЕЖДЕНИЯ:
 $warn"
-    dialog --title "Экран 1. Проверка оборудования" --msgbox "$hw_text" 14 70 || exit 1
+    dialog --title "Экран 1. Проверка оборудования" --msgbox "$hw_text" 16 70 || exit 1
 
     mapfile -t DISKS < <(list_candidate_disks)
     [ "${#DISKS[@]}" -gt 0 ] || die "не найдено подходящих внутренних дисков"
@@ -243,14 +244,18 @@ $warn"
         WG_PORT="$(dialog --title "WireGuard" --inputbox "Listen port:" \
             8 60 "51820" --stdout)" || exit 1
         case "$WG_PORT" in
-            ''|*[!0-9]*) dialog --msgbox "Порт WireGuard — целое число." 7 50; exit 1 ;;
+            ''|*[!0-9]*) dialog --msgbox "Порт WireGuard - целое число." 7 50; exit 1 ;;
         esac
     else
         WG_ENABLED="no"
     fi
 
-    # Экран 6. Портал — клиент уже в образе; enrol можно пропустить
-    c="$(dialog --title "Экран 6. Портал" --menu "Подключить устройство к порталу после установки?" \
+    # Экран 6. Портал. Debian: клиент уже в образе. Alpine: клиента нет.
+    portal_prompt="Подключить устройство к порталу после установки?"
+    if is_alpine_root; then
+        portal_prompt="Адрес портала можно сохранить. Клиент nida-onboard в Alpine ISO не ставится."
+    fi
+    c="$(dialog --title "Экран 6. Портал" --menu "$portal_prompt" \
         11 68 3 1 "Пропустить" 2 "Настроить после установки" --stdout)" || exit 1
     if [ "$c" = "2" ]; then
         PORTAL_SKIP="no"

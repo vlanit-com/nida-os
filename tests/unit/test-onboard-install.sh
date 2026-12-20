@@ -37,6 +37,14 @@ unset PORTAL_SKIP
 configure_target_onboard
 [ -f "$SYS_MNT/etc/nida/onboard/skipped" ]
 
+# Alpine ISO без клиента: skip-маркер не пишем
+mkdir -p "$SYS_MNT/etc"
+printf 'ID=alpine\nNIDA_TRACK=alpine\n' > "$SYS_MNT/etc/os-release"
+export PORTAL_SKIP=yes PORTAL_URL="https://portal.example"
+rm -rf "$SYS_MNT/etc/nida"
+configure_target_onboard
+[ ! -e "$SYS_MNT/etc/nida/onboard/skipped" ]
+
 # команда в PATH установленной/live системы
 grep -q 'ln -sfn /opt/nida/nida-onboard "$ROOTFS/usr/local/sbin/nida-onboard"' \
     "$ROOT/scripts/10-golden-rootfs.sh"

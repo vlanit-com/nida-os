@@ -38,7 +38,7 @@ pub fn new_request_id() -> String {
         .collect::<String>()[..64.min(raw.len())].to_string()
 }
 
-pub fn build_request(form: &EnrolForm, bound: &BoundBoxName, request_id: String) -> Result<EnrolRequest, String> {
+pub fn build_request(form: &EnrolForm, bound: &BoundBoxName, request_id: String, wg_pubkey: &str) -> Result<EnrolRequest, String> {
     let code = form.code.trim().to_string();
     if code.is_empty() {
         return Err("enrol code is empty".into());
@@ -47,6 +47,10 @@ pub fn build_request(form: &EnrolForm, bound: &BoundBoxName, request_id: String)
     if bound.0.trim().is_empty() {
         return Err("no bound box name (portal binding missing)".into());
     }
+    let wg_pubkey = wg_pubkey.trim();
+    if wg_pubkey.is_empty() {
+        return Err("wg_pubkey is empty".into());
+    }
     Ok(EnrolRequest {
         schema_version: SCHEMA_VERSION.into(),
         code,
@@ -54,6 +58,7 @@ pub fn build_request(form: &EnrolForm, bound: &BoundBoxName, request_id: String)
         mac,
         request_id,
         versions: default_versions(),
+        wg_pubkey: wg_pubkey.to_string(),
     })
 }
 
@@ -142,7 +147,7 @@ mod tests {
         EnrolForm { code: "ABCD-EFGH-IJKL".into(), mac: "AA:BB:CC:DD:EE:FF".into() }
     }
     fn req() -> EnrolRequest {
-        build_request(&form(), &BoundBoxName("acme01".into()), "req-stable-1".into()).unwrap()
+        build_request(&form(), &BoundBoxName("acme01".into()), "req-stable-1".into(), "cHVia2V5").unwrap()
     }
 
     const OK: &str = r#"{"schema_version":"1","node_key":"acme01","box_token":"tok",
@@ -157,6 +162,17 @@ mod tests {
         assert_eq!(r.schema_version, "1");
         assert_eq!(r.request_id, "req-stable-1");
         assert_eq!(r.versions.client, "nida-onboard/0.1.0");
+        assert_eq!(r.wg_pubkey, "cHVia2V5");
+        let json = serde_json::to_value(&r).unwrap();
+        assert!(json.get("wg_private").is_none());
+        assert!(json.get("private_key").is_none());
+    }
+
+    #[test]
+    fn empty_wg_pubkey_rejected() {
+        let e = build_request(&form(), &BoundBoxName("acme01".into()), "req".into(), "  ")
+            .unwrap_err();
+        assert!(e.contains("wg_pubkey"), "{e}");
     }
 
     #[test]

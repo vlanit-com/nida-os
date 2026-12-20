@@ -20,10 +20,14 @@ export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
 check() {
     local name="$1"; shift
     if [ "$#" -eq 1 ] && [ "$1" = "lib" ]; then
-        if "check_$name" >>"$AGENT_LOG" 2>&1; then
+        local rc=0
+        "check_$name" >>"$AGENT_LOG" 2>&1 || rc=$?
+        if [ "$rc" = "0" ]; then
             out "PASS $name"; pass=$((pass+1))
-        elif [ "$?" = "2" ]; then
+        elif [ "$rc" = "2" ]; then
             out "SKIP $name"; pass=$((pass+1))
+        elif [ "$rc" = "3" ]; then
+            out "WARN $name"; pass=$((pass+1))
         else
             out "FAIL $name (детали: $AGENT_LOG)"; fail=$((fail+1))
         fi
@@ -244,8 +248,20 @@ fi
 check "apt-security-source" lib
 check "timesyncd" lib
 check "timezone-set" lib
-if ! is_openrc; then
-    check "console-font-cyrillic" grep -q "^FONT=CyrSlav" /etc/vconsole.conf
+check "tpm2-tools" lib
+check "tpm-status" lib
+if is_openrc; then
+    # Alpine: UniCyr на установленной консоли, не stock default8x16.
+    check "console-font-cyrillic" sh -c '
+      ls /usr/share/consolefonts/UniCyr_8x16.psf.gz >/dev/null &&
+      grep -q UniCyr /etc/conf.d/consolefont &&
+      { test -e /etc/runlevels/boot/consolefont || test -e /etc/runlevels/default/consolefont; }
+    '
+else
+    check "console-font-cyrillic" sh -c '
+      test -f /usr/share/consolefonts/CyrSlav-DejaVu30x16.psf.gz &&
+      grep -q "^FONT=CyrSlav" /etc/vconsole.conf
+    '
     check "quadlet-perms-600" sh -c "stat -c %a /etc/containers/systemd/mikopbx.container | grep -q 600"
 fi
 check "atc-ssh-port-23" lib
@@ -271,7 +287,17 @@ check "nft-policy-drop" lib
 check "nft-no-testnet" lib
 check "nft-localhost-root-only" lib
 check "files-root-owned" sh -c "test \"\$(find / -xdev -uid 1000 -not -path '/home/*' 2>/dev/null | wc -l)\" -eq 0"
-check "sudo-works" sh -c "test \"\$(stat -c %u /usr/bin/sudo)\" = 0 && test -u /usr/bin/sudo && /usr/bin/sudo -n true 2>/dev/null || { test \"\$(stat -c %u /usr/bin/sudo)\" = 0 && test -u /usr/bin/sudo; }"
+if is_openrc; then
+    check "sudo-works" sh -c '
+      test "$(stat -c %u /usr/bin/sudo)" = 0 && test -u /usr/bin/sudo &&
+      grep -Rqs "^%wheel" /etc/sudoers /etc/sudoers.d
+    '
+else
+    check "sudo-works" sh -c '
+      test "$(stat -c %u /usr/bin/sudo)" = 0 && test -u /usr/bin/sudo &&
+      grep -Rqs "^%sudo" /etc/sudoers /etc/sudoers.d
+    '
+fi
 if is_openrc; then
     check "ssh-clean-start" sh -c "rc-service sshd status >/dev/null 2>&1"
 else

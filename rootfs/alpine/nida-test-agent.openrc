@@ -9,7 +9,7 @@ depend() {
 
 start_pre() {
 	if ! grep -q 'NIDA_TEST=1' /proc/cmdline 2>/dev/null; then
-		ewarn "NIDA_TEST=1 not set — skip"
+		ewarn "NIDA_TEST=1 not set - skip"
 		return 1
 	fi
 	return 0

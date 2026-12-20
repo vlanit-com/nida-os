@@ -110,13 +110,26 @@ pub fn fetch_pack_with_retry(
     sleeper: &dyn Sleeper,
     max_attempts: usize,
 ) -> Result<BootstrapPack, String> {
+    fetch_pack_reply_with_retry(transport, url, token, sleeper, max_attempts).map(|(p, _)| p)
+}
+
+/// Same as `fetch_pack_with_retry`, plus the raw JSON so the box can cache
+/// the pack for later boots without asking the portal again.
+pub fn fetch_pack_reply_with_retry(
+    transport: &dyn Transport,
+    url: &str,
+    token: &str,
+    sleeper: &dyn Sleeper,
+    max_attempts: usize,
+) -> Result<(BootstrapPack, String), String> {
     let mut last = String::new();
     for attempt in 1..=max_attempts.max(1) {
         match transport.get(url, Some(token)) {
             Ok(reply) if reply.status == 200 => {
                 match parse_bootstrap_pack(&reply.body) {
-                    Ok(p) => return Ok(p),
-                    Err(e) => last = e,
+                    Ok(p) => return Ok((p, reply.body)),
+                    // Schema / PrivateKey errors are not transient: do not retry.
+                    Err(e) => return Err(e),
                 }
             }
             Ok(reply) => last = format!("portal HTTP {}: {}", reply.status,
@@ -130,10 +143,40 @@ pub fn fetch_pack_with_retry(
     Err(format!("bootstrap pack download failed after {max_attempts} tries: {last}"))
 }
 
+/// Local restore after the box is already bootstrap-ready: bring WG up
+/// from the cached pack. Handshake is not required — the portal/hub may
+/// be down at boot, and a ready box must not fail the oneshot unit.
+pub fn restore_ready_from_pack(pack: &BootstrapPack, exec: &mut dyn StepExecutor) -> Result<(), String> {
+    exec.apply_wireguard(&pack.wireguard)?;
+    exec.apply_agent(&pack.agent, &pack.r#box.name)?;
+    exec.start(pack)?;
+    Ok(())
+}
+
 // ---- production executor (systemd on the box; untested, fake in tests) ----
 
 pub struct SystemStepExecutor {
     pub state_dir: std::path::PathBuf,
+    pub wg_private_b64: Option<String>,
+}
+
+const FIXED_ONBOARD_UNITS: &[&str] = &[
+    "nida-onboard-bootstrap.service",
+    "nida-onboard-day2.service",
+];
+
+/// Pack `units_enable` is ignored. Only the fixed on-box set is eligible.
+pub fn fixed_bootstrap_units(pack: &BootstrapPack) -> &'static [&'static str] {
+    let _ = &pack.agent.units_enable;
+    FIXED_ONBOARD_UNITS
+}
+
+fn unit_present(unit: &str) -> bool {
+    std::process::Command::new("systemctl")
+        .args(["list-unit-files", unit])
+        .output()
+        .map(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).contains(unit))
+        .unwrap_or(false)
 }
 
 fn run(cmd: &str, args: &[&str]) -> Result<(), String> {
@@ -143,8 +186,7 @@ fn run(cmd: &str, args: &[&str]) -> Result<(), String> {
 }
 
 fn wg_unit(wg: &PackWireguard) -> String {
-    wg.enable_unit.clone()
-        .unwrap_or_else(|| format!("wg-quick@{}.service", wg.interface))
+    format!("wg-quick@{}.service", wg.interface)
 }
 
 impl StepExecutor for SystemStepExecutor {
@@ -152,14 +194,33 @@ impl StepExecutor for SystemStepExecutor {
         if !wg.interface.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
             return Err(format!("unsafe wireguard interface name {:?}", wg.interface));
         }
-        let dir = Path::new("/etc/wireguard");
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        let path = dir.join(format!("{}.conf", wg.interface));
-        std::fs::write(&path, &wg.config_text).map_err(|e| format!("write {}: {e}", path.display()))?;
+        pack_iface_is_wg_box(wg)?;
+        let loaded;
+        let privk = if let Some(k) = self.wg_private_b64.as_deref() {
+            k
+        } else {
+            loaded = crate::flow::load_wg_private(&self.state_dir, &crate::tpm::SystemTpm::default())?;
+            loaded.as_str()
+        };
+        let cfg = crate::wgkey::assemble_config(&wg.config_text, privk)?;
+        // Runtime plaintext only on tmpfs; durable copy is the sealed blob.
+        let run_dir = Path::new("/run/nida/wireguard");
+        std::fs::create_dir_all(run_dir).map_err(|e| e.to_string())?;
+        let run_path = run_dir.join(format!("{}.conf", wg.interface));
+        std::fs::write(&run_path, &cfg).map_err(|e| format!("write {}: {e}", run_path.display()))?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+            let _ = std::fs::set_permissions(&run_path, std::fs::Permissions::from_mode(0o600));
+        }
+        let etc_dir = Path::new("/etc/wireguard");
+        std::fs::create_dir_all(etc_dir).map_err(|e| e.to_string())?;
+        let etc_path = etc_dir.join(format!("{}.conf", wg.interface));
+        let _ = std::fs::remove_file(&etc_path);
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&run_path, &etc_path)
+                .map_err(|e| format!("symlink {}: {e}", etc_path.display()))?;
         }
         run("systemctl", &["enable", &wg_unit(wg)])
     }
@@ -173,22 +234,52 @@ impl StepExecutor for SystemStepExecutor {
         });
         std::fs::write(self.state_dir.join("agent.json"), body.to_string())
             .map_err(|e| format!("write agent.json: {e}"))?;
-        for unit in &agent.units_enable {
-            run("systemctl", &["enable", unit])?;
+        // Pack unit names are ignored. Enable only units that exist on the image.
+        let _ = agent.units_enable;
+        for unit in FIXED_ONBOARD_UNITS {
+            if unit_present(unit) {
+                run("systemctl", &["enable", unit])?;
+            }
         }
         Ok(())
     }
     fn start(&mut self, pack: &BootstrapPack) -> Result<(), String> {
         run("systemctl", &["start", &wg_unit(&pack.wireguard)])?;
-        for unit in &pack.agent.units_enable {
-            run("systemctl", &["start", unit])?;
+        for unit in fixed_bootstrap_units(pack) {
+            if unit_present(unit) {
+                run("systemctl", &["start", unit])?;
+            }
         }
         Ok(())
     }
     fn self_check(&mut self, pack: &BootstrapPack) -> Result<(), String> {
-        run("wg", &["show", &pack.wireguard.interface, "latest-handshakes"])?;
-        run("systemctl", &["is-active", &wg_unit(&pack.wireguard)])
+        run("systemctl", &["is-active", &wg_unit(&pack.wireguard)])?;
+        let hub = crate::wgkey::hub_pubkey_from_config(&pack.wireguard.config_text);
+        // Handshake often lags wg-quick start; retry, keep token via caller.
+        for attempt in 1..=15 {
+            let out = std::process::Command::new("wg")
+                .args(["show", &pack.wireguard.interface, "latest-handshakes"])
+                .output()
+                .map_err(|e| format!("wg latest-handshakes: {e}"))?;
+            if out.status.success() {
+                let text = String::from_utf8_lossy(&out.stdout);
+                if crate::wgkey::handshake_nonzero_for(&text, hub.as_deref()) {
+                    return Ok(());
+                }
+            }
+            if attempt < 15 {
+                std::thread::sleep(std::time::Duration::from_secs(2));
+            }
+        }
+        Err("wireguard handshake is 0".into())
     }
+}
+
+fn pack_iface_is_wg_box(wg: &PackWireguard) -> Result<(), String> {
+    if wg.interface != "wg-box" {
+        return Err(format!("wireguard interface {:?} is not wg-box", wg.interface));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -198,7 +289,7 @@ mod tests {
 
     const PACK: &str = r#"{"schema_version":"1","box":{"name":"acme01"},
       "apply_order":["wireguard","agent","start","self_check"],
-      "wireguard":{"interface":"wg-box","config_text":"[Interface]\nPrivateKey = X\n"},
+      "wireguard":{"interface":"wg-box","config_text":"[Interface]\nAddress = 10.96.0.2/32\n"},
       "agent":{"units_enable":["nida-agent.service"],"config_pull":"/agent/config",
                 "state_push":"/agent/state","poll_interval_seconds":300}}"#;
 
@@ -235,6 +326,15 @@ mod tests {
     }
 
     #[test]
+    fn foreign_unit_is_not_in_fixed_set() {
+        let mut p = pack();
+        p.agent.units_enable = vec!["evil.service".into(), "vlanit-agent.service".into()];
+        let units = fixed_bootstrap_units(&p);
+        assert!(!units.iter().any(|u| *u == "evil.service" || *u == "vlanit-agent.service"));
+        assert!(units.contains(&"nida-onboard-day2.service"));
+    }
+
+    #[test]
     fn pack_retry_keeps_token_and_succeeds() { // 5.2.6
         let t = FakeTransport::new(vec![
             FakeTransport::ok_json(503, "down"),
@@ -256,5 +356,19 @@ mod tests {
         let t = FakeTransport::new(vec![FakeTransport::ok_json(401, "")]);
         let s = FakeSleeper::default();
         assert!(fetch_pack_with_retry(&t, "https://a/pack", "bad", &s, 2).is_err());
+    }
+
+    #[test]
+    fn pack_private_key_is_not_retried() {
+        let bad = r#"{"schema_version":"1","box":{"name":"acme01"},
+          "wireguard":{"interface":"wg-box","config_text":"[Interface]\nPrivateKey = X\n"},
+          "agent":{}}"#;
+        let t = FakeTransport::new(vec![FakeTransport::ok_json(200, bad)]);
+        let s = FakeSleeper::default();
+        let e = fetch_pack_with_retry(&t, "https://portal.example/agent/bootstrap-pack",
+            "tok", &s, 6).unwrap_err();
+        assert!(e.contains("PrivateKey"), "{e}");
+        assert_eq!(t.requests.borrow().len(), 1);
+        assert!(s.sleeps.borrow().is_empty());
     }
 }

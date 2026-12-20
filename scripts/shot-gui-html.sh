@@ -19,7 +19,7 @@ cat > "$WORKDIR/bin/nida-probe" <<'EOF'
 #!/usr/bin/env bash
 case "${1:-}" in
 hardware)
-  printf '%s\n' '{"cpu":"Intel(R) Core(TM) i5-10400 CPU @ 2.90GHz","cores":6,"ram_mb":8192,"boot_mode":"UEFI","interfaces":["enp1s0","enp2s0"],"warnings":""}'
+  printf '%s\n' '{"cpu":"Intel(R) Core(TM) i5-10400 CPU @ 2.90GHz","cores":6,"ram_mb":8192,"boot_mode":"UEFI","interfaces":["enp1s0","enp2s0"],"warnings":"","tpm_present":true,"tpm_version":"2","tpm_usable":true,"tpm_reason":"TPM 2.0 доступен","tpm_device":"/dev/tpmrm0"}'
   ;;
 disks)
   printf '%s\n' '{"warn_disk_gb":64,"disks":[{"dev":"/dev/sda","size_bytes":512110190592,"size_gib":476.9,"tran":"sata","model":"Samsung SSD 870"},{"dev":"/dev/sdb","size_bytes":512110190592,"size_gib":476.9,"tran":"sata","model":"Samsung SSD 870"}]}'

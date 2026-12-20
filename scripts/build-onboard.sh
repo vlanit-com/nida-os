@@ -14,7 +14,7 @@ LOCAL_IMAGE="${NIDA_RUST_LOCAL_IMAGE:-${VLANIT_RUST_LOCAL_IMAGE:-nida-rust:1.85}
 RUST_IMAGE="${NIDA_RUST_IMAGE:-${VLANIT_RUST_IMAGE:-rust:1.85-bookworm}}"
 
 build_local() {
-    ( cd "$CRATE" && cargo build --release )
+    ( cd "$CRATE" && cargo test && cargo build --release )
     install -D -m 0755 "$CRATE/target/release/nida-onboard" "$OUT"
 }
 
@@ -33,7 +33,7 @@ build_docker() {
         -v "$CRATE/target:/crate/target" \
         -w /crate \
         "$image" \
-        cargo build --release
+        sh -c 'cargo test && cargo build --release'
     install -D -m 0755 "$CRATE/target/release/nida-onboard" "$OUT"
 }
 

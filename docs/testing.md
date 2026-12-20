@@ -16,7 +16,7 @@ bash scripts/test-qemu.sh all
 
 Требования: `qemu-system-x86_64`, KVM (`/dev/kvm`), OVMF
 (`apt-get download ovmf && dpkg -x ovmf_*.deb tools/root`), образ
-`dist/Nida-OS-1.0-amd64.iso`.
+`dist/Nida-OS-1.0-amd64.iso`. QEMU: два ядра (`-smp 2`).
 
 Сценарии используют профиль `tests/integration/autoinstall.yaml`
 (автоустановка на /dev/vda, 64 GiB, DHCP, тест-агент `NIDA_TEST=1`).
@@ -115,8 +115,10 @@ initial sync, малый/полный профиль). Стенд: `test-qemu.sh
 Reboot-фаза честная: агент НЕ стартует АТС вручную (маскировал дефект
 порядка загрузки в 1.2.8). reboot-mikopbx-active и no-ordering-cycle
 PASS на обеих загрузках. Закрыт #34 (nida-atc-secret до mikopbx),
-закрыты security-фидбеки (nft skuid до lo accept; пароль исключён из
-бэкапа). Попутно: фикс 40-staging (чистка staging/live ломала ISO).
+закрыты security-фидбеки (на тот прогон: nft skuid до lo accept; пароль
+исключён из бэкапа). Текущее as-built (#74): правило в chain `output`,
+`oifname "lo" meta skuid != 0 tcp dport { 80, 443 } drop`. Попутно: фикс
+40-staging (чистка staging/live ломала ISO).
 
 ### Прогон 2026-11-14 (вечер), ISO Nida-OS-1.2.8-amd64.iso (финальный, #9/#10/#17/#18 + безопасность)
 
@@ -128,7 +130,8 @@ PASS на обеих загрузках. Закрыт #34 (nida-atc-secret до 
 старте), #17 (ExecStartPre порядок + ключи при установке, 0 падений sshd),
 #18 (TZ АТС: localtime + TZ + PBXTimezone), #9 (nida-doctor — проверка
 агентом PASS). Безопасность: пароль в Podman secret (проверки secret/
-no-plaintext PASS), nft skuid != 0 (проверка PASS).
+no-plaintext PASS), nft skuid != 0 (проверка PASS). Текущее as-built
+(#74): то же ограничение в chain `output` (`oifname "lo"`), не в `input`.
 
 ### Прогон 2026-11-14, ISO Nida-OS-1.2.7-amd64.iso (ponytail-фиксы #21–#23)
 
@@ -284,6 +287,10 @@ WARN, не FAIL. Спека: `docs/specs/t11-performance-baseline.md`.
 | 2026-12-12 | 1.4.7 | 602 | 73 | 166 | — | T2 QEMU web_ok=0 rundir=20261212_121751_2007170 |
 | 2026-12-12 | 1.4.7 | 602 | 78 | 160 | — | T2 QEMU web_ok=0 rundir=20261212_124156_2042613 |
 | 2026-12-12 | 1.4.7 | 850 | 68 | 161 | — | T2 QEMU web_ok=0 rundir=20261212_133133_2115184 |
+| 2026-12-20 | 1.4.9 | 851 | 83 | 150 | 295 | T2 QEMU web_ok=1 rundir=20261220_174251_259860 |
+| 2026-12-20 | 1.4.9 | 602 | 78 | 166 | — | T2 QEMU web_ok=0 rundir=20261220_175247_276320 |
+| 2026-12-20 | 1.4.9 | 602 | 73 | 165 | — | T2 QEMU web_ok=0 rundir=20261220_181643_298021 |
+| 2026-12-20 | 1.4.9 | 602 | 78 | 186 | — | T2 QEMU web_ok=0 rundir=20261220_183410_320174 |
 <!-- T11-BASELINE-END -->
 
 ## Интерактивные проверки 1.3.2 (TUI-мастер, стенд QEMU)
@@ -327,6 +334,17 @@ WARN, не FAIL. Спека: `docs/specs/t11-performance-baseline.md`.
 - onboard-client — бинарь `/opt/nida/nida-onboard`, команда
   `/usr/local/sbin/nida-onboard`, службы bootstrap/day2 enabled,
   маркер skip после default install.
+- console-font-cyrillic — агент: Debian `FONT=CyrSlav` и файл шрифта;
+  Alpine UniCyr и служба `consolefont` в runlevel. Конфиг сам по себе
+  не доказывает отрисовку.
+- console-login-brand — после `NIDA_TEST_PASS` кадр логина:
+  логотип `/etc/issue` зелёный, не VGA-коричневый `(170, 85, 0)`.
+  `scripts/check-console-login.py --mode login`; unit
+  `tests/unit/test-console-login-brand.sh`.
+- console-motd-cyrillic — после входа на tty1 русский MOTD без
+  квадратов. `scripts/check-console-login.py --mode motd`. Оба кадра
+  снимает `scripts/test-qemu.sh` в сценариях install/offline/mirror,
+  их же гоняет `scripts/regress-full.sh`.
 - gui-form-align — метки и контролы рядом (`table.form` ~34em);
   NetSurf без JS.
 - `tests/unit/test-config-json.sh` — round-trip install-config.json

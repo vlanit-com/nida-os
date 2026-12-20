@@ -90,7 +90,7 @@ pub fn canonical_json(v: &Value) -> String {
 // ---- signature verifier -----------------------------------------------------
 
 pub trait SignatureVerifier {
-    /// Called only when the document carries a sig. Err = do not apply.
+    /// Always called. Missing sig/key_id, unknown key, or bad signature: do not apply.
     fn verify(&self, doc: &SignedDoc) -> Result<(), String>;
 }
 
@@ -126,9 +126,9 @@ pub trait Day2Applier {
     fn apply(&self, doc: &Value) -> Result<(), String>;
 }
 
-/// Bridge applier: persist the signed doc where the agent/Ansible applier
-/// reads it (design: one signed document, Ansible applies until the on-box
-/// applier ships). Never touches enrol token or WireGuard.
+/// On-box applier: MikoPBX apply is not shipped yet. Writing
+/// `desired-state.json` is a cache, not apply — `apply` MUST fail so the
+/// portal never receives `applied` for a file nobody consumes.
 pub struct FileDay2Applier {
     pub state_dir: std::path::PathBuf,
 }
@@ -138,7 +138,32 @@ impl Day2Applier for FileDay2Applier {
         std::fs::create_dir_all(&self.state_dir)
             .map_err(|e| format!("create {}: {e}", self.state_dir.display()))?;
         std::fs::write(self.state_dir.join("desired-state.json"), doc.to_string())
-            .map_err(|e| format!("write desired-state.json: {e}"))
+            .map_err(|e| format!("write desired-state.json: {e}"))?;
+        Err("desired-state is stored but not applied to the PBX yet".into())
+    }
+}
+
+/// `day2 --loop` waits here until bootstrap finishes. A oneshot CLI still
+/// errors immediately. Waiting in-process keeps systemd from restarting
+/// the unit every 10 s while the pack is late.
+pub fn wait_until_ready(
+    state: &mut OnboardState,
+    mut reload: impl FnMut() -> OnboardState,
+    sleeper: &dyn crate::transport::Sleeper,
+    looping: bool,
+) -> Result<(), String> {
+    if state.bootstrap_ready() {
+        return Ok(());
+    }
+    if !looping {
+        return Err("not bootstrap-ready: run `nida-onboard enrol` or `nida-onboard bootstrap` first".into());
+    }
+    loop {
+        sleeper.sleep(RETRY_DELAY);
+        *state = reload();
+        if state.bootstrap_ready() {
+            return Ok(());
+        }
     }
 }
 
@@ -215,9 +240,7 @@ impl<'a> Day2Poller<'a> {
                 reply.body.trim().chars().take(200).collect::<String>())));
         }
         let signed = SignedDoc::parse(&reply.body).map_err(PollError::Retryable)?;
-        if signed.sig.is_some() {
-            self.verifier.verify(&signed).map_err(PollError::Retryable)?;
-        }
+        self.verifier.verify(&signed).map_err(PollError::Retryable)?;
         if let Some(secs) = signed.poll_interval_override() {
             state.poll_interval_seconds = secs; // no re-bootstrap (5.2.13)
         }
@@ -251,7 +274,7 @@ impl<'a> Day2Poller<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::transport::fakes::FakeTransport;
+    use crate::transport::fakes::{FakeSleeper, FakeTransport};
     use crate::transport::Reply;
     use std::cell::RefCell;
 
@@ -436,5 +459,80 @@ mod tests {
         let mut bad_key: Value = serde_json::from_str(&doc.raw.to_string()).unwrap();
         bad_key["key_id"] = Value::String("k9".into());
         assert!(verifier.verify(&SignedDoc::parse(&bad_key.to_string()).unwrap()).is_err());
+        // Unsigned document must fail closed.
+        let unsigned = SignedDoc::parse(r#"{"box":"acme01","rev":4,"doc":{"schema":1},"key_id":"k1"}"#).unwrap();
+        assert!(verifier.verify(&unsigned).is_err());
+    }
+
+    #[test]
+    fn unsigned_day2_is_not_applied() {
+        let t = FakeTransport::new(vec![
+            FakeTransport::ok_json(200, r#"{"box":"acme01","rev":1,"key_id":"k1","doc":{"schema":1}}"#),
+        ]);
+        let a = Recorder { docs: RefCell::new(vec![]), fail: false };
+        let mut s = ready_state();
+        let v = Ed25519Verifier { keys_b64: BTreeMap::new() };
+        let poller = Day2Poller { transport: &t, verifier: &v, applier: &a };
+        let e = poller.poll_once(&mut s).unwrap_err();
+        assert!(matches!(e, PollError::Retryable(_)));
+        assert!(a.docs.borrow().is_empty());
+        assert_eq!(s.applied_rev, 0);
+    }
+
+    #[test]
+    fn file_applier_write_is_not_applied() {
+        let dir = std::env::temp_dir().join(format!(
+            "nida-onboard-day2-file-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let t = FakeTransport::new(vec![
+            FakeTransport::ok_json(200, &signed_body(4, "")),
+            FakeTransport::ok_json(200, r#"{"ok":true}"#),
+        ]);
+        let a = FileDay2Applier { state_dir: dir.clone() };
+        let mut s = ready_state();
+        let poller = Day2Poller { transport: &t, verifier: &AcceptAll, applier: &a };
+        let e = poller.poll_once(&mut s).unwrap_err();
+        assert!(matches!(e, PollError::Retryable(_)), "{e}");
+        assert_eq!(s.applied_rev, 0);
+        let reqs = t.requests.borrow();
+        assert_eq!(reqs.len(), 2);
+        assert_eq!(reqs[1].method, "POST");
+        let body = reqs[1].body.clone().unwrap();
+        assert_eq!(body["status"], "failed");
+        assert_ne!(body["status"], "applied");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn loop_waits_until_bootstrap_ready() {
+        let sleeper = FakeSleeper::default();
+        let n = RefCell::new(0u32);
+        let mut state = OnboardState::default();
+        state.phase = crate::state::Phase::Enrolled;
+        wait_until_ready(&mut state, || {
+            let mut i = n.borrow_mut();
+            *i += 1;
+            let mut s = OnboardState::default();
+            s.phase = if *i >= 2 {
+                crate::state::Phase::BootstrapReady
+            } else {
+                crate::state::Phase::Enrolled
+            };
+            s
+        }, &sleeper, true).unwrap();
+        assert!(state.bootstrap_ready());
+        assert_eq!(sleeper.sleeps.borrow().as_slice(), &[RETRY_DELAY, RETRY_DELAY]);
+        assert_eq!(*n.borrow(), 2);
+    }
+
+    #[test]
+    fn once_mode_does_not_wait_when_not_ready() {
+        let sleeper = FakeSleeper::default();
+        let mut state = OnboardState::default();
+        state.phase = crate::state::Phase::Enrolled;
+        let e = wait_until_ready(&mut state, || panic!("must not reload"), &sleeper, false)
+            .unwrap_err();
+        assert!(e.contains("not bootstrap-ready"), "{e}");
+        assert!(sleeper.sleeps.borrow().is_empty());
     }
 }

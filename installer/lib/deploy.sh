@@ -38,7 +38,7 @@ create_storage() {
         log "RAID1: initial sync в фоне (resync возобновится после reboot)"
     else
         vgcreate -y "$VG_NAME" "$(partition_device "$disk_a" 2)" || die "vgcreate не выполнен"
-        log "LV: root ${sys_mib}MiB, data — остаток (linear)"
+        log "LV: root ${sys_mib}MiB, data - остаток (linear)"
         lvcreate -y -n root -L "${sys_mib}M" "$VG_NAME" || die "lvcreate root не выполнен"
         lvcreate -y -n data -l 100%FREE "$VG_NAME" || die "lvcreate data не выполнен"
     fi
@@ -129,7 +129,8 @@ EOF
     if is_alpine_root "$SYS_MNT"; then
         # virtio+dm явно: nlplug coldplug иногда не успевает до mount.
         # btrfs в modules OK — в initrd теперь есть /sbin/btrfs.
-        alpine_grub_extra="modules=virtio_blk,virtio_pci,virtio_scsi,dm-mod,btrfs"
+        # fbcon=nodefer: иначе setfont/consolefont не биндит VT, кириллица = тофу
+        alpine_grub_extra="fbcon=nodefer modules=virtio_blk,virtio_pci,virtio_scsi,dm-mod,btrfs"
     fi
     cat > "$SYS_MNT/etc/default/grub" <<EOF
 GRUB_DEFAULT=0
@@ -183,7 +184,21 @@ EOF
             chroot "$SYS_MNT" systemctl disable ssh.service || true
         fi
     fi
+    write_target_tpm_status
     log "chroot: configure_target_system завершён"
+}
+
+# Зонд live-среды пишется на цель: /etc/nida/tpm.json
+write_target_tpm_status() {
+    local dest="$SYS_MNT/etc/nida/tpm.json"
+    install -d -m 0755 "$SYS_MNT/etc/nida"
+    if ! command -v collect_tpm_info >/dev/null 2>&1; then
+        # shellcheck disable=SC1091
+        . "$INSTALLER_DIR/lib/hardware.sh"
+    fi
+    tpm_status_json > "$dest" || die "не удалось записать $dest"
+    chmod 644 "$dest"
+    log "TPM status: $(tr -d '\n' < "$dest")"
 }
 
 configure_target_mikopbx() {

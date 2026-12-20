@@ -37,6 +37,9 @@ multi-field формы. Нужен графический primary с обяза�
 - **Fallback:** `nida-tui` (Cursive), затем `dialog` (переходный).
 - **Контракт:** `/run/nida/install-config.json` + `nida-probe`;
   stages — `install-run.sh`. Autoinstall YAML без смены схемы.
+- **Оборудование:** экран показывает TPM 2.0 (`usable` / причина). Нет TPM
+  не блокирует «Далее». Статус пишется в `/etc/nida/tpm.json`. Спека:
+  `docs/specs/tpm2-runtime.md`.
 - **Сборка TUI:** `scripts/build-tui.sh` → `installer/bin/nida-tui`.
 
 ## Отклонённые альтернативы

@@ -48,7 +48,7 @@ install_run_stages() {
     : "${PROGRESS_UI:=dialog}"
     if [ -n "${AUTOMODE:-}" ]; then
         PROGRESS_UI=none
-        echo "Nida Installer — журнал: $LOG_FILE"
+        echo "Nida Installer - журнал: $LOG_FILE"
     elif [ "$PROGRESS_UI" = "dialog" ]; then
         progress_begin "Установка Nida OS"
     else
@@ -172,7 +172,10 @@ $PBX_ADMIN_PASS"
 WireGuard: включён ($WG_ADDR, порт $WG_PORT)
 Публичный ключ устройства (добавьте на пир):
 $WG_PUBKEY"
-    if [ "${PORTAL_SKIP:-yes}" = "no" ]; then
+    if is_alpine_root "$SYS_MNT"; then
+        text="$text
+Клиент портала: в Alpine ISO нет nida-onboard"
+    elif [ "${PORTAL_SKIP:-yes}" = "no" ]; then
         text="$text
 Клиент портала: настройка после первой загрузки
 MAC: sudo nida-onboard mac

@@ -27,6 +27,7 @@ tzdata kbd
 iproute2 iputils-ping ethtool pciutils usbutils smartmontools nvme-cli dmidecode
 iptables nftables
 wireguard-tools
+tpm2-tools tpm-udev
 logrotate
 unattended-upgrades fail2ban
 plymouth plymouth-themes
@@ -34,6 +35,7 @@ systemd-timesyncd console-setup
 "
 
 log "mmdebstrap: Debian 13 (trixie) minimal rootfs"
+# три источника на bootstrap: пакеты сразу с кандидатами updates/security
 mmdebstrap \
     --mode=root \
     --variant=apt \
@@ -41,10 +43,12 @@ mmdebstrap \
     --aptopt='APT::Install-Recommends "false"' \
     --components="main contrib non-free-firmware" \
     --include="$GOLDEN_PACKAGES" \
-    trixie "$ROOTFS" http://deb.debian.org/debian
+    trixie "$ROOTFS" \
+    "deb http://deb.debian.org/debian trixie main contrib non-free-firmware" \
+    "deb http://deb.debian.org/debian-security trixie-security main contrib non-free-firmware" \
+    "deb http://deb.debian.org/debian trixie-updates main contrib non-free-firmware"
 
-# security/updates-источники (mmdebstrap пишет только базовый сьют) —
-# ДО full-upgrade, иначе security-апгрейды (в т.ч. ядро) не подтягиваются
+# установленная система и unattended-upgrades: те же три источника
 log "apt sources: trixie + updates + security"
 cat > "$ROOTFS/etc/apt/sources.list.d/debian.list" <<'EOF'
 deb http://deb.debian.org/debian trixie main contrib non-free-firmware
@@ -53,20 +57,15 @@ deb http://deb.debian.org/debian trixie-updates main contrib non-free-firmware
 EOF
 rm -f "$ROOTFS/etc/apt/sources.list"
 
-# все пакеты — последних версий (security/updates на момент сборки)
 # mmdebstrap очищает resolv.conf — без него apt в chroot не резолвит
 # (в rootfs это висячий symlink /run/systemd/resolve/... — cp не пишет через него)
 rm -f "$ROOTFS/etc/resolv.conf"
 cp -L /etc/resolv.conf "$ROOTFS/etc/resolv.conf"
-log "apt full-upgrade"
-chroot "$ROOTFS" sh -c '
-    apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive apt-get -y -qq full-upgrade
-'
-# гарантия последнего ядра: full-upgrade может его пропустить, если метапакет
-# уже установлен — догоняем явно и проверяем, чтоInstalled == Candidate
+# гарантия последнего ядра: bootstrap может поставить не Candidate,
+# если метапакет уже установлен — догоняем явно и проверяем Installed == Candidate
 log "проверка последнего ядра"
 chroot "$ROOTFS" sh -c '
+    apt-get update -qq
     apt-get install -y -qq --only-upgrade linux-image-amd64
     # старое ядро (оставшееся после обновления метапакета) — вычищаем явно:
     # autoremove не всегда помечает его orphaned (зависит от того, как пакет
@@ -108,7 +107,7 @@ install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-os-release" \
     "$ROOTFS/etc/os-release"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-issue" \
     "$ROOTFS/etc/issue"
-install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-issue" \
+install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-issue.net" \
     "$ROOTFS/etc/issue.net"
 # версия в макетах (motd) — из config/build.yaml; placeholder @NIDA_VERSION@,
 # тот же источник, что имя ISO и меню GRUB (50-iso.sh): литерал версии в

@@ -18,7 +18,7 @@
 # Alpine-трек: без apt/systemd-only checks (FAIL только по смыслу хоста).
 if grep -Eq '^ID_LIKE=.*alpine|^NIDA_TRACK=alpine|^ID=alpine' /etc/os-release 2>/dev/null; then
 CHECK_GROUPS=(
-    "system:hostname timezone-set chrony-active ntp-synchronized apk-repos"
+    "system:hostname timezone-set chrony-active ntp-synchronized apk-repos tpm2-tools tpm-status"
     "disks:btrfs-root btrfs-subvol-mikopbx-cf fstab-uuid btrfs-snapshot-list btrfs-device-stats disk-space lvm-layout lvm-mirror-health efi-esp"
     "network:networking-active network-address dns-resolve wireguard-active wireguard-handshake"
     "firewall:nft-active nft-policy-drop nft-no-testnet nft-localhost-root-only ports-listening"
@@ -28,7 +28,7 @@ CHECK_GROUPS=(
 )
 else
 CHECK_GROUPS=(
-    "system:hostname timezone-set timesyncd ntp-synchronized apt-security-source unattended-upgrades"
+    "system:hostname timezone-set timesyncd ntp-synchronized apt-security-source unattended-upgrades tpm2-tools tpm-status"
     "disks:btrfs-root btrfs-subvol-mikopbx-cf fstab-uuid btrfs-snapshot-list btrfs-device-stats disk-space lvm-layout lvm-mirror-health efi-esp"
     "network:networkd-active network-address dns-resolve wireguard-active wireguard-handshake"
     "firewall:nft-active nft-policy-drop nft-no-testnet nft-localhost-root-only ports-listening"
@@ -116,36 +116,64 @@ hint_btrfs-snapshot-list() { echo "/opt/nida/nida-snapshot list"; }
 # (стенд mirror: findmnt уже показывает mapper, lvs — ещё пуст, ~83 с boot).
 desc_lvm-layout() { echo "хранилище на LVM (vg0/root, vg0/data)"; }
 check_lvm-layout() {
-    if findmnt -n -o SOURCE / | grep -q "^/dev/mapper/${VG_NAME:-vg0}-"; then
-        local i
+    # Сначала захват вывода: nida-doctor с pipefail, а `cmd | grep -q`
+    # даёт SIGPIPE(141) производителю и ложный SKIP/FAIL (issue #73).
+    local src fstype names i
+    src="$(findmnt -n -o SOURCE / 2>/dev/null || true)"
+    if [[ "$src" == /dev/mapper/"${VG_NAME:-vg0}"-* ]]; then
         for i in 1 2 3 4 5 6; do
             # --noheadings сохраняет паддинг («  root») — точное совпадение
             # через trim, иначе проверка ложно падает (дефект найден стендом mirror)
-            if lvs --noheadings -o lv_name "${VG_NAME:-vg0}" 2>/dev/null \
-                    | sed 's/^ *//; s/ *$//' | grep -qx root \
-               && lvs --noheadings -o lv_name "${VG_NAME:-vg0}" 2>/dev/null \
-                    | sed 's/^ *//; s/ *$//' | grep -qx data; then
+            names="$(lvs --noheadings -o lv_name "${VG_NAME:-vg0}" 2>/dev/null \
+                | sed 's/^ *//; s/ *$//' || true)"
+            if [[ $'\n'"${names}"$'\n' == *$'\n'root$'\n'* \
+               && $'\n'"${names}"$'\n' == *$'\n'data$'\n'* ]]; then
                 return 0
             fi
             sleep 5
         done
         return 1
     fi
-    findmnt -n -o FSTYPE / 2>/dev/null | grep -q btrfs && return 2
+    fstype="$(findmnt -n -o FSTYPE / 2>/dev/null || true)"
+    [[ "$fstype" == *btrfs* ]] && return 2
     return 1
 }
 hint_lvm-layout() { echo "lvs; findmnt / (источник должен быть /dev/mapper/vg0-root)"; }
 
 # Здоровье зеркала: только для raid1-LV (два диска). Linear/без vg0 — SKIP.
 # Деградация (изъятый диск) — WARN(3), не FAIL: полевой сценарий ожидаем.
-desc_lvm-mirror-health() { echo "LVM-зеркало целостно (оба лега raid1)"; }
+# health_status: пусто или только «-»/пробелы — целостно; иначе partial и т.п.
+_lvm_mirror_health_compact() {
+    local health="$1"
+    health="${health//[[:space:]]/}"
+    health="${health//-/}"
+    printf '%s' "$health"
+}
+desc_lvm-mirror-health() {
+    local layout health
+    if command -v lvs >/dev/null 2>&1; then
+        layout="$(lvs --noheadings -o lv_layout "${VG_NAME:-vg0}" 2>/dev/null || true)"
+        if [[ "$layout" == *raid1* ]]; then
+            health="$(lvs --noheadings -o lv_health_status "${VG_NAME:-vg0}" 2>/dev/null || true)"
+            if [ -n "$(_lvm_mirror_health_compact "$health")" ]; then
+                echo "LVM-зеркало деградировано: не хватает диска"
+                return
+            fi
+        fi
+    fi
+    echo "LVM-зеркало целостно (оба лега raid1)"
+}
 check_lvm-mirror-health() {
+    local layout health
     command -v lvs >/dev/null 2>&1 || return 2
     lvs "${VG_NAME:-vg0}" >/dev/null 2>&1 || return 2
-    lvs --noheadings -o lv_layout "${VG_NAME:-vg0}" 2>/dev/null | grep -q raid1 || return 2
+    # Захват в переменную, затем поиск: `lvs | grep -q` при pipefail
+    # (nida-doctor) ложно даёт SKIP/OK на partial-зеркале (issue #73).
+    layout="$(lvs --noheadings -o lv_layout "${VG_NAME:-vg0}" 2>/dev/null || true)"
+    [[ "$layout" == *raid1* ]] || return 2
     # health_status непустой и не "-" — деградация (partial и т.п.) → WARN
-    if lvs --noheadings -o lv_health_status "${VG_NAME:-vg0}" 2>/dev/null \
-            | grep -qE '[^[:space:]-]'; then
+    health="$(lvs --noheadings -o lv_health_status "${VG_NAME:-vg0}" 2>/dev/null || true)"
+    if [ -n "$(_lvm_mirror_health_compact "$health")" ]; then
         return 3
     fi
     return 0
@@ -255,7 +283,7 @@ desc_nft-policy-drop() { echo "политика input: default drop"; }
 check_nft-policy-drop() { nft list ruleset 2>/dev/null | grep -q 'policy drop'; }
 hint_nft-policy-drop() { echo "nft -f /etc/nftables.conf"; }
 
-desc_nft-localhost-root-only() { echo "API АТС с loopback — только root (skuid)"; }
+desc_nft-localhost-root-only() { echo "API АТС с loopback — только root (skuid на output)"; }
 check_nft-localhost-root-only() {
     # Alpine: nftables.service/OpenRC грузит правила иначе; skuid в conf
     # есть, но в активном ruleset может не быть — SKIP до паритета firewall.
@@ -263,9 +291,13 @@ check_nft-localhost-root-only() {
        || [ -d /etc/apk ]; then
         return 2
     fi
-    nft list ruleset 2>/dev/null | grep -q 'skuid != 0'
+    # Эффективное правило — chain output, oifname lo (skuid на input для
+    # loopback не определяется, issue #74). Старая строка iifname lo
+    # в ruleset не даёт PASS.
+    nft list chain inet filter output 2>/dev/null \
+        | grep -Eq 'oifname "?lo"?[[:space:]]+meta skuid != 0[[:space:]]+tcp dport \{[[:space:]]*80,[[:space:]]*443[[:space:]]*\}[[:space:]]+drop'
 }
-hint_nft-localhost-root-only() { echo "проверьте /etc/nftables.conf (meta skuid != 0 drop)"; }
+hint_nft-localhost-root-only() { echo "проверьте /etc/nftables.conf (chain output: oifname lo meta skuid != 0 drop)"; }
 
 desc_nft-no-testnet() { echo "нет тестовой подсети 10.0.2.0/24 в правилах"; }
 check_nft-no-testnet() { ! nft list ruleset 2>/dev/null | grep -q '10\.0\.2\.0/24'; }
@@ -540,3 +572,25 @@ check_ota-last-result() {
     return 2
 }
 hint_ota-last-result() { echo "tail /var/log/nida-update.log; nida-rollback при необходимости"; }
+
+# ============ TPM 2.0 ============
+desc_tpm2-tools() { echo "userspace TPM: есть tpm2_getcap"; }
+check_tpm2-tools() { command -v tpm2_getcap >/dev/null 2>&1; }
+hint_tpm2-tools() { echo "поставить пакет tpm2-tools"; }
+
+desc_tpm-status() { echo "записанный статус TPM 2.0 (/etc/nida/tpm.json)"; }
+check_tpm-status() {
+    local f="${NIDA_TPM_JSON:-/etc/nida/tpm.json}"
+    [ -f "$f" ] || return 3
+    local usable
+    usable="$(python3 -c 'import json,sys; print("true" if json.load(open(sys.argv[1])).get("usable") else "false")' "$f" 2>/dev/null || echo "")"
+    [ -n "$usable" ] || return 3
+    if [ "$usable" != true ]; then
+        return 0
+    fi
+    if command -v tpm2_getcap >/dev/null 2>&1 && tpm2_getcap properties-fixed >/dev/null 2>&1; then
+        return 0
+    fi
+    return 3
+}
+hint_tpm-status() { echo "cat /etc/nida/tpm.json; tpm2_getcap properties-fixed"; }

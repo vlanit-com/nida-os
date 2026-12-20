@@ -96,6 +96,85 @@ shot() {
         "$dir/$name.ppm" "$dir/$name.png" >/dev/null 2>&1 && rm -f "$dir/$name.ppm"
 }
 
+mon_cmd() {
+    local vm="$1" cmd="$2"
+    local mon="$TESTDIR/${vm}.monitor"
+    [ -S "$mon" ] || return 1
+    python3 -c 'import socket,sys,time; s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.sendall((sys.argv[2]+"\n").encode()); time.sleep(0.12)' \
+        "$(realpath "$mon")" "$cmd"
+}
+
+# Логин/пароль стенда из autoinstall.yaml. На консоль, не в лог.
+yaml_admin() {
+    python3 - "$PROJECT_ROOT/tests/integration/autoinstall.yaml" "$1" <<'PY'
+import sys
+key = sys.argv[2]
+text = open(sys.argv[1], encoding="utf-8").read().splitlines()
+in_admin = False
+for line in text:
+    if line.startswith("admin:"):
+        in_admin = True
+        continue
+    if in_admin:
+        if line and not line.startswith(" ") and not line.startswith("\t"):
+            break
+        if line.strip().startswith(key + ":"):
+            val = line.split(":", 1)[1].strip().strip('"').strip("'")
+            print(val)
+            break
+PY
+}
+
+send_text() {
+    local vm="$1" text="$2" ch key
+    local i
+    for ((i = 0; i < ${#text}; i++)); do
+        ch="${text:i:1}"
+        case "$ch" in
+            " ") key="spc" ;;
+            "-") key="minus" ;;
+            *) key="$ch" ;;
+        esac
+        mon_cmd "$vm" "sendkey $key" || return 1
+    done
+    mon_cmd "$vm" "sendkey ret"
+}
+
+# Кадр логина: логотип зелёный. После входа: русский MOTD без квадратов.
+check_installed_console() {
+    local vm="$1"
+    local dir="$TESTDIR/${vm}_shots"
+    local user admin_pw
+    shot "03-installed-system" "$vm"
+    if [ ! -f "$dir/03-installed-system.png" ]; then
+        fail "$vm: нет скриншота консоли после установки"
+        return 1
+    fi
+    if python3 "$PROJECT_ROOT/scripts/check-console-login.py" \
+            "$dir/03-installed-system.png" --mode login; then
+        pass "$vm: логотип консоли зелёный"
+    else
+        fail "$vm: логотип консоли не фирменный зелёный"
+    fi
+    user="$(yaml_admin user)"
+    admin_pw="$(yaml_admin password)"
+    send_text "$vm" "$user" || true
+    sleep 0.6
+    send_text "$vm" "$admin_pw" || true
+    sleep 1.2
+    shot "04-console-motd" "$vm"
+    if [ ! -f "$dir/04-console-motd.png" ]; then
+        fail "$vm: нет скриншота MOTD"
+        return 1
+    fi
+    if python3 "$PROJECT_ROOT/scripts/check-console-login.py" \
+            "$dir/04-console-motd.png" --mode motd; then
+        pass "$vm: русский MOTD на консоли"
+    else
+        fail "$vm: русский MOTD на консоли не отрисован"
+    fi
+}
+
 # Чистка старых прогонов: оставляем KEEP_RUNS последних каталогов
 cleanup_runs() {
     local keep="${KEEP_RUNS:-3}"
@@ -248,7 +327,8 @@ install_two_phases() {
     run_qemu "$p2" "-" "$disk" "${netargs2[@]}"
     if wait_serial "$TESTDIR/${p2}_serial.log" "NIDA_TEST_PASS" 1800; then
         t_agent_done="$(date +%s)"
-        sleep 5; shot "03-installed-system" "$p2"   # консоль установленной системы
+        sleep 5
+        check_installed_console "$p2"
         pass "$tag: первая загрузка с диска, все проверки агента пройдены"
     elif wait_serial "$TESTDIR/${p2}_serial.log" "NIDA_TEST_FAIL" 1800; then
         t_agent_done="$(date +%s)"
@@ -555,6 +635,8 @@ test_mirror() {
         grep -q "PASS esp-b-present" "$log_p" \
             && pass "$tag: ESP-B присутствует" \
             || fail "$tag: ESP-B не найден"
+        sleep 5
+        check_installed_console "${tag}_p2"
     else
         report_failures "$log_p"
         fail "$tag: полное зеркло — проверки агента не пройдены"

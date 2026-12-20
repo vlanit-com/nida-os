@@ -28,10 +28,15 @@ MikoPBX в контейнере + Btrfs со снапшотами + предна
   (логотип по центру, 1.4.1+ — `docs/branding.md`), os-release,
   консольные баннеры, шрифт консоли с кириллицей.
 
-- **Полное обновление при сборке (1.2.5)**: все пакеты golden/live
-  rootfs — последних версий (trixie + updates + security), в образ всегда
-  попадает последнее ядро (`linux-image-amd64` == Candidate), старые ядра
-  вычищаются. Guard в сборке: несовпадение версии ядра = ошибка шага.
+- **Актуальные пакеты при сборке**: golden/live bootstrap `mmdebstrap`
+  сразу видит `trixie` + `trixie-updates` + `trixie-security`
+  (`scripts/10-golden-rootfs.sh`, `scripts/20-live-rootfs.sh`). Pin сьюта
+  `trixie`. Отдельный upgrade-проход после bootstrap не выполняется.
+  В образ всегда попадает последнее ядро (`linux-image-amd64` == Candidate),
+  старые ядра вычищаются. Guard в сборке: несовпадение версии ядра =
+  ошибка шага. На устройстве источники:
+  `/etc/apt/sources.list.d/debian.list`. Проверка: лог сборки
+  `kernel installed=... candidate=...`, `nida-doctor` (apt security).
 
 ## Системные настройки по умолчанию (1.2.4)
 
@@ -82,15 +87,34 @@ NAME копируют с экрана портала вместе с кодом.
 `ip saddr { 10.x.0.0/16 } accept` для tcp/22 и udp/51820 в `/etc/nftables.conf`.
 Форвардинг разрешён только для WireGuard (road-warrior доступ к АТС).
 
+**API АТС с loopback — только root.** Что: локальный non-root не ходит
+на TCP 80/443 через `lo` (localhost bypass MikoPBX без токена). Значение:
+chain `output`, `oifname "lo" meta skuid != 0 tcp dport { 80, 443 } drop`.
+Файл на устройстве: `/etc/nftables.conf`. Проверка:
+`nft list chain inet filter output`; от пользователя не-root
+`curl -sk https://127.0.0.1/pbxcore/api/v3/extensions` без токена не
+даёт 200, от root — 200. Спека: `docs/specs/1.2.8-field-fixes-r2.md`.
+
 **SSH и вход.** Host-ключи генерируются drop-in'ом `ssh.service.d/00-keygen.conf`
 (`ssh-keygen -A` до старта sshd; с 1.2.9 — ssh.service стартует без падений,
 firstboot-логика осталась идемпотентной подстраховкой). root по SSH запрещён,
 `MaxAuthTries 5`. Консоль — программа `login`, пароль локального администратора
-из мастера.
+из мастера. Баннер `/etc/issue`: wordmark ANSI green; `/etc/issue.net`: truecolor.
+Debian шрифт консоли `CyrSlav-DejaVu30x16`. Alpine: `UniCyr_8x16.psf.gz`, служба
+`consolefont`, GRUB `fbcon=nodefer`. Alpine sudo: `/etc/sudoers.d/wheel`.
+Спека: `docs/specs/console-login-brand.md`.
+
+**TPM 2.0.** Установщик на экране оборудования пишет пригодность в
+`/etc/nida/tpm.json` (`present`, `version`, `device`, `usable`, `reason`).
+Нет TPM 2.0 или есть только TPM 1.2: `usable=false`, установка идёт дальше.
+В Debian golden/live стоят `tpm2-tools` и `tpm-udev`; в Alpine golden
+`tpm2-tools`. Проверка: `nida-probe hardware`, `nida-doctor` (`tpm2-tools`,
+`tpm-status`). Спека: `docs/specs/tpm2-runtime.md`.
 
 **Владение файлами (1.2.9).** Вся система — root:root (guard сборки:
 файлы uid/gid ≥ 1000 обрывают сборку; сборка только в build-контейнере,
-`make iso`). sudo: root-owned + setuid, с паролем администратора.
+`make iso`). sudo: root-owned + setuid, с паролем администратора. Debian: группа `sudo`.
+Alpine: группа `wheel` и `/etc/sudoers.d/wheel`.
 
 **Контейнер АТС (quadlet).** Секция `[Container]`: `PidsLimit` и
 `StopTimeout` задаются установщиком из `/etc/nida/mikopbx-container.conf`

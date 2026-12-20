@@ -1,5 +1,5 @@
 //! Wire contracts (schemas/*.v1.json): enrol request/response, thin
-//! bootstrap pack. Unknown fields are ignored; missing required fields and
+//! bootstrap pack. Unknown pack fields are errors; missing required fields and
 //! a present-but-unsupported schema_version are errors; fat-pack keys
 //! (PBX/gate secrets, full ATC dump) are rejected in the bootstrap pack.
 
@@ -38,6 +38,7 @@ pub struct EnrolRequest {
     pub mac: String,
     pub request_id: String,
     pub versions: EnrolVersions,
+    pub wg_pubkey: String,
 }
 
 // ---- enrol response --------------------------------------------------------
@@ -120,19 +121,23 @@ fn scan_forbidden(v: &Value) -> Result<(), String> {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PackBox {
     pub name: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PackWireguard {
     pub interface: String,
     pub config_text: String,
     #[serde(default)]
+    #[allow(dead_code)]
     pub enable_unit: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PackAgent {
     #[serde(default)]
     pub url: Option<String>,
@@ -168,6 +173,7 @@ impl PackAgent {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BootstrapPack {
     #[serde(default)]
     pub schema_version: Option<String>,
@@ -193,6 +199,9 @@ pub fn parse_bootstrap_pack(body: &str) -> Result<BootstrapPack, String> {
     check_schema(&pack.schema_version)?;
     if pack.wireguard.config_text.trim().is_empty() {
         return Err("bootstrap pack has empty wireguard config_text".into());
+    }
+    if pack.wireguard.config_text.to_ascii_lowercase().contains("privatekey") {
+        return Err("bootstrap pack carries box WireGuard PrivateKey".into());
     }
     if let Some(order) = &pack.apply_order {
         if order.iter().map(|s| s.as_str()).collect::<Vec<_>>() != APPLY_ORDER {
@@ -221,6 +230,29 @@ pub fn join_url(base: &str, path: &str) -> String {
     format!("{}/{}", base.trim_end_matches('/'), path.trim_start_matches('/'))
 }
 
+/// Path of a relative pack/status URL, or of an absolute URL whose origin
+/// may be the WireGuard tunnel. Pack fetch stays on the enrol HTTPS origin.
+pub fn origin_path(path_or_url: &str) -> &str {
+    let s = path_or_url.trim();
+    let rest = if let Some(r) = s.strip_prefix("https://") {
+        r
+    } else if let Some(r) = s.strip_prefix("http://") {
+        r
+    } else {
+        return s;
+    };
+    match rest.find('/') {
+        Some(i) => &rest[i..],
+        None => "/",
+    }
+}
+
+/// Join `origin` with a pack/status path. Absolute tunnel URLs keep only
+/// the path so bootstrap does not need `10.96.0.1` before WG is up.
+pub fn join_on_origin(origin: &str, path_or_url: &str) -> String {
+    join_url(origin, origin_path(path_or_url))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -236,7 +268,7 @@ mod tests {
     const PACK: &str = r#"{
       "schema_version": "1", "box": {"name": "acme01"},
       "apply_order": ["wireguard", "agent", "start", "self_check"],
-      "wireguard": {"interface": "wg-box", "config_text": "[Interface]\nPrivateKey = X\n",
+      "wireguard": {"interface": "wg-box", "config_text": "[Interface]\nAddress = 10.96.0.2/32\n",
                     "enable_unit": "wg-quick@wg-box"},
       "agent": {"url": "https://agent.example.internal/", "node_key": "acme01",
                 "token_already_held": true, "units_enable": ["nida-agent.service"],
@@ -292,9 +324,46 @@ mod tests {
     }
 
     #[test]
+    fn pack_private_key_rejected() {
+        let mut v: Value = serde_json::from_str(PACK).unwrap();
+        v["wireguard"]["config_text"] = json!("[Interface]\nPrivateKey = X\n");
+        assert!(parse_bootstrap_pack(&v.to_string()).is_err());
+    }
+
+    #[test]
+    fn unknown_pack_field_rejected() {
+        let mut v: Value = serde_json::from_str(PACK).unwrap();
+        v["extra_field"] = json!(1);
+        assert!(parse_bootstrap_pack(&v.to_string()).is_err());
+    }
+
+    #[test]
     fn join_url_cases() {
         assert_eq!(join_url("https://a.internal/", "/agent/config"), "https://a.internal/agent/config");
         assert_eq!(join_url("https://a.internal", "agent/config"), "https://a.internal/agent/config");
         assert_eq!(join_url("https://a.internal/", "https://b/x"), "https://b/x");
+    }
+
+    #[test]
+    fn pack_and_status_stay_on_enrol_origin() {
+        assert_eq!(
+            join_on_origin("https://portal.example", "/agent/bootstrap-pack"),
+            "https://portal.example/agent/bootstrap-pack"
+        );
+        assert_eq!(
+            join_on_origin(
+                "https://portal.example/",
+                "http://10.96.0.1:8781/agent/bootstrap-pack"
+            ),
+            "https://portal.example/agent/bootstrap-pack"
+        );
+        assert_eq!(
+            join_on_origin(
+                "https://portal.example",
+                "https://10.96.0.1/agent/bootstrap-status"
+            ),
+            "https://portal.example/agent/bootstrap-status"
+        );
+        assert_eq!(origin_path("http://10.96.0.1:8781"), "/");
     }
 }
