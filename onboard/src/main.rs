@@ -1,19 +1,311 @@
-//! vlanit-onboard: enrol + thin bootstrap (scaffold).
-//! Behaviour lands with Feature vlanitcom/pbx-box-standard#1342 / Task #1345.
-//! OpenSpec: pbx-box-standard `openspec/changes/box-onboard-client-mac-trust/`.
+//! nida-onboard: Nida Edge enrol (code+MAC) + thin bootstrap + day-2 pull.
+//! Spec: pbx-box-standard openspec/changes/box-onboard-client-mac-trust/ (#1342/#1345).
+
+mod bootstrap;
+mod contracts;
+mod day2;
+mod enrol;
+mod flow;
+mod mac;
+mod portal;
+mod state;
+mod transport;
+mod ui;
+
+use day2::{Day2Poller, Ed25519Verifier, FileDay2Applier, PollError, PollOutcome, FIRST_PULL_DELAY};
+use enrol::{BoundBoxName, EnrolForm};
+use mac::{claim_mac, nic_choice_needed, parse_nic_choice, up_claimable, NicSource, SystemNicSource};
+use std::io::{self, IsTerminal, Write};
+use state::{clear_skip, default_state_dir, write_skip, OnboardState};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::time::Duration;
+use transport::{Sleeper, UreqTransport};
+
+struct RealSleeper;
+impl Sleeper for RealSleeper {
+    fn sleep(&self, d: Duration) {
+        if !d.is_zero() {
+            std::thread::sleep(d);
+        }
+    }
+}
+
+fn arg(args: &[String], flag: &str) -> Option<String> {
+    args.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
+}
+fn has(args: &[String], flag: &str) -> bool {
+    args.iter().any(|a| a == flag)
+}
+fn env_or(args: &[String], flag: &str, env: &str) -> Option<String> {
+    arg(args, flag).or_else(|| std::env::var(env).ok()).filter(|s| !s.is_empty())
+}
+
+/// Bound box name: --box-name (provisioning unit), NIDA_BOX_NAME, state file.
+fn resolve_box_name(args: &[String], state: &OnboardState, dir: &std::path::Path) -> Option<String> {
+    env_or(args, "--box-name", "NIDA_BOX_NAME")
+        .or_else(|| state.bound_box_name(dir))
+        .filter(|s| !s.is_empty())
+}
+
+/// Portal box id: 3–6 lowercase letters then two digits (`^[a-z]{3,6}[0-9]{2}$`).
+fn box_name_ok(name: &str) -> bool {
+    let s = name.trim().as_bytes();
+    if s.len() < 5 || s.len() > 8 {
+        return false;
+    }
+    let (letters, digits) = s.split_at(s.len() - 2);
+    letters.len() >= 3
+        && letters.len() <= 6
+        && letters.iter().all(|c| c.is_ascii_lowercase())
+        && digits.iter().all(|c| c.is_ascii_digit())
+}
+
+fn accept_box_name(raw: &str) -> Result<String, String> {
+    let name = raw.trim();
+    if name.is_empty() {
+        return Err("box name is empty: type the name shown by Nida Portal".into());
+    }
+    if !box_name_ok(name) {
+        return Err(format!(
+            "invalid box name {name:?}: must match ^[a-z]{{3,6}}[0-9]{{2}}$ (name shown by Nida Portal)"
+        ));
+    }
+    Ok(name.to_string())
+}
+
+fn read_box_name_from_tty() -> Result<String, String> {
+    eprint!("Имя оборудования с экрана Nida Portal: ");
+    let _ = io::stderr().flush();
+    let mut line = String::new();
+    io::stdin()
+        .read_line(&mut line)
+        .map_err(|e| format!("read box name: {e}"))?;
+    Ok(line)
+}
+
+/// Enrol name: existing sources, else a TTY prompt, else fail asking for --box-name.
+fn require_enrol_box_name(
+    resolved: Option<String>,
+    is_tty: bool,
+    prompt_line: impl FnOnce() -> Result<String, String>,
+) -> Result<String, String> {
+    if let Some(raw) = resolved {
+        return accept_box_name(&raw);
+    }
+    if !is_tty {
+        return Err(
+            "no box name: pass --box-name with the name shown by Nida Portal".into(),
+        );
+    }
+    let line = prompt_line()?;
+    if line.trim().is_empty() {
+        return Err("box name is empty: type the name shown by Nida Portal".into());
+    }
+    accept_box_name(&line)
+}
+
+/// `--iface` wins. Several UP NICs on a terminal: ask. Otherwise auto.
+fn resolve_iface(args: &[String], source: &dyn NicSource) -> Result<Option<String>, String> {
+    if let Some(name) = arg(args, "--iface") {
+        return Ok(Some(name));
+    }
+    let up = up_claimable(&source.list());
+    if !nic_choice_needed(up.len(), io::stdin().is_terminal(), false) {
+        return Ok(None);
+    }
+    let default = claim_mac(source, None).ok();
+    eprintln!("Несколько сетевых карт. Выберите MAC для портала:");
+    let mut default_idx = 1usize;
+    for (i, nic) in up.iter().enumerate() {
+        let mark = if default.as_deref() == Some(nic.mac.as_str()) {
+            default_idx = i + 1;
+            "  [по умолчанию]"
+        } else {
+            ""
+        };
+        eprintln!("  {}) {}  {}{}", i + 1, nic.name, nic.mac, mark);
+    }
+    eprint!("Номер [{default_idx}]: ");
+    let _ = io::stderr().flush();
+    let mut line = String::new();
+    io::stdin().read_line(&mut line).map_err(|e| format!("read choice: {e}"))?;
+    let idx = parse_nic_choice(&line, default_idx, up.len())?;
+    Ok(Some(up[idx].name.clone()))
+}
+
+fn pinned_keys(dir: &std::path::Path) -> Ed25519Verifier {
+    let mut keys_b64 = BTreeMap::new();
+    if let Ok(raw) = std::fs::read_to_string(dir.join("portal-signing-keys.json")) {
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
+            if let Some(obj) = v.as_object() {
+                keys_b64 = obj.iter()
+                    .filter_map(|(k, val)| val.as_str().map(|s| (k.clone(), s.to_string())))
+                    .collect();
+            }
+        }
+    }
+    Ed25519Verifier { keys_b64 }
+}
+
+fn poll_loop(state: &mut OnboardState, dir: &std::path::Path, once: bool) -> Result<(), String> {
+    if !state.bootstrap_ready() {
+        return Err("not bootstrap-ready: run `nida-onboard enrol` or `nida-onboard bootstrap` first".into());
+    }
+    let transport = UreqTransport::new(Duration::from_secs(30));
+    let verifier = pinned_keys(dir);
+    let applier = FileDay2Applier { state_dir: dir.to_path_buf() };
+    let poller = Day2Poller { transport: &transport, verifier: &verifier, applier: &applier };
+    let _ = FIRST_PULL_DELAY; // first pull below runs immediately, no sleep before it
+    loop {
+        let delay = match poller.poll_once(state) {
+            Ok(PollOutcome::Applied { rev }) => {
+                println!("nida-onboard: desired-state rev {rev} applied and reported");
+                PollOutcome::UpToDate.delay(state)
+            }
+            Ok(PollOutcome::UpToDate) => {
+                println!("nida-onboard: desired state up to date (rev {})", state.applied_rev);
+                PollOutcome::UpToDate.delay(state)
+            }
+            Err(PollError::NotReady) => return Err("not bootstrap-ready".into()),
+            Err(e) => {
+                eprintln!("nida-onboard: {e}; retry in {}s", e.delay().as_secs());
+                e.delay()
+            }
+        };
+        state.save(dir)?;
+        if once {
+            return Ok(());
+        }
+        std::thread::sleep(delay);
+    }
+}
+
+fn run() -> Result<(), String> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let cmd = args.first().map(String::as_str).unwrap_or("");
+    let dir = PathBuf::from(env_or(&args, "--state-dir", "NIDA_ONBOARD_DIR")
+        .unwrap_or_else(default_state_dir));
+    let mut state = OnboardState::load(&dir);
+    let source = SystemNicSource;
+    let sleeper = RealSleeper;
+
+    match cmd {
+        "mac" => {
+            let picker = resolve_iface(&args, &source)?;
+            let chosen = claim_mac(&source, picker.as_deref())?;
+            println!("{chosen}");
+            for nic in source.list() {
+                println!("{} {} up={} loopback={}", nic.name, nic.mac, nic.up, nic.loopback);
+            }
+            Ok(())
+        }
+        "render-ui" => {
+            let name = resolve_box_name(&args, &state, &dir).unwrap_or_default();
+            let nics = source.list();
+            let selected = claim_mac(&source, None).unwrap_or_default();
+            print!("{}", ui::render_enrol_html(&name, &nics, &selected));
+            Ok(())
+        }
+        "enrol" => {
+            let portal = portal::resolve_portal_url(arg(&args, "--portal-url").as_deref(), &dir);
+            let code = env_or(&args, "--code", "NIDA_ENROL_CODE")
+                .ok_or("missing --code (or NIDA_ENROL_CODE)")?;
+            let bound_name = require_enrol_box_name(
+                resolve_box_name(&args, &state, &dir),
+                io::stdin().is_terminal(),
+                read_box_name_from_tty,
+            )?;
+            let iface = resolve_iface(&args, &source)?;
+            let mac = claim_mac(&source, iface.as_deref())?;
+            let transport = UreqTransport::new(Duration::from_secs(30));
+            let mut exec = bootstrap::SystemStepExecutor { state_dir: dir.clone() };
+            flow::enrol_and_bootstrap(&mut state, &dir, &transport, &portal,
+                &EnrolForm { code, mac }, &BoundBoxName(bound_name), &sleeper, &mut exec)?;
+            clear_skip(&dir);
+            println!("nida-onboard: enrolled {} and bootstrap-ready", state.node_key.as_deref().unwrap_or("?"));
+            poll_loop(&mut state, &dir, !has(&args, "--loop"))
+        }
+        "skip" => {
+            write_skip(&dir)?;
+            println!("nida-onboard: portal setup skipped");
+            Ok(())
+        }
+        "unskip" => {
+            clear_skip(&dir);
+            println!("nida-onboard: portal setup unskipped");
+            Ok(())
+        }
+        "bootstrap" => {
+            let transport = UreqTransport::new(Duration::from_secs(30));
+            let mut exec = bootstrap::SystemStepExecutor { state_dir: dir.clone() };
+            flow::bootstrap_from_state(&mut state, &dir, &transport, &sleeper, &mut exec)?;
+            println!("nida-onboard: bootstrap-ready");
+            poll_loop(&mut state, &dir, !has(&args, "--loop"))
+        }
+        "day2" => poll_loop(&mut state, &dir, !has(&args, "--loop")),
+        _ => Err(format!(
+            "usage: nida-onboard <mac|enrol|bootstrap|day2|render-ui|skip|unskip> \
+             [--portal-url URL] [--code CODE] [--box-name NAME] [--iface NIC] [--loop] [--state-dir DIR] \
+             (got {cmd:?})")),
+    }
+}
 
 fn main() {
-    eprintln!(
-        "vlanit-onboard: scaffold only (build via scripts/build-onboard.sh). \
-         Enrol/bootstrap not implemented in this binary yet."
-    );
-    std::process::exit(2);
+    match run() {
+        Ok(()) => {}
+        Err(e) => {
+            eprintln!("nida-onboard: {e}");
+            std::process::exit(1);
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::{accept_box_name, box_name_ok, require_enrol_box_name};
+
     #[test]
-    fn crate_links() {
-        assert_eq!(env!("CARGO_PKG_NAME"), "vlanit-onboard");
+    fn crate_is_nida_onboard() {
+        assert_eq!(env!("CARGO_PKG_NAME"), "nida-onboard");
+    }
+
+    #[test]
+    fn missing_name_without_tty_fails() {
+        let e = require_enrol_box_name(None, false, || {
+            panic!("must not prompt when stdin is not a TTY")
+        })
+        .unwrap_err();
+        assert!(e.contains("--box-name"), "{e}");
+        assert!(e.contains("Nida Portal"), "{e}");
+        assert!(!e.contains("box-name file"), "{e}");
+    }
+
+    #[test]
+    fn invalid_name_fails() {
+        for bad in ["", "ab01", "Acme01", "acme1", "acme001", "abcdefg01", "acme0a", "ACME01"] {
+            assert!(accept_box_name(bad).is_err(), "{bad}");
+            assert!(!box_name_ok(bad), "{bad}");
+        }
+        assert!(require_enrol_box_name(Some("ACME01".into()), false, || panic!()).is_err());
+        assert!(require_enrol_box_name(None, true, || Ok("\n".into())).is_err());
+        assert!(require_enrol_box_name(None, true, || Ok("  BAD  \n".into())).is_err());
+    }
+
+    #[test]
+    fn valid_name_accepted_by_validator() {
+        assert_eq!(accept_box_name("acme01").unwrap(), "acme01");
+        assert_eq!(accept_box_name("  nida99  ").unwrap(), "nida99");
+        assert_eq!(accept_box_name("abc01").unwrap(), "abc01");
+        assert_eq!(accept_box_name("abcdef12").unwrap(), "abcdef12");
+        assert!(box_name_ok("acme01"));
+        assert_eq!(
+            require_enrol_box_name(None, true, || Ok("  acme01  \n".into())).unwrap(),
+            "acme01"
+        );
+        assert_eq!(
+            require_enrol_box_name(Some("nida01".into()), false, || panic!()).unwrap(),
+            "nida01"
+        );
     }
 }

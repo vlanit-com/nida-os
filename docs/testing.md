@@ -320,6 +320,13 @@ WARN, не FAIL. Спека: `docs/specs/t11-performance-baseline.md`.
 - installer-wg-step — отдельный экран WireGuard (GUI / Cursive / dialog);
   `wireguard.enabled` в install-config; shots 04-system без WG,
   05-wireguard.
+- installer-portal-skip — экран «Портал», default skip;
+  `portal.skip` в install-config; `tests/unit/test-onboard-install.sh`
+  пишет `/etc/nida/onboard/skipped` и `portal-url`
+  (`https://portal.nida.ae/`, если поле пустое).
+- onboard-client — бинарь `/opt/nida/nida-onboard`, команда
+  `/usr/local/sbin/nida-onboard`, службы bootstrap/day2 enabled,
+  маркер skip после default install.
 - gui-form-align — метки и контролы рядом (`table.form` ~34em);
   NetSurf без JS.
 - `tests/unit/test-config-json.sh` — round-trip install-config.json

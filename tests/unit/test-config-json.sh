@@ -16,6 +16,7 @@ export NET_ADDR="" NET_GW="" NET_DNS="9.9.9.9"
 export SYS_HOSTNAME=test-pbx ADMIN_USER=nida ADMIN_PASS=secret123
 export SSH_ENABLED=yes TZ_NAME=Europe/Moscow
 export WG_ENABLED=no WG_ADDR=10.66.66.1/24 WG_PORT=51820
+export PORTAL_SKIP=yes PORTAL_URL=""
 export PBX_NAME=Nida-OS PBX_ADMIN_LOGIN=admin PBX_ADMIN_PASS=""
 export KERNEL_ARGS="" SYS_SIZE_PCT_OVERRIDE=""
 
@@ -30,4 +31,23 @@ config_json_load "$CFG"
 [ "$SYS_HOSTNAME" = "test-pbx" ]
 [ "$ADMIN_PASS" = "secret123" ]
 [ "$NET_IFACE" = "eth0" ]
+[ "$PORTAL_SKIP" = "yes" ]
+
+# старый JSON без portal: skip по умолчанию
+python3 - "$CFG" <<'PY'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p, encoding="utf-8"))
+d.pop("portal", None)
+json.dump(d, open(p, "w", encoding="utf-8"))
+PY
+unset PORTAL_SKIP PORTAL_URL
+config_json_load "$CFG"
+[ "$PORTAL_SKIP" = "yes" ]
+
+export PORTAL_SKIP=no PORTAL_URL="https://portal.example"
+config_json_save "$CFG"
+config_json_load "$CFG"
+[ "$PORTAL_SKIP" = "no" ]
+[ "$PORTAL_URL" = "https://portal.example" ]
 echo "PASS test-config-json"

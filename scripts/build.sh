@@ -30,6 +30,12 @@ bash "$PROJECT_ROOT/scripts/build-tui.sh" 2>&1 | tee "$LOG_DIR/build-tui.log" ||
 [ -x "$PROJECT_ROOT/installer/bin/nida-tui" ] || \
     fail "nida-tui не собран (нужен cargo в nida-build ≥1.2; см. #61)"
 
+log "=== сборка nida-onboard (Rust) ==="
+bash "$PROJECT_ROOT/scripts/build-onboard.sh" 2>&1 | tee "$LOG_DIR/build-onboard.log" || \
+    fail "nida-onboard: build-onboard.sh завершился с ошибкой"
+[ -x "$PROJECT_ROOT/onboard/bin/nida-onboard" ] || \
+    fail "nida-onboard не собран (нужен cargo в nida-build ≥1.2)"
+
 STEPS=(10-golden-rootfs 20-live-rootfs 30-initramfs 40-staging 50-iso)
 for step in "${STEPS[@]}"; do
     log "=== шаг $step ==="

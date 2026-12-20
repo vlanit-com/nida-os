@@ -1,0 +1,16 @@
+[Unit]
+Description=Nida Edge day-2 desired-state poll
+After=nida-onboard-bootstrap.service network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/nida/onboard/state.json
+
+[Service]
+Type=simple
+ExecStart=/opt/nida/nida-onboard day2 --loop
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,16 +1,85 @@
-# vlanit-onboard
+# nida-onboard
 
-Rust client: portal enrol (code + MAC) and thin bootstrap (WG + agent).  
-Product spec lives in **pbx-box-standard**  
+Rust client on **Nida Edge** (Nida OS): portal enrol (code + MAC) and thin
+bootstrap (WireGuard + agent) over ordinary HTTPS, then the day-2
+desired-state pull loop. Product spec lives in **pbx-box-standard**
 `openspec/changes/box-onboard-client-mac-trust/` (Feature #1342, Task #1345).
+
+## Commands
+
+```bash
+nida-onboard mac                                   # auto MAC; asks if several UP NICs on a tty
+nida-onboard enrol --box-name NAME --code XXXX-XXXX-XXXX \
+    [--portal-url URL] [--iface eth1] [--loop]
+nida-onboard bootstrap                             # retry pack apply, keeps the enrol token
+nida-onboard day2 [--loop]                         # one poll, or the 300 s loop with --loop
+nida-onboard render-ui [--box-name BOUND_NAME]     # enrol screen HTML (Nida dark tokens)
+nida-onboard skip                                  # write /etc/nida/onboard/skipped
+nida-onboard unskip                                # clear the skip marker
+```
+
+`NIDA_ONBOARD_LANG=ru` draws the enrol screen in Russian. Day-2 reads the
+portal interval from `doc.agent.poll_interval_seconds`. After the pack
+arrives, `portal-signing-keys.json` is written next to `state.json`.
+
+MAC: default-route NIC with a MAC, else the next default route, else the
+first UP non-loopback NIC. On a terminal with several UP NICs, `mac` and
+`enrol` ask which one. `--iface` skips the question. Without a terminal
+the automatic default stays.
+
+Portal URL order: `--portal-url`, `NIDA_PORTAL_URL`,
+`/etc/nida/onboard/portal-url`, then `https://portal.nida.ae/`.
+
+After install the operator command is `sudo nida-onboard`. The binary
+is `/opt/nida/nida-onboard`; `/usr/local/sbin/nida-onboard` points at
+that file. Portal shows the box name together with the one-time code.
+Enrol must send that same name:
+
+```bash
+sudo nida-onboard enrol --box-name NAME --code XXXX-XXXX-XXXX
+```
+
+`NAME` is the name from the portal screen (shape like `nidaq01`). Copy
+it; do not choose a new name. If `--box-name` is omitted and the
+command runs in a terminal, the client asks for the name shown by
+Nida Portal. Without a terminal, `--box-name` is required.
+
+systemd units (trust stays interactive; bootstrap and day-2 are the units):
+
+```
+rootfs/nida-onboard-bootstrap.service   # nida-onboard bootstrap
+rootfs/nida-onboard-day2.service        # nida-onboard day2 --loop
+```
+The units expect the binary at `/opt/nida/nida-onboard`. Debian ISO
+(`make iso`) builds the client, copies it into the golden rootfs, and
+enables the units. They stay idle until `state.json` exists.
+
+Installer screen **Портал** defaults to skip (`portal.skip: yes` in
+autoinstall / `install-config.json`). Skip writes
+`/etc/nida/onboard/skipped`. Choose «Настроить после установки» to
+leave enrol for first boot: `sudo nida-onboard mac`, then
+`sudo nida-onboard enrol --box-name NAME --code XXXX-XXXX-XXXX`.
+Successful enrol clears the skip marker.
+Alpine ISO is musl and does not ship this glibc binary.
+Operator steps with screenshots: [`docs/onboard.md`](../docs/onboard.md).
+
+
+State lives in `/etc/nida/onboard/` (`state.json`, 0600; override with
+`NIDA_ONBOARD_DIR`, legacy `VLANIT_ONBOARD_DIR` is still read for one
+release). The legacy `/etc/nida/portal_box_token` /
+`/etc/vlanit/portal_box_token` token files remain readable during cutover.
+The box name is shown by Nida Portal together with the one-time code.
+Enrol sends that same name (`--box-name`). The operator copies the name
+the portal already chose and does not pick a new name. The enrol HTML
+screen still shows the bound name read-only.
 
 ## Build in container
 
 ```bash
 # once: local toolchain image
-docker build -f scripts/Dockerfile.rust -t vlanit-rust:1.85 .
+docker build -f scripts/Dockerfile.rust -t nida-rust:1.85 .
 
-# release binary → onboard/bin/vlanit-onboard
+# release binary → onboard/bin/nida-onboard
 ./scripts/build-onboard.sh
 
 # unit tests inside the same image
@@ -21,8 +90,25 @@ Env overrides:
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `VLANIT_RUST_LOCAL_IMAGE` | `vlanit-rust:1.85` | Image from `Dockerfile.rust` |
-| `VLANIT_RUST_IMAGE` | `rust:1.85-bookworm` | Fallback official image |
+| `NIDA_RUST_LOCAL_IMAGE` | `nida-rust:1.85` | Image from `Dockerfile.rust` |
+| `NIDA_RUST_IMAGE` | `rust:1.85-bookworm` | Fallback official image |
+| `VLANIT_RUST_LOCAL_IMAGE` / `VLANIT_RUST_IMAGE` | (none) | Legacy fallback, one release |
 
-ISO `Dockerfile.build` stays separate (mmdebstrap + apt cargo for TUI).  
-Onboard CI/dev builds use this thin Rust image so the toolchain is pinned and repeatable.
+ISO `Dockerfile.build` stays separate (mmdebstrap + apt cargo for TUI).
+Onboard CI/dev builds use this thin Rust image so the toolchain is pinned
+and repeatable.
+
+## Tests
+
+```bash
+./scripts/build-onboard.sh test
+bash tests/unit/test-onboard-install.sh
+bash tests/unit/test-config-json.sh
+```
+
+Portal suite, from the pbx-box-standard checkout, on Postgres 17:
+
+```bash
+PORTAL_TEST_PG='postgresql+psycopg://USER@HOST:PORT/postgres' \
+  pytest -q tests/test_box_mac_1343.py tests/test_box_bootstrap_1344.py tests/test_box_enrol.py
+```

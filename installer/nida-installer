@@ -5,7 +5,7 @@ set -Eeuo pipefail
 export LC_ALL=ru_RU.UTF-8
 INSTALLER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export INSTALLER_DIR
-for lib in common hardware disk network deploy wireguard progress config-json install-run ui-select; do
+for lib in common hardware disk network deploy wireguard onboard progress config-json install-run ui-select; do
     # shellcheck disable=SC1090
     . "$INSTALLER_DIR/lib/$lib.sh"
 done
@@ -75,6 +75,11 @@ collect_from_autoinstall() {
     TZ_NAME="$(yaml_get "$AUTO_FILE" timezone UTC)"
     [ -n "$ADMIN_PASS" ] || die "autoinstall: задайте admin.password"
 
+    PORTAL_SKIP="$(yaml_get "$AUTO_FILE" portal.skip yes | tr 'A-Z' 'a-z')"
+    case "$PORTAL_SKIP" in no|false|0) PORTAL_SKIP="no" ;; *) PORTAL_SKIP="yes" ;; esac
+    PORTAL_URL="$(yaml_get "$AUTO_FILE" portal.url "")"
+    [ -n "$PORTAL_URL" ] || PORTAL_URL="$(nida_portal_url_default)"
+
     WG_ENABLED="$(yaml_get "$AUTO_FILE" wireguard.enabled no | tr 'A-Z' 'a-z')"
     WG_ADDR="$(yaml_get "$AUTO_FILE" wireguard.address 10.66.66.1/24)"
     WG_PORT="$(yaml_get "$AUTO_FILE" wireguard.listen_port 51820)"
@@ -109,6 +114,7 @@ PYEOF
     export TARGET_DISK MIRROR_DISK NET_IFACE NET_MODE NET_ADDR NET_GW NET_DNS
     export SYS_HOSTNAME ADMIN_USER ADMIN_PASS SSH_ENABLED TZ_NAME
     export WG_ENABLED WG_ADDR WG_PORT WG_PEERS_FILE
+    export PORTAL_SKIP PORTAL_URL
     export PBX_NAME PBX_ADMIN_LOGIN PBX_ADMIN_PASS KERNEL_ARGS
 }
 
@@ -207,6 +213,7 @@ $warn"
 
     SYS_HOSTNAME="nida-pbx" ADMIN_USER="nida" ADMIN_PASS="" SSH_ENABLED="yes" TZ_NAME="Asia/Dubai"
     WG_ENABLED="no" WG_ADDR="10.66.66.1/24" WG_PORT="51820" WG_PEERS_FILE=""
+    PORTAL_SKIP="yes" PORTAL_URL="$(nida_portal_url_default)"
     SYS_HOSTNAME="$(dialog --title "Экран 4. Параметры системы" --inputbox "Hostname:" 8 60 "nida-pbx" --stdout)" || exit 1
     ADMIN_USER="$(dialog --title "Локальный администратор" --inputbox "Имя пользователя:" 8 60 "nida" --stdout)" || exit 1
     while :; do
@@ -242,12 +249,27 @@ $warn"
         WG_ENABLED="no"
     fi
 
+    # Экран 6. Портал — клиент уже в образе; enrol можно пропустить
+    c="$(dialog --title "Экран 6. Портал" --menu "Подключить устройство к порталу после установки?" \
+        11 68 3 1 "Пропустить" 2 "Настроить после установки" --stdout)" || exit 1
+    if [ "$c" = "2" ]; then
+        PORTAL_SKIP="no"
+    else
+        PORTAL_SKIP="yes"
+    fi
+    PORTAL_URL="$(dialog --title "Nida Portal" --inputbox "Адрес Nida Portal (подставлен, можно заменить):" \
+        8 68 "$PORTAL_URL" --stdout)" || exit 1
+    [ -n "$PORTAL_URL" ] || PORTAL_URL="$(nida_portal_url_default)"
+
     warn="$(hardware_warnings)"
     mirror_line=""
     [ -n "$MIRROR_DISK" ] && mirror_line="
 Зеркало: RAID1 ($TARGET_DISK + $MIRROR_DISK)"
     wg_line="выкл"
     [ "$WG_ENABLED" = "yes" ] && wg_line="вкл ($WG_ADDR, порт $WG_PORT)"
+    portal_line="пропущено"
+    [ "$PORTAL_SKIP" = "no" ] && portal_line="настроить после установки"
+    [ "$PORTAL_SKIP" = "no" ] && [ -n "$PORTAL_URL" ] && portal_line="$portal_line ($PORTAL_URL)"
     summary="Целевой диск: $TARGET_DISK$mirror_line
 Режим сети: $NET_MODE (интерфейс $NET_IFACE)
 Hostname: $SYS_HOSTNAME
@@ -256,17 +278,19 @@ Hostname: $SYS_HOSTNAME
 SSH: $SSH_ENABLED
 Имя АТС: $PBX_NAME
 WireGuard: $wg_line
+Портал: $portal_line
 Версия системы: Nida OS $manifest_version
 
 ВСЕ ДАННЫЕ НА ДИСКЕ БУДУТ УДАЛЕНЫ."
     [ -n "$warn" ] && summary="$warn
 $summary"
-    dialog --title "Экран 6. Подтверждение установки" --yesno "$summary\n\nНачать установку?" 20 72 || exit 1
+    dialog --title "Экран 7. Подтверждение установки" --yesno "$summary\n\nНачать установку?" 22 72 || exit 1
 
     KERNEL_ARGS=""
     export TARGET_DISK MIRROR_DISK NET_IFACE NET_MODE NET_ADDR NET_GW NET_DNS
     export SYS_HOSTNAME ADMIN_USER ADMIN_PASS SSH_ENABLED TZ_NAME
     export WG_ENABLED WG_ADDR WG_PORT WG_PEERS_FILE
+    export PORTAL_SKIP PORTAL_URL
     export PBX_NAME PBX_ADMIN_LOGIN PBX_ADMIN_PASS KERNEL_ARGS
 }
 

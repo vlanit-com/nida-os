@@ -23,6 +23,10 @@ screens:
     enabled: true
     phase: collect
     title: "WireGuard"
+  - id: portal
+    enabled: true
+    phase: collect
+    title: "Портал"
   - id: confirm
     enabled: true
     phase: collect

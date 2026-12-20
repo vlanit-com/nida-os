@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
-# scripts/build-onboard.sh — сборка vlanit-onboard (Rust) → onboard/bin/vlanit-onboard.
-# Предпочтительно: образ из scripts/Dockerfile.rust (vlanit-rust:1.85) или
-# VLANIT_RUST_IMAGE (по умолчанию rust:1.85-bookworm). Fallback: host cargo.
+# scripts/build-onboard.sh — сборка nida-onboard (Rust) → onboard/bin/nida-onboard.
+# Предпочтительно: образ из scripts/Dockerfile.rust (nida-rust:1.85) или
+# NIDA_RUST_IMAGE (по умолчанию rust:1.85-bookworm). Fallback: host cargo.
+# Старые VLANIT_RUST_* читаются один релиз как fallback.
 # Нет docker/cargo — ошибка (onboard обязателен для #1345, в отличие от TUI).
 set -Eeuo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CRATE="$PROJECT_ROOT/onboard"
-OUT="$PROJECT_ROOT/onboard/bin/vlanit-onboard"
+OUT="$PROJECT_ROOT/onboard/bin/nida-onboard"
 DOCKERFILE="$PROJECT_ROOT/scripts/Dockerfile.rust"
-LOCAL_IMAGE="${VLANIT_RUST_LOCAL_IMAGE:-vlanit-rust:1.85}"
-RUST_IMAGE="${VLANIT_RUST_IMAGE:-rust:1.85-bookworm}"
+LOCAL_IMAGE="${NIDA_RUST_LOCAL_IMAGE:-${VLANIT_RUST_LOCAL_IMAGE:-nida-rust:1.85}}"
+RUST_IMAGE="${NIDA_RUST_IMAGE:-${VLANIT_RUST_IMAGE:-rust:1.85-bookworm}}"
 
 build_local() {
     ( cd "$CRATE" && cargo build --release )
-    install -D -m 0755 "$CRATE/target/release/vlanit-onboard" "$OUT"
+    install -D -m 0755 "$CRATE/target/release/nida-onboard" "$OUT"
 }
 
 ensure_local_image() {
@@ -33,7 +34,7 @@ build_docker() {
         -w /crate \
         "$image" \
         cargo build --release
-    install -D -m 0755 "$CRATE/target/release/vlanit-onboard" "$OUT"
+    install -D -m 0755 "$CRATE/target/release/nida-onboard" "$OUT"
 }
 
 test_docker() {

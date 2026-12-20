@@ -32,6 +32,17 @@ INSTALLER_DIR = Path(os.environ.get("INSTALLER_DIR", "/opt/nida/installer"))
 STATIC = Path(os.environ.get("NIDA_GUI_STATIC", str(INSTALLER_DIR / "gui" / "static")))
 TEMPLATES = INSTALLER_DIR / "gui" / "templates"
 SCREENS_FILE = INSTALLER_DIR / "screens.yaml"
+
+
+def portal_url_default() -> str:
+    path = INSTALLER_DIR / "portal-url.default"
+    try:
+        raw = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        raw = ""
+    return raw or "https://portal.nida.ae/"
+
+
 BRAND_NAME = os.environ.get("NIDA_BRANDING") or os.environ.get("VLANIT_BRANDING") or "nida"
 BRAND_DIR = INSTALLER_DIR / "branding" / BRAND_NAME
 if not BRAND_DIR.is_dir():
@@ -183,6 +194,8 @@ state: dict = {
     "wg": "no",
     "wg_addr": "10.66.66.1/24",
     "wg_port": "51820",
+    "portal_skip": "yes",
+    "portal_url": portal_url_default(),
     "pbx_name": "Nida-OS",
     "pbx_pass": "",
 }
@@ -381,6 +394,27 @@ def render_wireguard() -> bytes:
     return page(screen_title("wireguard"), body)
 
 
+def render_portal() -> bytes:
+    skip = state.get("portal_skip") != "no"
+    body = err_box() + f"""
+<form method="post" action="/">
+{hidden_screen("portal")}
+<div class="card">
+<table class="form">
+{form_row("Портал", '''<select name="portal_skip">
+<option value="yes"''' + (" selected" if skip else "") + '''>Пропустить</option>
+<option value="no"''' + (" selected" if not skip else "") + '''>Настроить после установки</option>
+</select>''')}
+{form_row("Адрес портала", f'<input type="text" name="portal_url" value="{esc(state.get("portal_url") or portal_url_default())}" placeholder="{esc(portal_url_default())}">')}
+</table>
+<p class="muted">Nida Portal: https://portal.nida.ae/ . Адрес подставлен, можно заменить. Клиент уже в образе. При «Пропустить» установка не ждёт код. Enrol после загрузки: sudo nida-onboard enrol --box-name NAME --code CODE.</p>
+</div>
+{nav_buttons()}
+</form>
+"""
+    return page(screen_title("portal"), body)
+
+
 def render_confirm() -> bytes:
     mirror = ""
     if state.get("mirror_mode") == "raid1" and state.get("mirror_disk"):
@@ -388,6 +422,11 @@ def render_confirm() -> bytes:
     wg_line = "выкл"
     if state.get("wg") == "yes":
         wg_line = f"вкл ({state.get('wg_addr')}, порт {state.get('wg_port')})"
+    portal_line = "пропущено"
+    if state.get("portal_skip") == "no":
+        portal_line = "настроить после установки"
+        if state.get("portal_url"):
+            portal_line = f"{portal_line} ({state.get('portal_url')})"
     body = err_box() + f"""
 <div class="card">
 <pre style="white-space:pre-wrap;font-family:inherit">Целевой диск: {esc(state.get("disk"))}
@@ -399,6 +438,7 @@ Hostname: {esc(state.get("hostname"))}
 SSH: {esc(state.get("ssh"))}
 Имя АТС: {esc(state.get("pbx_name"))}
 WireGuard: {esc(wg_line)}
+Портал: {esc(portal_line)}
 
 ВСЕ ДАННЫЕ НА ДИСКЕ БУДУТ УДАЛЕНЫ.</pre>
 </div>
@@ -454,6 +494,7 @@ RENDERERS = {
     "network": render_network,
     "system": render_system,
     "wireguard": render_wireguard,
+    "portal": render_portal,
     "confirm": render_confirm,
     "progress": render_progress,
     "finish": render_finish,
@@ -495,6 +536,10 @@ def save_config_and_done() -> None:
             "enabled": state["wg"],
             "address": state.get("wg_addr") or "10.66.66.1/24",
             "listen_port": state.get("wg_port") or "51820",
+        },
+        "portal": {
+            "skip": state.get("portal_skip") or "yes",
+            "url": state.get("portal_url") or portal_url_default(),
         },
         "mikopbx": {
             "name": state["pbx_name"],
@@ -594,6 +639,14 @@ def validate_and_advance(form: dict) -> None:
         if state["wg"] == "yes" and not state["wg_port"].isdigit():
             state["error"] = "Порт WireGuard — целое число."
             return
+        go_next(sid)
+        return
+
+    if sid == "portal":
+        skip = (form.get("portal_skip") or ["yes"])[0]
+        state["portal_skip"] = "no" if skip == "no" else "yes"
+        url = (form.get("portal_url") or [""])[0].strip()
+        state["portal_url"] = url or portal_url_default()
         go_next(sid)
         return
 

@@ -1,9 +1,9 @@
-# Thin Rust toolchain for VLANit on-box crates (onboard client, optional TUI).
+# Thin Rust toolchain for Nida OS on-box crates (onboard client, optional TUI).
 # Not the full ISO builder (see Dockerfile.build). Use on the host for
 # `scripts/build-onboard.sh` and CI unit tests without nesting docker inside
-# vlanit-build.
+# nida-build.
 #
-#   docker build -f scripts/Dockerfile.rust -t vlanit-rust:1.85 .
+#   docker build -f scripts/Dockerfile.rust -t nida-rust:1.85 .
 #   ./scripts/build-onboard.sh
 #
 FROM rust:1.85-bookworm

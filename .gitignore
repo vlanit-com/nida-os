@@ -25,4 +25,4 @@ installer/bin/nida-tui
 
 # Rust onboard client; binary from scripts/build-onboard.sh
 onboard/target/
-onboard/bin/vlanit-onboard
+onboard/bin/nida-onboard

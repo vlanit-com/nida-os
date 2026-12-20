@@ -20,6 +20,9 @@ mikopbx:
 
 installer:
   version: "1.0.0"
+  # Дефолтный адрес портала на экране «Портал» и в nida-onboard.
+  # Ручная замена: поле установщика, portal.url, --portal-url.
+  portal_url: "https://portal.nida.ae/"
   # минимальные предварительные требования (на основе офиц. док-ции MikoPBX)
   min_ram_mb: 2048
   warn_disk_gb: 64

@@ -1,18 +1,25 @@
 [package]
-name = "vlanit-onboard"
+name = "nida-onboard"
 version = "0.1.0"
 edition = "2021"
-description = "VLANit PBX OS: enrol (code+MAC) and thin bootstrap client"
+rust-version = "1.85"
+description = "Nida OS: enrol (code+MAC) and thin bootstrap client for Nida Edge"
 license = "Apache-2.0"
 publish = false
 
 [[bin]]
-name = "vlanit-onboard"
+name = "nida-onboard"
 path = "src/main.rs"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Real HTTPS transport (rustls, no native-tls/OpenSSL on the box). All flow
+# logic sits behind the Transport trait, so unit tests use a fake transport.
+ureq = { version = "2", default-features = false, features = ["rustls"] }
+# Ed25519 verification of signed day-2 desired state (portal boxconfig).
+ed25519-dalek = "2"
+base64 = "0.22"
 
 [profile.release]
 lto = true
