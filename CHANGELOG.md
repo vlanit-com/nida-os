@@ -6,6 +6,7 @@
 
 ## Unreleased
 
+- Сборка Debian golden/live: `mmdebstrap` получает `trixie`, `trixie-security` и `trixie-updates`. Пакеты ставятся с кандидатами этих источников. Отдельный `apt-get full-upgrade` после bootstrap больше не выполняется. Pin сьюта `trixie`. Guard последнего ядра сохранён.
 - Консоль логина: wordmark `/etc/issue` ANSI green. Truecolor остаётся в `/etc/issue.net`.
 - Alpine после установки грузит `UniCyr_8x16`, служба `consolefont`, GRUB `fbcon=nodefer`. В issue, MOTD и строках установщика тире ASCII: в UniCyr нет U+2014.
 - Alpine sudo: `%wheel` через `/etc/sudoers.d/wheel`.

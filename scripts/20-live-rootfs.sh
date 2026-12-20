@@ -33,6 +33,7 @@ plymouth plymouth-themes
 "
 
 log "mmdebstrap: live rootfs"
+# три источника на bootstrap: пакеты сразу с кандидатами updates/security
 mmdebstrap \
     --mode=root \
     --variant=apt \
@@ -40,9 +41,12 @@ mmdebstrap \
     --aptopt='APT::Install-Recommends "false"' \
     --components="main contrib non-free-firmware" \
     --include="$LIVE_PACKAGES" \
-    trixie "$ROOTFS" http://deb.debian.org/debian
+    trixie "$ROOTFS" \
+    "deb http://deb.debian.org/debian trixie main contrib non-free-firmware" \
+    "deb http://deb.debian.org/debian-security trixie-security main contrib non-free-firmware" \
+    "deb http://deb.debian.org/debian trixie-updates main contrib non-free-firmware"
 
-# security/updates-источники ДО full-upgrade (иначе ядро не обновится)
+# live и установленная система: те же три источника
 cat > "$ROOTFS/etc/apt/sources.list.d/debian.list" <<'EOF'
 deb http://deb.debian.org/debian trixie main contrib non-free-firmware
 deb http://deb.debian.org/debian-security trixie-security main contrib non-free-firmware
@@ -54,13 +58,9 @@ rm -f "$ROOTFS/etc/apt/sources.list"
 # (в rootfs это висячий symlink — cp не пишет через него)
 rm -f "$ROOTFS/etc/resolv.conf"
 cp -L /etc/resolv.conf "$ROOTFS/etc/resolv.conf"
-log "apt full-upgrade"
-chroot "$ROOTFS" sh -c '
-    apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive apt-get -y -qq full-upgrade
-'
 log "проверка последнего ядра (live)"
 chroot "$ROOTFS" sh -c '
+    apt-get update -qq
     apt-get install -y -qq --only-upgrade linux-image-amd64
     NEW_KVER=$(ls /lib/modules | sort -V | tail -1)
     for d in /lib/modules/*; do

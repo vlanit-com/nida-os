@@ -28,10 +28,15 @@ MikoPBX в контейнере + Btrfs со снапшотами + предна
   (логотип по центру, 1.4.1+ — `docs/branding.md`), os-release,
   консольные баннеры, шрифт консоли с кириллицей.
 
-- **Полное обновление при сборке (1.2.5)**: все пакеты golden/live
-  rootfs — последних версий (trixie + updates + security), в образ всегда
-  попадает последнее ядро (`linux-image-amd64` == Candidate), старые ядра
-  вычищаются. Guard в сборке: несовпадение версии ядра = ошибка шага.
+- **Актуальные пакеты при сборке**: golden/live bootstrap `mmdebstrap`
+  сразу видит `trixie` + `trixie-updates` + `trixie-security`
+  (`scripts/10-golden-rootfs.sh`, `scripts/20-live-rootfs.sh`). Pin сьюта
+  `trixie`. Отдельный upgrade-проход после bootstrap не выполняется.
+  В образ всегда попадает последнее ядро (`linux-image-amd64` == Candidate),
+  старые ядра вычищаются. Guard в сборке: несовпадение версии ядра =
+  ошибка шага. На устройстве источники:
+  `/etc/apt/sources.list.d/debian.list`. Проверка: лог сборки
+  `kernel installed=... candidate=...`, `nida-doctor` (apt security).
 
 ## Системные настройки по умолчанию (1.2.4)
 

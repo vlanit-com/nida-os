@@ -6,7 +6,9 @@
 Сборочная машина (docker)
   Dockerfile.build (Debian 13 + mmdebstrap/xorriso/grub + cargo/rustc → nida-tui)
     10-golden-rootfs.sh   Golden Image: Debian 13 + podman + Nida-службы
+                         mmdebstrap: trixie + trixie-security + trixie-updates
     20-live-rootfs.sh     Live: ядро + GUI/TUI установщик + netsurf-fb -> squashfs
+                         тот же bootstrap с тремя apt-источниками
     30-initramfs.sh       initramfs с кастомным nida-init
     40-staging.sh         payload + release-manifest
     50-iso.sh             GRUB UEFI + xorriso -> dist/*.iso
@@ -34,6 +36,15 @@
 Переносимый образ файловой системы (tar.zst), а не поблочный образ диска —
 поэтому установка возможна на накопители разного размера (минимум —
 Data-LV ≥ 8 GiB; продакшен ≥ 50 GiB).
+
+Сборка golden и live (`scripts/10-golden-rootfs.sh`,
+`scripts/20-live-rootfs.sh`): `mmdebstrap` с сьютом `trixie` и тремя
+источниками `deb.debian.org` (`trixie`, `trixie-security`,
+`trixie-updates`, компоненты `main contrib non-free-firmware`). После
+bootstrap пишется `/etc/apt/sources.list.d/debian.list` с теми же
+источниками. Отдельный upgrade-проход пакетов не выполняется. Guard
+ядра: `linux-image-amd64` == Candidate, одно ядро в `/lib/modules`.
+Pin сьюта не snapshot. Спека: `docs/specs/1.2.5-kernel-latest.md`.
 
 Из Golden Image удаляются все уникальные идентификаторы: machine-id
 (пустой файл → systemd генерирует при первой загрузке), SSH host keys,
