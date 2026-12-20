@@ -33,7 +33,7 @@ apk add --no-cache \
     linux-lts linux-firmware-none mkinitfs \
     grub grub-efi efibootmgr \
     lvm2 btrfs-progs e2fsprogs dosfstools sgdisk util-linux blkid \
-    wireguard-tools nftables iptables \
+    wireguard-tools nftables iptables tpm2-tools \
     podman crun conmon fuse-overlayfs iptables ip6tables \
     openssh-server openssh-client sudo shadow \
     bash curl ca-certificates jq zstd gpgv \
@@ -89,7 +89,7 @@ cp /project/rootfs/alpine/etc-os-release "$R/etc/os-release"
 cp /project/rootfs/alpine/etc-os-release "$R/usr/lib/os-release"
 sed -i "s/1\\.4\\.4/${DISTRO_VERSION}/g" "$R/etc/os-release" "$R/usr/lib/os-release"
 install -D -m 0644 "$P/rootfs/alpine/etc-issue" "$R/etc/issue"
-install -D -m 0644 "$P/rootfs/alpine/etc-issue" "$R/etc/issue.net"
+install -D -m 0644 "$P/rootfs/alpine/etc-issue.net" "$R/etc/issue.net"
 install -D -m 0644 /motd "$R/etc/motd"
 install -D -m 0644 "$P/rootfs/etc-containers-registries.conf" "$R/etc/containers/registries.conf"
 install -D -m 0644 "$P/rootfs/etc-nida-mikopbx-container.conf" "$R/etc/nida/mikopbx-container.conf"
@@ -119,7 +119,11 @@ ln -sf /etc/init.d/nida-test-agent "$R/etc/runlevels/default/nida-test-agent"
 ln -sf /etc/init.d/nida-ota-test "$R/etc/runlevels/default/nida-ota-test"
 ln -sf /etc/init.d/nida-backup-test "$R/etc/runlevels/default/nida-backup-test"
 [ -f "$R/etc/init.d/fail2ban" ] && ln -sf /etc/init.d/fail2ban "$R/etc/runlevels/default/fail2ban"
-mkdir -p "$R/etc/conf.d" "$R/etc/fail2ban/jail.d"
+mkdir -p "$R/etc/conf.d" "$R/etc/fail2ban/jail.d" "$R/etc/sudoers.d" "$R/etc/runlevels/boot"
+# кириллица на установленной консоли: live грузит UniCyr только в installer.start
+printf '%s\n' 'consolefont="UniCyr_8x16.psf.gz"' >"$R/etc/conf.d/consolefont"
+[ -f "$R/etc/init.d/consolefont" ] && ln -sf /etc/init.d/consolefont "$R/etc/runlevels/boot/consolefont"
+install -D -m 0440 "$P/rootfs/alpine/etc-sudoers-wheel" "$R/etc/sudoers.d/wheel"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' \
   'IMAGE_REF=localhost/nida/mikopbx:2026.6.99-amd64' >"$R/etc/conf.d/mikopbx"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' >"$R/etc/conf.d/nida-atc-secret"

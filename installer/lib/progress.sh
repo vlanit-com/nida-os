@@ -78,7 +78,11 @@ progress_stage() {
         if (remaining < 60) printf " · осталось <1 мин"
         else printf " · осталось ~%d мин", int((remaining+30)/60)
     }')"
-    printf '%s\nXXX\n%s%s\nXXX\n' "$pct" "$text" "$eta" >&9 2>/dev/null || true
+    # fd 9 открыт только пока жив gauge. В autoinstall и json UI его нет:
+    # иначе bash пишет «Неправильный дескриптор файла» на консоль.
+    if [ -n "${PROGRESS_GAUGE_PID:-}" ]; then
+        printf '%s\nXXX\n%s%s\nXXX\n' "$pct" "$text" "$eta" >&9 2>/dev/null || true
+    fi
     log "прогресс: $pct% $text$eta"
 }
 

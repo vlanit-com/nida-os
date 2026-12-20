@@ -38,6 +38,15 @@ fn installer_dir() -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from("/opt/nida/installer"))
 }
 
+fn portal_hint() -> &'static str {
+    let text = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
+    if text.contains("ID=alpine") || text.contains("NIDA_TRACK=alpine") || text.contains("ID_LIKE=alpine") {
+        "Nida Portal https://portal.nida.ae/ . Клиент nida-onboard в Alpine ISO не ставится."
+    } else {
+        "Nida Portal https://portal.nida.ae/ . Клиент уже в образе. Пропуск не ждёт код."
+    }
+}
+
 fn portal_url_default() -> String {
     let path = installer_dir().join("portal-url.default");
     std::fs::read_to_string(path)
@@ -141,7 +150,7 @@ fn screen_hardware(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
         }
     };
     let text = format!(
-        "Процессор: {} ({} ядер)\nОЗУ: {} МБ\nИнтерфейсы: {}\nРежим загрузки: {}\n{}",
+        "Процессор: {} ({} ядер)\nОЗУ: {} МБ\nИнтерфейсы: {}\nРежим загрузки: {}\nTPM 2.0: {}\n{}",
         hw["cpu"].as_str().unwrap_or(""),
         hw["cores"],
         hw["ram_mb"],
@@ -154,6 +163,14 @@ fn screen_hardware(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
                 .join(" "))
             .unwrap_or_default(),
         hw["boot_mode"].as_str().unwrap_or(""),
+        if hw["tpm_usable"].as_bool().unwrap_or(false) {
+            "можно использовать".to_string()
+        } else {
+            format!(
+                "использовать нельзя ({})",
+                hw["tpm_reason"].as_str().unwrap_or("нет")
+            )
+        },
         hw["warnings"].as_str().unwrap_or(""),
     );
     let d = draft.clone();
@@ -598,7 +615,7 @@ fn screen_portal(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     );
     let outer = LinearLayout::vertical()
         .child(TextView::new(
-            "Nida Portal https://portal.nida.ae/ . Клиент уже в образе. Пропуск не ждёт код.",
+            portal_hint(),
         ))
         .child(skip.with_name("portal_skip"))
         .child(layout);

@@ -28,7 +28,7 @@ SHOT_OUT="$PWD/docs/gui-installer/shots" bash scripts/shot-gui-html.sh
 
 ## Экран 1 — оборудование
 
-CPU/ОЗУ/интерфейсы/UEFI. Без UEFI мастер не пускает дальше.
+CPU/ОЗУ/интерфейсы/UEFI и статус TPM 2.0. Без UEFI мастер не пускает дальше. Нет TPM 2.0 установку не останавливает.
 
 ![Экран 1. Проверка оборудования](gui-installer/shots/01-hardware.png)
 
@@ -66,7 +66,8 @@ Hostname, админ, пароль, SSH, TZ, имя/пароль АТС. Без 
 
 ## Экран 6 — Nida Portal
 
-Клиент уже в образе. По умолчанию «Пропустить»: установка не ждёт
+На Debian ISO клиент уже в образе. Alpine ISO клиента `nida-onboard`
+не ставит, экран это пишет. По умолчанию «Пропустить»: установка не ждёт
 код Nida Portal. «Настроить после установки» оставляет enrol на первую
 загрузку. После установки команда `sudo nida-onboard`; рабочий enrol:
 `sudo nida-onboard enrol --box-name NAME --code XXXX-XXXX-XXXX`, где

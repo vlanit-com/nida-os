@@ -86,11 +86,22 @@ NAME копируют с экрана портала вместе с кодом.
 (`ssh-keygen -A` до старта sshd; с 1.2.9 — ssh.service стартует без падений,
 firstboot-логика осталась идемпотентной подстраховкой). root по SSH запрещён,
 `MaxAuthTries 5`. Консоль — программа `login`, пароль локального администратора
-из мастера.
+из мастера. Баннер `/etc/issue`: wordmark ANSI green; `/etc/issue.net`: truecolor.
+Debian шрифт консоли `CyrSlav-DejaVu30x16`. Alpine: `UniCyr_8x16.psf.gz`, служба
+`consolefont`, GRUB `fbcon=nodefer`. Alpine sudo: `/etc/sudoers.d/wheel`.
+Спека: `docs/specs/console-login-brand.md`.
+
+**TPM 2.0.** Установщик на экране оборудования пишет пригодность в
+`/etc/nida/tpm.json` (`present`, `version`, `device`, `usable`, `reason`).
+Нет TPM 2.0 или есть только TPM 1.2: `usable=false`, установка идёт дальше.
+В Debian golden/live стоят `tpm2-tools` и `tpm-udev`; в Alpine golden
+`tpm2-tools`. Проверка: `nida-probe hardware`, `nida-doctor` (`tpm2-tools`,
+`tpm-status`). Спека: `docs/specs/tpm2-runtime.md`.
 
 **Владение файлами (1.2.9).** Вся система — root:root (guard сборки:
 файлы uid/gid ≥ 1000 обрывают сборку; сборка только в build-контейнере,
-`make iso`). sudo: root-owned + setuid, с паролем администратора.
+`make iso`). sudo: root-owned + setuid, с паролем администратора. Debian: группа `sudo`.
+Alpine: группа `wheel` и `/etc/sudoers.d/wheel`.
 
 **Контейнер АТС (quadlet).** Секция `[Container]`: `PidsLimit` и
 `StopTimeout` задаются установщиком из `/etc/nida/mikopbx-container.conf`

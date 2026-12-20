@@ -90,7 +90,7 @@ pub fn canonical_json(v: &Value) -> String {
 // ---- signature verifier -----------------------------------------------------
 
 pub trait SignatureVerifier {
-    /// Called only when the document carries a sig. Err = do not apply.
+    /// Always called. Missing sig/key_id, unknown key, or bad signature: do not apply.
     fn verify(&self, doc: &SignedDoc) -> Result<(), String>;
 }
 
@@ -215,9 +215,7 @@ impl<'a> Day2Poller<'a> {
                 reply.body.trim().chars().take(200).collect::<String>())));
         }
         let signed = SignedDoc::parse(&reply.body).map_err(PollError::Retryable)?;
-        if signed.sig.is_some() {
-            self.verifier.verify(&signed).map_err(PollError::Retryable)?;
-        }
+        self.verifier.verify(&signed).map_err(PollError::Retryable)?;
         if let Some(secs) = signed.poll_interval_override() {
             state.poll_interval_seconds = secs; // no re-bootstrap (5.2.13)
         }
@@ -436,5 +434,23 @@ mod tests {
         let mut bad_key: Value = serde_json::from_str(&doc.raw.to_string()).unwrap();
         bad_key["key_id"] = Value::String("k9".into());
         assert!(verifier.verify(&SignedDoc::parse(&bad_key.to_string()).unwrap()).is_err());
+        // Unsigned document must fail closed.
+        let unsigned = SignedDoc::parse(r#"{"box":"acme01","rev":4,"doc":{"schema":1},"key_id":"k1"}"#).unwrap();
+        assert!(verifier.verify(&unsigned).is_err());
+    }
+
+    #[test]
+    fn unsigned_day2_is_not_applied() {
+        let t = FakeTransport::new(vec![
+            FakeTransport::ok_json(200, r#"{"box":"acme01","rev":1,"key_id":"k1","doc":{"schema":1}}"#),
+        ]);
+        let a = Recorder { docs: RefCell::new(vec![]), fail: false };
+        let mut s = ready_state();
+        let v = Ed25519Verifier { keys_b64: BTreeMap::new() };
+        let poller = Day2Poller { transport: &t, verifier: &v, applier: &a };
+        let e = poller.poll_once(&mut s).unwrap_err();
+        assert!(matches!(e, PollError::Retryable(_)));
+        assert!(a.docs.borrow().is_empty());
+        assert_eq!(s.applied_rev, 0);
     }
 }

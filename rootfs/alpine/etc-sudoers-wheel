@@ -1,0 +1,2 @@
+# Admin from the installer is in wheel.
+%wheel ALL=(ALL:ALL) ALL

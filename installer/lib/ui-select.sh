@@ -90,7 +90,7 @@ ui_collect_config() {
             ;;
         tui)
             if ! ui_cursive_available; then
-                log "nida-tui отсутствует — fallback dialog (#61)"
+                log "nida-tui отсутствует - fallback dialog (#61)"
                 return 2
             fi
             "$INSTALLER_DIR/bin/nida-tui" || return 1

@@ -31,6 +31,8 @@ NetSurf-fb: TTF при удачной конвертации, иначе fallbac
 
 dialog (VGA 16): фон BLACK, акцент YELLOW (ближайший к зелёному).
 
+Консоль логина `/etc/issue`: wordmark `\033[1;32m`. Truecolor на linux VT становится VGA-коричневым. SSH-баннер `/etc/issue.net` оставляет `#6D9B0A`. Спека: `docs/specs/console-login-brand.md`.
+
 ## Boot (GRUB / Plymouth)
 
 Тёмный фон + `nida-wordmark-on-dark.svg`, акцент зелёный (не золото).

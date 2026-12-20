@@ -1,0 +1,35 @@
+# TPM 2.0 на настройке системы
+
+Статус: **as-built**. OpenSpec: `openspec/changes/detect-tpm2-at-setup/`.
+Задача: подготовка к #3053 (пакеты и факт пригодности).
+
+## Корень
+
+Секреты onboard позже запечатываются в TPM 2.0 (#3053). Установщик не
+знал, есть ли модуль, а в образах не было `tpm2-tools`.
+
+## Решение
+
+| Что | Значение | Файл на устройстве | Проверка |
+|---|---|---|---|
+| Зонд | sysfs `tpm_version_major`, `/dev/tpmrm0` иначе `/dev/tpm0`, optional `tpm2_getcap properties-fixed` | live installer | `nida-probe hardware` |
+| Статус | `present`, `version`, `device`, `usable`, `reason` | `/etc/nida/tpm.json` | `cat /etc/nida/tpm.json` |
+| Нет TPM / TPM 1.2 | `usable=false`, установка не стоп | тот же файл | экран оборудования, Далее при UEFI |
+| Debian пакеты | `tpm2-tools`, `tpm-udev` | golden и live | `tpm2_getcap` |
+| Alpine пакеты | `tpm2-tools` | golden (live копирует) | `tpm2_getcap` |
+| Doctor / агент | `tpm2-tools` FAIL без бинаря; `tpm-status` нет TPM не FAIL | `/opt/nida/lib/checks.sh` | `nida-doctor` |
+
+`tpm2-abrmd` не ставится: достаточно `/dev/tpmrm0`.
+
+## Отклонено
+
+- Стоп установки без TPM.
+- Только `tpm2_getcap` без sysfs.
+- LUKS и PCR в этом change.
+
+## Проверка
+
+- `bash tests/unit/test-tpm-probe.sh`
+- `bash tests/unit/test-tpm-packages.sh`
+- `bash tests/unit/test-doctor-lib.sh`
+- ISO и наличие `tpm2_getcap` на установленной системе: отдельная verify-сессия

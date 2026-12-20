@@ -150,4 +150,31 @@ declare -F check_mikopbx-image-pin >/dev/null && ok "check_mikopbx-image-pin с�
 echo "${CHECK_GROUPS[*]}" | grep -q ota-package-present \
   && ok "ota-package-present в CHECK_GROUPS" || bad "ota-package не в группах"
 
+# 16. TPM check id
+echo "${CHECK_GROUPS[*]}" | grep -q tpm2-tools \
+  && ok "tpm2-tools в CHECK_GROUPS" || bad "tpm2-tools не в группах"
+echo "${CHECK_GROUPS[*]}" | grep -q tpm-status \
+  && ok "tpm-status в CHECK_GROUPS" || bad "tpm-status не в группах"
+declare -F check_tpm2-tools >/dev/null && ok "check_tpm2-tools существует" \
+  || bad "нет check_tpm2-tools"
+declare -F check_tpm-status >/dev/null && ok "check_tpm-status существует" \
+  || bad "нет check_tpm-status"
+
+# нет tpm2_getcap -> FAIL
+OLD_PATH="$PATH"
+mkdir -p "$WORK/emptybin"
+PATH="$WORK/emptybin"
+check_tpm2-tools; rc=$?
+[ "$rc" = "1" ] && ok "tpm2-tools missing -> FAIL" || bad "tpm2-tools missing rc=$rc"
+PATH="$OLD_PATH"
+
+# нет файла статуса -> WARN; usable=false -> не FAIL
+NIDA_TPM_JSON="$WORK/missing-tpm.json"
+check_tpm-status; rc=$?
+[ "$rc" = "3" ] && ok "tpm-status no file -> WARN" || bad "tpm-status missing rc=$rc"
+echo '{"present":false,"version":null,"device":null,"usable":false,"reason":"TPM не обнаружен"}' > "$WORK/tpm.json"
+NIDA_TPM_JSON="$WORK/tpm.json"
+check_tpm-status; rc=$?
+[ "$rc" = "0" ] && ok "tpm-status usable=false -> OK" || bad "tpm-status no-tpm rc=$rc"
+
 exit $fail

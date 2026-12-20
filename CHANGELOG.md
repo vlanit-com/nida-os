@@ -4,6 +4,15 @@
 релиза по тегу `vX.Y.Z` берёт текст секции из этого файла как описание релиза
 (идея #11: тег не меняется, описание — часть исходников на коммите тега).
 
+## Unreleased
+
+- Консоль логина: wordmark `/etc/issue` ANSI green. Truecolor остаётся в `/etc/issue.net`.
+- Alpine после установки грузит `UniCyr_8x16`, служба `consolefont`, GRUB `fbcon=nodefer`. В issue, MOTD и строках установщика тире ASCII: в UniCyr нет U+2014.
+- Alpine sudo: `%wheel` через `/etc/sudoers.d/wheel`.
+- Установщик Alpine не обещает клиент `nida-onboard`. Autoinstall больше не пишет ошибку fd 9.
+- Экран оборудования показывает TPM 2.0. Установщик пишет `/etc/nida/tpm.json`. В образы входят `tpm2-tools` (Debian ещё `tpm-udev`). Нет TPM установку не останавливает.
+- `nida-onboard`: pack с origin enrol, ключ WG на коробке, day-2 только с подписью, фиксированные unit, ready после ненулевого handshake. Box token и ключ WG запечатываются в TPM 2.0. Production enrol-коды 1.4.9 на hold.
+
 ## 1.4.9 (2026-12-20)
 
 - В Debian ISO клиент `nida-onboard`: бинарь `/opt/nida/nida-onboard`,

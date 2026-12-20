@@ -134,6 +134,26 @@ pub fn fetch_pack_with_retry(
 
 pub struct SystemStepExecutor {
     pub state_dir: std::path::PathBuf,
+    pub wg_private_b64: Option<String>,
+}
+
+const FIXED_ONBOARD_UNITS: &[&str] = &[
+    "nida-onboard-bootstrap.service",
+    "nida-onboard-day2.service",
+];
+
+/// Pack `units_enable` is ignored. Only the fixed on-box set is eligible.
+pub fn fixed_bootstrap_units(pack: &BootstrapPack) -> &'static [&'static str] {
+    let _ = &pack.agent.units_enable;
+    FIXED_ONBOARD_UNITS
+}
+
+fn unit_present(unit: &str) -> bool {
+    std::process::Command::new("systemctl")
+        .args(["list-unit-files", unit])
+        .output()
+        .map(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).contains(unit))
+        .unwrap_or(false)
 }
 
 fn run(cmd: &str, args: &[&str]) -> Result<(), String> {
@@ -143,8 +163,7 @@ fn run(cmd: &str, args: &[&str]) -> Result<(), String> {
 }
 
 fn wg_unit(wg: &PackWireguard) -> String {
-    wg.enable_unit.clone()
-        .unwrap_or_else(|| format!("wg-quick@{}.service", wg.interface))
+    format!("wg-quick@{}.service", wg.interface)
 }
 
 impl StepExecutor for SystemStepExecutor {
@@ -152,14 +171,33 @@ impl StepExecutor for SystemStepExecutor {
         if !wg.interface.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
             return Err(format!("unsafe wireguard interface name {:?}", wg.interface));
         }
-        let dir = Path::new("/etc/wireguard");
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        let path = dir.join(format!("{}.conf", wg.interface));
-        std::fs::write(&path, &wg.config_text).map_err(|e| format!("write {}: {e}", path.display()))?;
+        pack_iface_is_wg_box(wg)?;
+        let loaded;
+        let privk = if let Some(k) = self.wg_private_b64.as_deref() {
+            k
+        } else {
+            loaded = crate::flow::load_wg_private(&self.state_dir, &crate::tpm::SystemTpm::default())?;
+            loaded.as_str()
+        };
+        let cfg = crate::wgkey::assemble_config(&wg.config_text, privk)?;
+        // Runtime plaintext only on tmpfs; durable copy is the sealed blob.
+        let run_dir = Path::new("/run/nida/wireguard");
+        std::fs::create_dir_all(run_dir).map_err(|e| e.to_string())?;
+        let run_path = run_dir.join(format!("{}.conf", wg.interface));
+        std::fs::write(&run_path, &cfg).map_err(|e| format!("write {}: {e}", run_path.display()))?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+            let _ = std::fs::set_permissions(&run_path, std::fs::Permissions::from_mode(0o600));
+        }
+        let etc_dir = Path::new("/etc/wireguard");
+        std::fs::create_dir_all(etc_dir).map_err(|e| e.to_string())?;
+        let etc_path = etc_dir.join(format!("{}.conf", wg.interface));
+        let _ = std::fs::remove_file(&etc_path);
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&run_path, &etc_path)
+                .map_err(|e| format!("symlink {}: {e}", etc_path.display()))?;
         }
         run("systemctl", &["enable", &wg_unit(wg)])
     }
@@ -173,22 +211,46 @@ impl StepExecutor for SystemStepExecutor {
         });
         std::fs::write(self.state_dir.join("agent.json"), body.to_string())
             .map_err(|e| format!("write agent.json: {e}"))?;
-        for unit in &agent.units_enable {
-            run("systemctl", &["enable", unit])?;
+        // Pack unit names are ignored. Enable only units that exist on the image.
+        let _ = agent.units_enable;
+        for unit in FIXED_ONBOARD_UNITS {
+            if unit_present(unit) {
+                run("systemctl", &["enable", unit])?;
+            }
         }
         Ok(())
     }
     fn start(&mut self, pack: &BootstrapPack) -> Result<(), String> {
         run("systemctl", &["start", &wg_unit(&pack.wireguard)])?;
-        for unit in &pack.agent.units_enable {
-            run("systemctl", &["start", unit])?;
+        for unit in fixed_bootstrap_units(pack) {
+            if unit_present(unit) {
+                run("systemctl", &["start", unit])?;
+            }
         }
         Ok(())
     }
     fn self_check(&mut self, pack: &BootstrapPack) -> Result<(), String> {
-        run("wg", &["show", &pack.wireguard.interface, "latest-handshakes"])?;
-        run("systemctl", &["is-active", &wg_unit(&pack.wireguard)])
+        run("systemctl", &["is-active", &wg_unit(&pack.wireguard)])?;
+        let out = std::process::Command::new("wg")
+            .args(["show", &pack.wireguard.interface, "latest-handshakes"])
+            .output()
+            .map_err(|e| format!("wg latest-handshakes: {e}"))?;
+        if !out.status.success() {
+            return Err("wg latest-handshakes failed".into());
+        }
+        let text = String::from_utf8_lossy(&out.stdout);
+        if !crate::wgkey::handshake_nonzero(&text) {
+            return Err("wireguard handshake is 0".into());
+        }
+        Ok(())
     }
+}
+
+fn pack_iface_is_wg_box(wg: &PackWireguard) -> Result<(), String> {
+    if wg.interface != "wg-box" {
+        return Err(format!("wireguard interface {:?} is not wg-box", wg.interface));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -198,7 +260,7 @@ mod tests {
 
     const PACK: &str = r#"{"schema_version":"1","box":{"name":"acme01"},
       "apply_order":["wireguard","agent","start","self_check"],
-      "wireguard":{"interface":"wg-box","config_text":"[Interface]\nPrivateKey = X\n"},
+      "wireguard":{"interface":"wg-box","config_text":"[Interface]\nAddress = 10.96.0.2/32\n"},
       "agent":{"units_enable":["nida-agent.service"],"config_pull":"/agent/config",
                 "state_push":"/agent/state","poll_interval_seconds":300}}"#;
 
@@ -232,6 +294,15 @@ mod tests {
         let e = apply_pack_observed(&pack(), &mut rec, |_, _| {}).unwrap_err();
         assert_eq!(e.step, "agent");
         assert_eq!(rec.calls, ["wireguard", "agent"]); // start/self_check never ran
+    }
+
+    #[test]
+    fn foreign_unit_is_not_in_fixed_set() {
+        let mut p = pack();
+        p.agent.units_enable = vec!["evil.service".into(), "vlanit-agent.service".into()];
+        let units = fixed_bootstrap_units(&p);
+        assert!(!units.iter().any(|u| *u == "evil.service" || *u == "vlanit-agent.service"));
+        assert!(units.contains(&"nida-onboard-day2.service"));
     }
 
     #[test]

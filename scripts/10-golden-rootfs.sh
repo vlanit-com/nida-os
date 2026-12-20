@@ -27,6 +27,7 @@ tzdata kbd
 iproute2 iputils-ping ethtool pciutils usbutils smartmontools nvme-cli dmidecode
 iptables nftables
 wireguard-tools
+tpm2-tools tpm-udev
 logrotate
 unattended-upgrades fail2ban
 plymouth plymouth-themes
@@ -108,7 +109,7 @@ install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-os-release" \
     "$ROOTFS/etc/os-release"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-issue" \
     "$ROOTFS/etc/issue"
-install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-issue" \
+install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-issue.net" \
     "$ROOTFS/etc/issue.net"
 # версия в макетах (motd) — из config/build.yaml; placeholder @NIDA_VERSION@,
 # тот же источник, что имя ISO и меню GRUB (50-iso.sh): литерал версии в

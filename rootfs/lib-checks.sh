@@ -18,7 +18,7 @@
 # Alpine-трек: без apt/systemd-only checks (FAIL только по смыслу хоста).
 if grep -Eq '^ID_LIKE=.*alpine|^NIDA_TRACK=alpine|^ID=alpine' /etc/os-release 2>/dev/null; then
 CHECK_GROUPS=(
-    "system:hostname timezone-set chrony-active ntp-synchronized apk-repos"
+    "system:hostname timezone-set chrony-active ntp-synchronized apk-repos tpm2-tools tpm-status"
     "disks:btrfs-root btrfs-subvol-mikopbx-cf fstab-uuid btrfs-snapshot-list btrfs-device-stats disk-space lvm-layout lvm-mirror-health efi-esp"
     "network:networking-active network-address dns-resolve wireguard-active wireguard-handshake"
     "firewall:nft-active nft-policy-drop nft-no-testnet nft-localhost-root-only ports-listening"
@@ -28,7 +28,7 @@ CHECK_GROUPS=(
 )
 else
 CHECK_GROUPS=(
-    "system:hostname timezone-set timesyncd ntp-synchronized apt-security-source unattended-upgrades"
+    "system:hostname timezone-set timesyncd ntp-synchronized apt-security-source unattended-upgrades tpm2-tools tpm-status"
     "disks:btrfs-root btrfs-subvol-mikopbx-cf fstab-uuid btrfs-snapshot-list btrfs-device-stats disk-space lvm-layout lvm-mirror-health efi-esp"
     "network:networkd-active network-address dns-resolve wireguard-active wireguard-handshake"
     "firewall:nft-active nft-policy-drop nft-no-testnet nft-localhost-root-only ports-listening"
@@ -540,3 +540,25 @@ check_ota-last-result() {
     return 2
 }
 hint_ota-last-result() { echo "tail /var/log/nida-update.log; nida-rollback при необходимости"; }
+
+# ============ TPM 2.0 ============
+desc_tpm2-tools() { echo "userspace TPM: есть tpm2_getcap"; }
+check_tpm2-tools() { command -v tpm2_getcap >/dev/null 2>&1; }
+hint_tpm2-tools() { echo "поставить пакет tpm2-tools"; }
+
+desc_tpm-status() { echo "записанный статус TPM 2.0 (/etc/nida/tpm.json)"; }
+check_tpm-status() {
+    local f="${NIDA_TPM_JSON:-/etc/nida/tpm.json}"
+    [ -f "$f" ] || return 3
+    local usable
+    usable="$(python3 -c 'import json,sys; print("true" if json.load(open(sys.argv[1])).get("usable") else "false")' "$f" 2>/dev/null || echo "")"
+    [ -n "$usable" ] || return 3
+    if [ "$usable" != true ]; then
+        return 0
+    fi
+    if command -v tpm2_getcap >/dev/null 2>&1 && tpm2_getcap properties-fixed >/dev/null 2>&1; then
+        return 0
+    fi
+    return 3
+}
+hint_tpm-status() { echo "cat /etc/nida/tpm.json; tpm2_getcap properties-fixed"; }

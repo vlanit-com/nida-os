@@ -20,6 +20,7 @@ case "$cmd" in
 hardware)
     collect_hardware_info
     export HW_CPU_MODEL HW_CPU_CORES HW_RAM_MB HW_BOOT_MODE HW_INTERFACES
+    export HW_TPM_PRESENT HW_TPM_VERSION HW_TPM_DEVICE HW_TPM_USABLE HW_TPM_REASON
     HW_WARNINGS="$(hardware_warnings | tr '\n' ' ')"
     export HW_WARNINGS
     python3 - <<'PY'
@@ -31,6 +32,11 @@ print(json.dumps({
     "boot_mode": os.environ.get("HW_BOOT_MODE", ""),
     "interfaces": (os.environ.get("HW_INTERFACES") or "").split(),
     "warnings": (os.environ.get("HW_WARNINGS") or "").strip(),
+    "tpm_present": os.environ.get("HW_TPM_PRESENT") == "true",
+    "tpm_version": os.environ.get("HW_TPM_VERSION") or "",
+    "tpm_usable": os.environ.get("HW_TPM_USABLE") == "true",
+    "tpm_reason": os.environ.get("HW_TPM_REASON") or "",
+    "tpm_device": os.environ.get("HW_TPM_DEVICE") or "",
 }, ensure_ascii=False))
 PY
     ;;

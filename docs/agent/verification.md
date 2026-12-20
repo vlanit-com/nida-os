@@ -19,7 +19,8 @@
 
 - `make check` / `make test` — быстрые проверки Makefile.
 - `tests/unit/` — точечные unit (disk, doctor, config-json, quadlet, …).
-- `scripts/test-qemu.sh` — QEMU-сценарии.
+- `scripts/test-qemu.sh` — QEMU-сценарии (`-smp 2`). После установки
+  кадр логина и MOTD: `scripts/check-console-login.py`.
 - `scripts/regress-full.sh` — полный регресс.
 - Тест-агент на устройстве: `rootfs/nida-test-agent.sh` (id: одна фича —
   одна проверка) — единый источник полевых/стендовых id-проверок.

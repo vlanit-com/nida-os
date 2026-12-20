@@ -34,6 +34,18 @@ TEMPLATES = INSTALLER_DIR / "gui" / "templates"
 SCREENS_FILE = INSTALLER_DIR / "screens.yaml"
 
 
+def portal_client_in_image() -> bool:
+    try:
+        text = Path("/etc/os-release").read_text(encoding="utf-8")
+    except OSError:
+        return True
+    return (
+        "ID=alpine" not in text
+        and "NIDA_TRACK=alpine" not in text
+        and "ID_LIKE=alpine" not in text
+    )
+
+
 def portal_url_default() -> str:
     path = INSTALLER_DIR / "portal-url.default"
     try:
@@ -267,6 +279,7 @@ def render_hardware() -> bytes:
 <p>ОЗУ: {esc(hw.get("ram_mb"))} МБ</p>
 <p>Интерфейсы: {esc(" ".join(hw.get("interfaces") or []))}</p>
 <p>Режим загрузки: {esc(hw.get("boot_mode"))}</p>
+<p>TPM 2.0: {esc("можно использовать" if hw.get("tpm_usable") else ("использовать нельзя (" + str(hw.get("tpm_reason") or "нет") + ")"))}</p>
 {"<p class='warn'>ПРЕДУПРЕЖДЕНИЯ: " + esc(warn) + "</p>" if warn else ""}
 </div>
 <form method="post" action="/">
@@ -394,6 +407,19 @@ def render_wireguard() -> bytes:
     return page(screen_title("wireguard"), body)
 
 
+def portal_hint() -> str:
+    if portal_client_in_image():
+        return (
+            "Nida Portal: https://portal.nida.ae/ . Адрес подставлен, можно заменить. "
+            "Клиент уже в образе. При «Пропустить» установка не ждёт код. "
+            "Enrol после загрузки: sudo nida-onboard enrol --box-name NAME --code CODE."
+        )
+    return (
+        "Nida Portal: https://portal.nida.ae/ . Адрес подставлен, можно заменить. "
+        "Клиент nida-onboard в Alpine ISO не ставится."
+    )
+
+
 def render_portal() -> bytes:
     skip = state.get("portal_skip") != "no"
     body = err_box() + f"""
@@ -407,7 +433,7 @@ def render_portal() -> bytes:
 </select>''')}
 {form_row("Адрес портала", f'<input type="text" name="portal_url" value="{esc(state.get("portal_url") or portal_url_default())}" placeholder="{esc(portal_url_default())}">')}
 </table>
-<p class="muted">Nida Portal: https://portal.nida.ae/ . Адрес подставлен, можно заменить. Клиент уже в образе. При «Пропустить» установка не ждёт код. Enrol после загрузки: sudo nida-onboard enrol --box-name NAME --code CODE.</p>
+<p class="muted">{portal_hint()}</p>
 </div>
 {nav_buttons()}
 </form>

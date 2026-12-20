@@ -5,7 +5,9 @@ use crate::bootstrap::*;
 use crate::contracts::*;
 use crate::enrol::*;
 use crate::state::{OnboardState, Phase};
+use crate::tpm::{self, Tpm};
 use crate::transport::{Sleeper, Transport};
+use crate::wgkey;
 use std::path::Path;
 
 /// Enrol, persist everything the portal answered, then bootstrap right away
@@ -20,7 +22,12 @@ pub fn enrol_and_bootstrap(
     bound: &BoundBoxName,
     sleeper: &dyn Sleeper,
     executor: &mut dyn StepExecutor,
+    tpm: &dyn Tpm,
 ) -> Result<(), String> {
+    if !tpm.usable() {
+        return Err("TPM 2.0 is not usable: enrol will not store a box token in the clear".into());
+    }
+    let keys = ensure_wg_keys(state, dir, tpm)?;
     let request_id = match &state.enrol_request_id {
         Some(id) => id.clone(),
         None => {
@@ -30,7 +37,7 @@ pub fn enrol_and_bootstrap(
             id
         }
     };
-    let req = build_request(form, bound, request_id)?;
+    let req = build_request(form, bound, request_id, &keys.public_b64)?;
     let resp = enrol_with_retry(transport, portal_url, &req, sleeper, ENROL_MAX_ATTEMPTS)
         .map_err(|e| e.to_string())?;
 
@@ -40,13 +47,38 @@ pub fn enrol_and_bootstrap(
     state.mac = Some(req.mac.clone());
     state.box_token = Some(resp.box_token);
     state.agent_url = Some(resp.agent_url);
+    state.portal_url = Some(portal_url.trim_end_matches('/').to_string());
     state.node_key = Some(resp.node_key);
     state.push_url = Some(push_url);
     state.pack_url = Some(pack_url);
+    state.wg_pubkey = Some(keys.public_b64.clone());
     state.enrol_request_id = None; // token held now; replay id no longer needed
+    state.seal_secrets(dir, tpm)?;
     state.save(dir)?;
 
-    bootstrap_from_state(state, dir, transport, sleeper, executor).map(|_| ())
+    bootstrap_from_state(state, dir, transport, sleeper, executor, tpm, portal_url).map(|_| ())
+}
+
+fn ensure_wg_keys(state: &OnboardState, dir: &Path, tpm: &dyn Tpm) -> Result<wgkey::WgKeypair, String> {
+    if tpm::sealed_path(dir, "wg_private").is_file() {
+        let blob = tpm::read_sealed(dir, "wg_private")?;
+        let plain = tpm.unseal("wg_private", &blob)?;
+        let private_b64 = String::from_utf8(plain).map_err(|e| e.to_string())?;
+        let public_b64 = state.wg_pubkey.clone()
+            .filter(|s| !s.is_empty())
+            .unwrap_or(wgkey::public_from_private(&private_b64)?);
+        return Ok(wgkey::WgKeypair { private_b64, public_b64 });
+    }
+    let keys = wgkey::generate();
+    let blob = tpm.seal("wg_private", keys.private_b64.as_bytes())?;
+    tpm::write_sealed(dir, "wg_private", &blob)?;
+    Ok(keys)
+}
+
+pub fn load_wg_private(dir: &Path, tpm: &dyn Tpm) -> Result<String, String> {
+    let blob = tpm::read_sealed(dir, "wg_private")?;
+    let plain = tpm.unseal("wg_private", &blob)?;
+    String::from_utf8(plain).map_err(|e| e.to_string())
 }
 
 /// Fetch + apply the thin pack from stored enrol state. Pack-download
@@ -58,14 +90,21 @@ pub fn bootstrap_from_state(
     transport: &dyn Transport,
     sleeper: &dyn Sleeper,
     executor: &mut dyn StepExecutor,
+    tpm: &dyn Tpm,
+    portal_url: &str,
 ) -> Result<BootstrapPack, String> {
+    if state.box_token.is_none() {
+        state.unseal_secrets(dir, tpm)?;
+    }
     let token = state.token()?.to_string();
-    let agent_base = state.agent_url()?.to_string();
-    let url = join_url(&agent_base, state.pack_url.as_deref()
+    let origin = state.portal_url.as_deref()
+        .filter(|s| !s.is_empty())
+        .unwrap_or(portal_url);
+    let url = join_url(origin, state.pack_url.as_deref()
         .filter(|s| !s.is_empty()).unwrap_or(DEFAULT_PACK_PATH));
     let pack = fetch_pack_with_retry(transport, &url, &token, sleeper, PACK_MAX_ATTEMPTS)?;
     persist_signing_keys(dir, &pack)?;
-    let status_url = join_url(&agent_base, &pack.status_url());
+    let status_url = join_url(origin, &pack.status_url());
     let mut last_done: Vec<&'static str> = Vec::new();
     let applied = apply_pack_observed(&pack, executor, |step, done| {
         report_status(transport, &status_url, &token, &running_report(step, done));
@@ -113,6 +152,7 @@ pub fn persist_signing_keys(dir: &Path, pack: &BootstrapPack) -> Result<(), Stri
 mod tests {
     use super::*;
     use crate::day2::*;
+    use crate::tpm::{FailUnsealTpm, MockTpm};
     use crate::transport::fakes::{FakeSleeper, FakeTransport};
     use crate::transport::{Reply, TransportError};
     use serde_json::Value;
@@ -123,7 +163,7 @@ mod tests {
         "bootstrap":{"pack_url":"/agent/bootstrap-pack","pack_method":"GET","auto_start":true}}"#;
     const PACK: &str = r#"{"schema_version":"1","box":{"name":"acme01"},
         "apply_order":["wireguard","agent","start","self_check"],
-        "wireguard":{"interface":"wg-box","config_text":"[Interface]\nPrivateKey = X\n"},
+        "wireguard":{"interface":"wg-box","config_text":"[Interface]\nAddress = 10.96.0.2/32\n"},
         "agent":{"units_enable":["nida-agent.service"],"config_pull":"/agent/config",
                   "state_push":"/agent/state","poll_interval_seconds":300}}"#;
 
@@ -173,7 +213,7 @@ mod tests {
         let mut exec = Recorder::default();
         let mut state = OnboardState::default();
         enrol_and_bootstrap(&mut state, &dir, &t, "https://portal.example", &form(),
-            &BoundBoxName("acme01".into()), &s, &mut exec).unwrap();
+            &BoundBoxName("acme01".into()), &s, &mut exec, &MockTpm::usable()).unwrap();
         assert_eq!(state.box_token.as_deref(), Some("tok123"));
         assert_eq!(state.agent_url.as_deref(), Some("https://agent.example.internal/"));
         assert_eq!(state.node_key.as_deref(), Some("acme01"));
@@ -182,11 +222,16 @@ mod tests {
         let reqs = t.requests.borrow();
         assert_eq!(reqs.len(), 7); // enrol, pack, 4 running reports, ready
         assert_eq!(reqs[0].url, "https://portal.example/api/nodes/enrol");
-        assert_eq!(reqs[1].url, "https://agent.example.internal/agent/bootstrap-pack");
+        assert_eq!(reqs[1].url, "https://portal.example/agent/bootstrap-pack");
         assert_eq!(reqs[1].bearer.as_deref(), Some("tok123"));
+        assert!(reqs[0].body.as_ref().unwrap()["wg_pubkey"].as_str().unwrap().len() > 10);
         let reports = &reqs[2..];
-        assert!(reports.iter().all(|q| q.url == "https://agent.example.internal/agent/bootstrap-status"
+        assert!(reports.iter().all(|q| q.url == "https://portal.example/agent/bootstrap-status"
             && q.bearer.as_deref() == Some("tok123")));
+        let dumped = grep_dir(&dir);
+        assert!(!dumped.contains("tok123"), "{dumped}");
+        assert!(dir.join("wg_private.sealed").is_file());
+        assert!(dir.join("box_token.sealed").is_file());
         let steps: Vec<&str> = reports[..4].iter()
             .map(|q| q.body.as_ref().unwrap()["step"].as_str().unwrap()).collect();
         assert_eq!(steps, ["wireguard", "agent", "start", "self_check"]);
@@ -210,7 +255,7 @@ mod tests {
         let mut exec = Recorder { calls: vec![], fail_at: Some("agent") };
         let mut state = OnboardState::default();
         let e = enrol_and_bootstrap(&mut state, &dir, &t, "https://portal.example", &form(),
-            &BoundBoxName("acme01".into()), &s, &mut exec).unwrap_err();
+            &BoundBoxName("acme01".into()), &s, &mut exec, &MockTpm::usable()).unwrap_err();
         assert!(e.contains("agent"), "{e}");
         assert!(!state.bootstrap_ready());
         assert_eq!(state.box_token.as_deref(), Some("tok123")); // enrol intact
@@ -240,7 +285,7 @@ mod tests {
         let mut exec = Recorder::default();
         let mut state = OnboardState::default();
         enrol_and_bootstrap(&mut state, &dir, &t, "https://portal.example", &form(),
-            &BoundBoxName("acme01".into()), &s, &mut exec).unwrap();
+            &BoundBoxName("acme01".into()), &s, &mut exec, &MockTpm::usable()).unwrap();
         assert!(state.bootstrap_ready());
         assert_eq!(state.box_token.as_deref(), Some("tok123"));
         let _ = std::fs::remove_dir_all(&dir);
@@ -267,7 +312,7 @@ mod tests {
         let mut exec = Recorder::default();
         let mut state = OnboardState::default();
         enrol_and_bootstrap(&mut state, &dir, &t, "https://portal.example", &form(),
-            &BoundBoxName("acme01".into()), &s, &mut exec).unwrap();
+            &BoundBoxName("acme01".into()), &s, &mut exec, &MockTpm::usable()).unwrap();
 
         let applier = NoopApplier { docs: RefCell::new(vec![]) };
         let poller = Day2Poller { transport: &t, verifier: &AcceptAll, applier: &applier };
@@ -291,7 +336,7 @@ mod tests {
         let dir = tmp("keys");
         let pack = r#"{"schema_version":"1","box":{"name":"acme01"},
             "apply_order":["wireguard","agent","start","self_check"],
-            "wireguard":{"interface":"wg-box","config_text":"[Interface]\nPrivateKey = X\n"},
+            "wireguard":{"interface":"wg-box","config_text":"[Interface]\nAddress = 10.96.0.2/32\n"},
             "agent":{"units_enable":["nida-agent.service"],"config_pull":"/agent/config",
                       "state_push":"/agent/state","poll_interval_seconds":300,
                       "signing_keys":{"k1":"cHVibGljLWtleS1maXh0dXJl"}}}"#;
@@ -303,10 +348,59 @@ mod tests {
         let mut exec = Recorder::default();
         let mut state = OnboardState::default();
         enrol_and_bootstrap(&mut state, &dir, &t, "https://portal.example", &form(),
-            &BoundBoxName("acme01".into()), &s, &mut exec).unwrap();
+            &BoundBoxName("acme01".into()), &s, &mut exec, &MockTpm::usable()).unwrap();
         let raw = std::fs::read_to_string(dir.join("portal-signing-keys.json")).unwrap();
         let v: Value = serde_json::from_str(&raw).unwrap();
         assert_eq!(v["k1"], "cHVibGljLWtleS1maXh0dXJl");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn grep_dir(dir: &std::path::Path) -> String {
+        let mut out = String::new();
+        if let Ok(rd) = std::fs::read_dir(dir) {
+            for e in rd.flatten() {
+                if let Ok(s) = std::fs::read_to_string(e.path()) {
+                    out.push_str(&s);
+                } else if let Ok(b) = std::fs::read(e.path()) {
+                    out.push_str(&String::from_utf8_lossy(&b));
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn no_tpm_does_not_write_clear_token() {
+        let dir = tmp("notpm");
+        let t = FakeTransport::new(vec![FakeTransport::ok_json(200, ENROL_OK)]);
+        let s = FakeSleeper::default();
+        let mut exec = Recorder::default();
+        let mut state = OnboardState::default();
+        let e = enrol_and_bootstrap(&mut state, &dir, &t, "https://portal.example", &form(),
+            &BoundBoxName("acme01".into()), &s, &mut exec, &MockTpm::unusable()).unwrap_err();
+        assert!(e.contains("TPM"), "{e}");
+        assert!(t.requests.borrow().is_empty());
+        let dumped = grep_dir(&dir);
+        assert!(!dumped.contains("tok123"), "{dumped}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn unseal_fail_does_not_call_portal() {
+        let dir = tmp("unsealfail");
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::tpm::write_sealed(&dir, "box_token", b"xxxx").unwrap();
+        let mut state = OnboardState::default();
+        state.phase = Phase::Enrolled;
+        state.portal_url = Some("https://portal.example".into());
+        state.agent_url = Some("https://agent.example.internal/".into());
+        let t = FakeTransport::new(vec![]);
+        let s = FakeSleeper::default();
+        let mut exec = Recorder::default();
+        let e = bootstrap_from_state(&mut state, &dir, &t, &s, &mut exec,
+            &FailUnsealTpm, "https://portal.example").unwrap_err();
+        assert!(e.contains("unseal") || e.contains("token"), "{e}");
+        assert!(t.requests.borrow().is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

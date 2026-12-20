@@ -58,7 +58,10 @@ doctor/apk-совместимые проверки. ISO ~599 MiB.
 | nftables / sshd harden / registries | да | OK |
 | Installer primary HTML+FB | live `NIDA_UI=dialog` на tty1 | GAP GUI (нет netsurf-fb); dialog OK |
 | Live dialog locale/font | `LANG=C.UTF-8` + `setfont UniCyr_8x16` + GRUB `fbcon=nodefer nida.ui=dialog` (`NIDA_ISO_SUFFIX` → docker `50-iso`); без glibc `nida-tui` в live | OK |
-| issue/motd Alpine branding | `rootfs/alpine/etc-{issue,motd}` | OK (после rebuild) |
+| issue/motd Alpine branding | `/etc/issue` ANSI green; `/etc/issue.net` truecolor; `rootfs/alpine/etc-{issue,motd}` | см. `docs/specs/console-login-brand.md` |
+| Консоль после установки | `consolefont` boot + `UniCyr_8x16.psf.gz`, GRUB `fbcon=nodefer`; тире issue/MOTD ASCII | кириллица MOTD |
+| sudo администратора | группа `wheel`, `/etc/sudoers.d/wheel` | `sudo` с паролем |
+| Клиент портала | в Alpine ISO нет | установщик не пишет `nida-onboard` |
 | Plymouth тема nida | нет | GAP (follow-up) |
 | unattended-upgrades apt | apk / chrony | N/A (другой стек) |
 | logind HandlePowerKey | нет | N/A OpenRC |

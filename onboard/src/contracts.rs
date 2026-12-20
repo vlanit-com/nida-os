@@ -1,5 +1,5 @@
 //! Wire contracts (schemas/*.v1.json): enrol request/response, thin
-//! bootstrap pack. Unknown fields are ignored; missing required fields and
+//! bootstrap pack. Unknown pack fields are errors; missing required fields and
 //! a present-but-unsupported schema_version are errors; fat-pack keys
 //! (PBX/gate secrets, full ATC dump) are rejected in the bootstrap pack.
 
@@ -38,6 +38,7 @@ pub struct EnrolRequest {
     pub mac: String,
     pub request_id: String,
     pub versions: EnrolVersions,
+    pub wg_pubkey: String,
 }
 
 // ---- enrol response --------------------------------------------------------
@@ -120,19 +121,23 @@ fn scan_forbidden(v: &Value) -> Result<(), String> {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PackBox {
     pub name: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PackWireguard {
     pub interface: String,
     pub config_text: String,
     #[serde(default)]
+    #[allow(dead_code)]
     pub enable_unit: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PackAgent {
     #[serde(default)]
     pub url: Option<String>,
@@ -168,6 +173,7 @@ impl PackAgent {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BootstrapPack {
     #[serde(default)]
     pub schema_version: Option<String>,
@@ -193,6 +199,9 @@ pub fn parse_bootstrap_pack(body: &str) -> Result<BootstrapPack, String> {
     check_schema(&pack.schema_version)?;
     if pack.wireguard.config_text.trim().is_empty() {
         return Err("bootstrap pack has empty wireguard config_text".into());
+    }
+    if pack.wireguard.config_text.to_ascii_lowercase().contains("privatekey") {
+        return Err("bootstrap pack carries box WireGuard PrivateKey".into());
     }
     if let Some(order) = &pack.apply_order {
         if order.iter().map(|s| s.as_str()).collect::<Vec<_>>() != APPLY_ORDER {
@@ -236,7 +245,7 @@ mod tests {
     const PACK: &str = r#"{
       "schema_version": "1", "box": {"name": "acme01"},
       "apply_order": ["wireguard", "agent", "start", "self_check"],
-      "wireguard": {"interface": "wg-box", "config_text": "[Interface]\nPrivateKey = X\n",
+      "wireguard": {"interface": "wg-box", "config_text": "[Interface]\nAddress = 10.96.0.2/32\n",
                     "enable_unit": "wg-quick@wg-box"},
       "agent": {"url": "https://agent.example.internal/", "node_key": "acme01",
                 "token_already_held": true, "units_enable": ["nida-agent.service"],
@@ -288,6 +297,20 @@ mod tests {
         // Wrong apply order is not silently accepted either.
         let mut v: Value = serde_json::from_str(PACK).unwrap();
         v["apply_order"] = json!(["agent", "wireguard", "start", "self_check"]);
+        assert!(parse_bootstrap_pack(&v.to_string()).is_err());
+    }
+
+    #[test]
+    fn pack_private_key_rejected() {
+        let mut v: Value = serde_json::from_str(PACK).unwrap();
+        v["wireguard"]["config_text"] = json!("[Interface]\nPrivateKey = X\n");
+        assert!(parse_bootstrap_pack(&v.to_string()).is_err());
+    }
+
+    #[test]
+    fn unknown_pack_field_rejected() {
+        let mut v: Value = serde_json::from_str(PACK).unwrap();
+        v["extra_field"] = json!(1);
         assert!(parse_bootstrap_pack(&v.to_string()).is_err());
     }
 

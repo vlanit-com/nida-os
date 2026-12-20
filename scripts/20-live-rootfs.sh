@@ -27,6 +27,7 @@ python3 python3-yaml
 kbd tzdata
 iproute2 iputils-ping ethtool pciutils usbutils nvme-cli dmidecode smartmontools
 iptables nftables
+tpm2-tools tpm-udev
 grub-common
 plymouth plymouth-themes
 "

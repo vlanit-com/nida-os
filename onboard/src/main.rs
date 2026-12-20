@@ -9,14 +9,17 @@ mod flow;
 mod mac;
 mod portal;
 mod state;
+mod tpm;
 mod transport;
 mod ui;
+mod wgkey;
 
 use day2::{Day2Poller, Ed25519Verifier, FileDay2Applier, PollError, PollOutcome, FIRST_PULL_DELAY};
 use enrol::{BoundBoxName, EnrolForm};
 use mac::{claim_mac, nic_choice_needed, parse_nic_choice, up_claimable, NicSource, SystemNicSource};
 use std::io::{self, IsTerminal, Write};
 use state::{clear_skip, default_state_dir, write_skip, OnboardState};
+use tpm::SystemTpm;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -186,7 +189,8 @@ fn run() -> Result<(), String> {
     let cmd = args.first().map(String::as_str).unwrap_or("");
     let dir = PathBuf::from(env_or(&args, "--state-dir", "NIDA_ONBOARD_DIR")
         .unwrap_or_else(default_state_dir));
-    let mut state = OnboardState::load(&dir);
+    let tpm = SystemTpm::default();
+    let mut state = OnboardState::load_with_tpm(&dir, Some(&tpm));
     let source = SystemNicSource;
     let sleeper = RealSleeper;
 
@@ -219,9 +223,13 @@ fn run() -> Result<(), String> {
             let iface = resolve_iface(&args, &source)?;
             let mac = claim_mac(&source, iface.as_deref())?;
             let transport = UreqTransport::new(Duration::from_secs(30));
-            let mut exec = bootstrap::SystemStepExecutor { state_dir: dir.clone() };
+            let mut exec = bootstrap::SystemStepExecutor {
+                state_dir: dir.clone(),
+                wg_private_b64: None,
+            };
             flow::enrol_and_bootstrap(&mut state, &dir, &transport, &portal,
-                &EnrolForm { code, mac }, &BoundBoxName(bound_name), &sleeper, &mut exec)?;
+                &EnrolForm { code, mac }, &BoundBoxName(bound_name), &sleeper, &mut exec, &tpm)?;
+            exec.wg_private_b64 = flow::load_wg_private(&dir, &tpm).ok();
             clear_skip(&dir);
             println!("nida-onboard: enrolled {} and bootstrap-ready", state.node_key.as_deref().unwrap_or("?"));
             poll_loop(&mut state, &dir, !has(&args, "--loop"))
@@ -238,8 +246,12 @@ fn run() -> Result<(), String> {
         }
         "bootstrap" => {
             let transport = UreqTransport::new(Duration::from_secs(30));
-            let mut exec = bootstrap::SystemStepExecutor { state_dir: dir.clone() };
-            flow::bootstrap_from_state(&mut state, &dir, &transport, &sleeper, &mut exec)?;
+            let portal = portal::resolve_portal_url(arg(&args, "--portal-url").as_deref(), &dir);
+            let mut exec = bootstrap::SystemStepExecutor {
+                state_dir: dir.clone(),
+                wg_private_b64: flow::load_wg_private(&dir, &tpm).ok(),
+            };
+            flow::bootstrap_from_state(&mut state, &dir, &transport, &sleeper, &mut exec, &tpm, &portal)?;
             println!("nida-onboard: bootstrap-ready");
             poll_loop(&mut state, &dir, !has(&args, "--loop"))
         }
