@@ -1,0 +1,15 @@
+[Unit]
+Description=Nida Edge thin bootstrap after enrol
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/nida/onboard/state.json
+
+[Service]
+Type=oneshot
+ExecStart=/opt/nida/nida-onboard bootstrap
+RemainAfterExit=yes
+StandardOutput=journal+console
+StandardError=journal+console
+
+[Install]
+WantedBy=multi-user.target

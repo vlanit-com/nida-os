@@ -219,6 +219,22 @@ Storage=persistent
 SystemMaxUse=200M
 EOF
 
+# on-box клиент портала: бинарь в /opt/nida, службы ждут state.json
+[ -x "$PROJECT_ROOT/onboard/bin/nida-onboard" ] || {
+    echo "ОШИБКА: нет onboard/bin/nida-onboard — сначала scripts/build-onboard.sh" >&2
+    exit 1
+}
+install -D -m 0755 "$PROJECT_ROOT/onboard/bin/nida-onboard" \
+    "$ROOTFS/opt/nida/nida-onboard"
+# команда в PATH гостя (как nida-doctor); юниты по-прежнему ExecStart в /opt/nida
+install -d -m 0755 "$ROOTFS/usr/local/sbin"
+ln -sfn /opt/nida/nida-onboard "$ROOTFS/usr/local/sbin/nida-onboard"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-onboard-bootstrap.service" \
+    "$ROOTFS/etc/systemd/system/nida-onboard-bootstrap.service"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-onboard-day2.service" \
+    "$ROOTFS/etc/systemd/system/nida-onboard-day2.service"
+install -d -m 0700 "$ROOTFS/etc/nida/onboard"
+
 # first-boot служба
 install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-firstboot.service" \
     "$ROOTFS/etc/systemd/system/nida-firstboot.service"
@@ -252,6 +268,7 @@ for unit in nida-firstboot.service nida-test-agent.service \
             nida-ota-test.service nida-backup-test.service \
             nida-atc-password-heal.service \
             nida-atc-secret.service \
+            nida-onboard-bootstrap.service nida-onboard-day2.service \
             systemd-networkd.service systemd-resolved.service \
             systemd-timesyncd.service nftables.service \
             ssh.service fail2ban.service; do

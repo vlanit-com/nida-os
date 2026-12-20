@@ -33,6 +33,10 @@ data = {
         "address": os.environ.get("WG_ADDR", "10.66.66.1/24"),
         "listen_port": os.environ.get("WG_PORT", "51820"),
     },
+    "portal": {
+        "skip": os.environ.get("PORTAL_SKIP", "yes"),
+        "url": os.environ.get("PORTAL_URL", ""),
+    },
     "mikopbx": {
         "name": os.environ.get("PBX_NAME", "Nida-OS"),
         "web_admin_login": os.environ.get("PBX_ADMIN_LOGIN", "admin"),
@@ -58,6 +62,7 @@ net = d.get("network") or {}
 admin = d.get("admin") or {}
 wg = d.get("wireguard") or {}
 pbx = d.get("mikopbx") or {}
+portal = d.get("portal") or {}
 
 def exp(name, val):
     print(f"export {name}={shlex.quote('' if val is None else str(val))}")
@@ -81,6 +86,9 @@ wge = str(wg.get("enabled", "no")).lower()
 exp("WG_ENABLED", "yes" if wge in ("yes", "true", "1") else "no")
 exp("WG_ADDR", wg.get("address", "10.66.66.1/24") or "10.66.66.1/24")
 exp("WG_PORT", str(wg.get("listen_port", "51820") or "51820"))
+pskip = str(portal.get("skip", "yes")).lower()
+exp("PORTAL_SKIP", "no" if pskip in ("no", "false", "0") else "yes")
+exp("PORTAL_URL", portal.get("url", "") or "")
 exp("PBX_NAME", pbx.get("name", "Nida-OS") or "Nida-OS")
 exp("PBX_ADMIN_LOGIN", pbx.get("web_admin_login", "admin") or "admin")
 exp("PBX_ADMIN_PASS", pbx.get("web_admin_password", "") or "")

@@ -54,6 +54,19 @@ cmdline: `nida.ui=gui|tui|dialog`. Спеки:
 `docs/specs/gui-installer.md`, галерея `docs/gui-installer.md`,
 `docs/specs/1.3.2-installer-ui.md`, `docs/specs/1.3.3-installer-theme.md`.
 
+**Клиент портала.** Debian ISO ставит `/opt/nida/nida-onboard`. После
+установки команда `sudo nida-onboard`. Экран
+«Портал» по умолчанию пропускает enrol и пишет
+`/etc/nida/onboard/skipped`. Адрес портала на устройстве:
+`/etc/nida/onboard/portal-url`, дефолт `https://portal.nida.ae/`
+(`installer/portal-url.default`). Поле мастера можно заменить. MAC
+для enrol клиент снимает с карты маршрута по умолчанию; при нескольких
+поднятых картах в терминале спрашивает выбор. Рабочий enrol:
+`sudo nida-onboard enrol --box-name NAME --code XXXX-XXXX-XXXX`.
+NAME копируют с экрана портала вместе с кодом. Проверка:
+`sudo nida-onboard mac`, `cat /etc/nida/onboard/portal-url`. Спека:
+`docs/specs/gui-installer.md`, шаги: `docs/onboard.md`.
+
 **Сеть (nftables, ADR-0003).** Политика `input: default drop`; открыто только
 необходимое (файл `/etc/nftables.conf` на устройстве):
 

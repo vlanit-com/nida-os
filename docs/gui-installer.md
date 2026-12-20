@@ -64,23 +64,36 @@ Hostname, админ, пароль, SSH, TZ, имя/пароль АТС. Без 
 
 ![Экран 5. WireGuard](gui-installer/shots/05-wireguard.png)
 
-## Экран 6 — подтверждение
+## Экран 6 — Nida Portal
 
-Сводка перед деструктивными этапами (в т.ч. состояние WG).
+Клиент уже в образе. По умолчанию «Пропустить»: установка не ждёт
+код Nida Portal. «Настроить после установки» оставляет enrol на первую
+загрузку. После установки команда `sudo nida-onboard`; рабочий enrol:
+`sudo nida-onboard enrol --box-name NAME --code XXXX-XXXX-XXXX`, где
+NAME копируют с экрана портала вместе с кодом. В поле адреса уже стоит
+`https://portal.nida.ae/`; адрес можно заменить.
+Дальше на устройстве: [`onboard.md`](onboard.md).
 
-![Экран 6. Подтверждение](gui-installer/shots/06-confirm.png)
+![Экран 6. Портал](gui-installer/shots/06-portal.png)
 
-## Экран 7 — прогресс
+## Экран 7 — подтверждение
+
+Сводка перед деструктивными этапами (в т.ч. состояние WG и портала).
+
+![Экран 7. Подтверждение](gui-installer/shots/07-confirm.png)
+
+## Экран 8 — прогресс
 
 Percent + статус + ETA; meta-refresh без JS.
 
-![Экран 7. Установка](gui-installer/shots/07-progress.png)
+![Экран 8. Установка](gui-installer/shots/08-progress.png)
 
-## Экран 8 — завершение
+## Экран 9 — завершение
 
-IP, URL веб-админки, опционально сген. пароль / WG pubkey / RAID.
+IP, URL веб-админки, опционально сген. пароль / WG pubkey / RAID,
+статус клиента портала.
 
-![Экран 8. Завершение](gui-installer/shots/08-finish.png)
+![Экран 9. Завершение](gui-installer/shots/09-finish.png)
 
 ---
 

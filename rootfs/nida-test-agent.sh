@@ -308,6 +308,17 @@ check "atc-tz-match" sh -c '
   [ -n "$host" ] && [ "$ctz" = "$host" ] && [ "$cpbx" = "$host" ]
 '
 # journal-persistent проверяется после reboot-фазы (см. ниже)
+# Debian ISO: бинарь в PATH, службы enabled, default autoinstall = skip.
+# Enrol и сеть до портала не требуются. Alpine ISO musl-бинарь не ставит.
+if ! is_openrc; then
+    check "onboard-client" sh -c '
+      test -x /opt/nida/nida-onboard &&
+      test "$(readlink -f /usr/local/sbin/nida-onboard)" = /opt/nida/nida-onboard &&
+      systemctl is-enabled --quiet nida-onboard-bootstrap.service &&
+      systemctl is-enabled --quiet nida-onboard-day2.service &&
+      test -f /etc/nida/onboard/skipped
+    '
+fi
 
 # --- перезагрузка и проверка сохранения (Т4: автозапуск после reboot) ---
 if [ "$fail" -eq 0 ] && [ ! -f /var/spool/mikopbx/storage/.nida-reboot-marker ]; then

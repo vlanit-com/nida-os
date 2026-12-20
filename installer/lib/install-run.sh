@@ -106,6 +106,7 @@ install_run_stages() {
         run_stage_ui 70 "Настройка WireGuard" \
             configure_target_wireguard "$WG_ADDR" "$WG_PORT" "${WG_PEERS_FILE:-}"
     fi
+    run_stage_ui 71 "Клиент портала" configure_target_onboard
     run_stage_ui 72 "Настройка MikoPBX" stage_mikopbx_env
     run_stage_ui 85 "Импорт образа MikoPBX" import_mikopbx_image
     run_stage_ui 95 "Загрузчик (initramfs, GRUB)" install_bootloader ${MIRROR_DISK:-}
@@ -171,6 +172,15 @@ $PBX_ADMIN_PASS"
 WireGuard: включён ($WG_ADDR, порт $WG_PORT)
 Публичный ключ устройства (добавьте на пир):
 $WG_PUBKEY"
+    if [ "${PORTAL_SKIP:-yes}" = "no" ]; then
+        text="$text
+Клиент портала: настройка после первой загрузки
+MAC: sudo nida-onboard mac
+Enrol: sudo nida-onboard enrol --box-name NAME --code CODE"
+    else
+        text="$text
+Клиент портала: настройка пропущена (позже: sudo nida-onboard unskip)"
+    fi
     text="$text
 
 Извлеките установочный USB и перезагрузите устройство."

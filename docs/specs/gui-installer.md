@@ -20,6 +20,20 @@ multi-field формы. Нужен графический primary с обяза�
   `theme.css`, logo); `NIDA_BRANDING` (default `default`).
 - **WireGuard:** отдельный collect-экран (вкл после установки / нет +
   адрес/порт).
+- **Портал:** отдельный collect-экран; default skip. Клиент в Debian
+  ISO; enrol после первой загрузки, если skip снят. После установки
+  команда `sudo nida-onboard`; бинарь `/opt/nida/nida-onboard`.
+  Рабочий enrol:
+  `sudo nida-onboard enrol --box-name NAME --code XXXX-XXXX-XXXX`.
+  NAME копируют с экрана портала вместе с одноразовым кодом: портал
+  уже выбрал имя, новое имя не задают. Если `--box-name` нет и есть
+  терминал, клиент спрашивает имя с экрана Nida Portal; без терминала
+  `--box-name` обязателен. Поле адреса
+  подставляет `https://portal.nida.ae/` (`installer/portal-url.default`,
+  `config/build.yaml` `installer.portal_url`); оператор может заменить.
+  Пустое поле и skip тоже пишут `/etc/nida/onboard/portal-url`.
+  Проверка: открыть экран «Портал», поле непустое; unit
+  `tests/unit/test-onboard-install.sh`.
 - **Fallback:** `nida-tui` (Cursive), затем `dialog` (переходный).
 - **Контракт:** `/run/nida/install-config.json` + `nida-probe`;
   stages — `install-run.sh`. Autoinstall YAML без смены схемы.

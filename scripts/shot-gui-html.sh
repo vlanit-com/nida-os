@@ -12,6 +12,7 @@ trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$WORKDIR"' EXIT
 mkdir -p "$OUT" "$WORKDIR/bin" "$WORKDIR/gui"
 cp -a "$PROJECT_ROOT/installer/gui/." "$WORKDIR/gui/"
 cp -a "$PROJECT_ROOT/installer/screens.yaml" "$WORKDIR/screens.yaml"
+cp -a "$PROJECT_ROOT/installer/portal-url.default" "$WORKDIR/portal-url.default"
 cp -a "$PROJECT_ROOT/installer/branding" "$WORKDIR/branding"
 # mock probe
 cat > "$WORKDIR/bin/nida-probe" <<'EOF'
@@ -127,8 +128,14 @@ with sync_playwright() as p:
 
     page.click('button[value="next"]')
     page.wait_for_load_state("networkidle")
-    page.screenshot(path=str(out / "06-confirm.png"), full_page=True)
-    shots.append("06-confirm.png")
+    page.wait_for_selector('select[name="portal_skip"]', timeout=10000)
+    page.screenshot(path=str(out / "06-portal.png"), full_page=True)
+    shots.append("06-portal.png")
+
+    page.click('button[value="next"]')
+    page.wait_for_load_state("networkidle")
+    page.screenshot(path=str(out / "07-confirm.png"), full_page=True)
+    shots.append("07-confirm.png")
 
     # не жмём «Начать» — сервер уйдёт в shutdown; progress/finish — отдельно
     browser.close()
@@ -158,9 +165,9 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={"width": 1024, "height": 768})
     page.goto(f"http://127.0.0.1:{port}/")
     page.wait_for_load_state("networkidle")
-    page.screenshot(path=str(out / "07-progress.png"), full_page=True)
+    page.screenshot(path=str(out / "08-progress.png"), full_page=True)
     browser.close()
-print("07-progress.png")
+print("08-progress.png")
 PY
 kill "$SRV" 2>/dev/null || true
 wait "$SRV" 2>/dev/null || true

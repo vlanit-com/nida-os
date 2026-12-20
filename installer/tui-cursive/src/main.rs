@@ -26,6 +26,8 @@ struct Draft {
     wg: String,
     wg_addr: String,
     wg_port: String,
+    portal_skip: String,
+    portal_url: String,
     pbx_name: String,
     pbx_pass: String,
 }
@@ -34,6 +36,15 @@ fn installer_dir() -> PathBuf {
     std::env::var("INSTALLER_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from("/opt/nida/installer"))
+}
+
+fn portal_url_default() -> String {
+    let path = installer_dir().join("portal-url.default");
+    std::fs::read_to_string(path)
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "https://portal.nida.ae/".into())
 }
 
 fn probe(kind: &str) -> Result<Value, String> {
@@ -90,6 +101,10 @@ fn write_config(d: &Draft) {
             "enabled": if d.wg.is_empty() { "no" } else { &d.wg },
             "address": if d.wg_addr.is_empty() { "10.66.66.1/24" } else { &d.wg_addr },
             "listen_port": if d.wg_port.is_empty() { "51820" } else { &d.wg_port },
+        },
+        "portal": {
+            "skip": if d.portal_skip.is_empty() { "yes" } else { &d.portal_skip },
+            "url": if d.portal_url.is_empty() { portal_url_default() } else { d.portal_url.clone() },
         },
         "mikopbx": {
             "name": if d.pbx_name.is_empty() { "Nida-OS" } else { &d.pbx_name },
@@ -560,11 +575,59 @@ fn screen_wireguard(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
                     };
                 }
                 s.pop_layer();
-                screen_confirm(s, draft2.clone());
+                screen_portal(s, draft2.clone());
             })
             .button("Назад", move |s| {
                 s.pop_layer();
                 screen_system(s, draft_back.clone());
+            }),
+    );
+}
+
+fn screen_portal(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
+    let mut skip = SelectView::<String>::new();
+    skip.add_item("Пропустить", "yes".into());
+    skip.add_item("Настроить после установки", "no".into());
+    select_or_first(&mut skip);
+    let layout = ListView::new().child(
+        "Адрес портала:",
+        EditView::new()
+            .content(portal_url_default())
+            .with_name("portalurl")
+            .fixed_width(40),
+    );
+    let outer = LinearLayout::vertical()
+        .child(TextView::new(
+            "Nida Portal https://portal.nida.ae/ . Клиент уже в образе. Пропуск не ждёт код.",
+        ))
+        .child(skip.with_name("portal_skip"))
+        .child(layout);
+    let draft2 = draft.clone();
+    let draft_back = draft.clone();
+    siv.add_layer(
+        Dialog::around(outer)
+            .title("Экран 6. Портал")
+            .button("Далее", move |s| {
+                let skipv = {
+                    let v = select_value(s, "portal_skip");
+                    if v.is_empty() { "yes".into() } else { v }
+                };
+                let url = get_edit(s, "portalurl");
+                {
+                    let mut d = draft2.lock().unwrap();
+                    d.portal_skip = skipv.clone();
+                    d.portal_url = if url.trim().is_empty() {
+                        portal_url_default()
+                    } else {
+                        url
+                    };
+                }
+                s.pop_layer();
+                screen_confirm(s, draft2.clone());
+            })
+            .button("Назад", move |s| {
+                s.pop_layer();
+                screen_wireguard(s, draft_back.clone());
             }),
     );
 }
@@ -587,22 +650,31 @@ fn screen_confirm(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     } else {
         "выкл".into()
     };
+    let portal_line = if d.portal_skip == "no" {
+        if d.portal_url.is_empty() {
+            "настроить после установки".into()
+        } else {
+            format!("настроить после установки ({})", d.portal_url)
+        }
+    } else {
+        "пропущено".into()
+    };
     let text = format!(
-        "Диск: {}\n{}Сеть: {} ({})\nHostname: {}\nTZ: {}\nАдмин: {}\nSSH: {}\nАТС: {}\nWireGuard: {}\n\nВСЕ ДАННЫЕ НА ДИСКЕ БУДУТ УДАЛЕНЫ.",
-        d.disk, mirror, d.net_mode, d.iface, d.hostname, d.timezone, d.admin_user, d.ssh, d.pbx_name, wg_line
+        "Диск: {}\n{}Сеть: {} ({})\nHostname: {}\nTZ: {}\nАдмин: {}\nSSH: {}\nАТС: {}\nWireGuard: {}\nПортал: {}\n\nВСЕ ДАННЫЕ НА ДИСКЕ БУДУТ УДАЛЕНЫ.",
+        d.disk, mirror, d.net_mode, d.iface, d.hostname, d.timezone, d.admin_user, d.ssh, d.pbx_name, wg_line, portal_line
     );
     let draft2 = draft.clone();
     let draft_back = draft.clone();
     siv.add_layer(
         Dialog::around(TextView::new(text))
-            .title("Экран 6. Подтверждение")
+            .title("Экран 7. Подтверждение")
             .button("Установить", move |s| {
                 write_config(&draft2.lock().unwrap());
                 s.quit();
             })
             .button("Назад", move |s| {
                 s.pop_layer();
-                screen_wireguard(s, draft_back.clone());
+                screen_portal(s, draft_back.clone());
             }),
     );
 }
@@ -618,6 +690,8 @@ fn main() {
         wg: "no".into(),
         wg_addr: "10.66.66.1/24".into(),
         wg_port: "51820".into(),
+        portal_skip: "yes".into(),
+        portal_url: portal_url_default(),
         pbx_name: "Nida-OS".into(),
         ..Draft::default()
     }));

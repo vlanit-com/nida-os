@@ -22,3 +22,7 @@ installer/tui-cursive/target/
 installer/bin/nida-tui
 # приватный ключ релиза хранится ВНЕ репозитория (~/.nida-release-gnupg)
 .cursor/
+
+# Rust onboard client; binary from scripts/build-onboard.sh
+onboard/target/
+onboard/bin/nida-onboard

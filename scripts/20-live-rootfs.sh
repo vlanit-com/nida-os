@@ -92,6 +92,13 @@ fi
 
 log "установка Nida Installer и provisioning"
 install -d -m 0755 "$ROOTFS/opt/nida"
+# клиент на live: оператор видит MAC до установки (enrol идёт после first boot)
+if [ -x "$PROJECT_ROOT/onboard/bin/nida-onboard" ]; then
+    install -D -m 0755 "$PROJECT_ROOT/onboard/bin/nida-onboard" \
+        "$ROOTFS/opt/nida/nida-onboard"
+    install -d -m 0755 "$ROOTFS/usr/local/sbin"
+    ln -sfn /opt/nida/nida-onboard "$ROOTFS/usr/local/sbin/nida-onboard"
+fi
 cp -a "$PROJECT_ROOT/installer/." "$ROOTFS/opt/nida/installer/"
 # исходники Rust/target не нужны в live
 rm -rf "$ROOTFS/opt/nida/installer/tui-cursive/target"
