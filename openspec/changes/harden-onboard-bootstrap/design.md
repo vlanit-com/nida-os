@@ -49,6 +49,21 @@
 6. Hold.
    `docs/onboard.md`: не выдавать production-код 1.4.9 до снятия #3052.
 
+7. Повторный boot (#75).
+   После ready pack кэшируется в `bootstrap-pack.json` (без PrivateKey).
+   Последующие `bootstrap` поднимают WG из кэша и не ходят на портал.
+   Handshake на этом пути не требуется: хаб может быть недоступен.
+   *Альтернатива:* каждый boot снова качать pack — отвергнута, портал
+   down валит oneshot и делает систему degraded.
+
+8. Day-2 до ready.
+   `day2 --loop` ждёт phase `bootstrap_ready`, перечитывая state.
+   Выход с ошибкой оставлен только для oneshot CLI.
+
+9. Applied.
+   Пока нет применения в PBX, FileDay2Applier не возвращает успех.
+   Портал не получает `applied` из одной записи `desired-state.json`.
+
 ## Risks / Trade-offs
 
 - [Портал ещё отдаёт PrivateKey] → клиент отвергает такой pack; лаба

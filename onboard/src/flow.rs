@@ -56,7 +56,7 @@ pub fn enrol_and_bootstrap(
     state.seal_secrets(dir, tpm)?;
     state.save(dir)?;
 
-    bootstrap_from_state(state, dir, transport, sleeper, executor, tpm, portal_url).map(|_| ())
+    bootstrap_from_state(state, dir, transport, sleeper, executor, tpm, portal_url)
 }
 
 fn ensure_wg_keys(state: &OnboardState, dir: &Path, tpm: &dyn Tpm) -> Result<wgkey::WgKeypair, String> {
@@ -81,9 +81,51 @@ pub fn load_wg_private(dir: &Path, tpm: &dyn Tpm) -> Result<String, String> {
     String::from_utf8(plain).map_err(|e| e.to_string())
 }
 
+pub const PACK_CACHE_FILE: &str = "bootstrap-pack.json";
+
+pub fn pack_cache_path(dir: &Path) -> std::path::PathBuf {
+    dir.join(PACK_CACHE_FILE)
+}
+
+/// Persist the thin pack (no box PrivateKey) so later boots restore WG
+/// without talking to the portal.
+pub fn persist_pack_cache(dir: &Path, body: &str) -> Result<(), String> {
+    parse_bootstrap_pack(body)?;
+    std::fs::create_dir_all(dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+    let path = pack_cache_path(dir);
+    std::fs::write(&path, body).map_err(|e| format!("write {}: {e}", path.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
+}
+
+pub fn load_pack_cache(dir: &Path) -> Result<BootstrapPack, String> {
+    let path = pack_cache_path(dir);
+    let raw = std::fs::read_to_string(&path)
+        .map_err(|e| format!("read {}: {e}", path.display()))?;
+    parse_bootstrap_pack(&raw)
+}
+
+/// Already-ready boot: never fetch the pack. Restore WG from the local
+/// cache when it exists. Portal down must not fail this path.
+fn bootstrap_already_ready(
+    dir: &Path,
+    executor: &mut dyn StepExecutor,
+) -> Result<(), String> {
+    if let Ok(pack) = load_pack_cache(dir) {
+        // Best-effort: a local restore glitch must not degrade a ready box.
+        let _ = restore_ready_from_pack(&pack, executor);
+    }
+    Ok(())
+}
+
 /// Fetch + apply the thin pack from stored enrol state. Pack-download
 /// retries never drop the enrol token (5.2.6); a failed step stops the
-/// apply and leaves the box not-ready (5.2.5).
+/// apply and leaves the box not-ready (5.2.5). After the first successful
+/// setup the pack is cached and later boots do not ask the portal again.
 pub fn bootstrap_from_state(
     state: &mut OnboardState,
     dir: &Path,
@@ -92,7 +134,10 @@ pub fn bootstrap_from_state(
     executor: &mut dyn StepExecutor,
     tpm: &dyn Tpm,
     portal_url: &str,
-) -> Result<BootstrapPack, String> {
+) -> Result<(), String> {
+    if state.bootstrap_ready() {
+        return bootstrap_already_ready(dir, executor);
+    }
     if state.box_token.is_none() {
         state.unseal_secrets(dir, tpm)?;
     }
@@ -100,11 +145,11 @@ pub fn bootstrap_from_state(
     let origin = state.portal_url.as_deref()
         .filter(|s| !s.is_empty())
         .unwrap_or(portal_url);
-    let url = join_url(origin, state.pack_url.as_deref()
+    let url = join_on_origin(origin, state.pack_url.as_deref()
         .filter(|s| !s.is_empty()).unwrap_or(DEFAULT_PACK_PATH));
-    let pack = fetch_pack_with_retry(transport, &url, &token, sleeper, PACK_MAX_ATTEMPTS)?;
+    let (pack, pack_body) = fetch_pack_reply_with_retry(transport, &url, &token, sleeper, PACK_MAX_ATTEMPTS)?;
     persist_signing_keys(dir, &pack)?;
-    let status_url = join_url(origin, &pack.status_url());
+    let status_url = join_on_origin(origin, &pack.status_url());
     let mut last_done: Vec<&'static str> = Vec::new();
     let applied = apply_pack_observed(&pack, executor, |step, done| {
         report_status(transport, &status_url, &token, &running_report(step, done));
@@ -124,9 +169,10 @@ pub fn bootstrap_from_state(
     if pack.agent.url.as_deref().map_or(false, |u| !u.is_empty()) {
         state.agent_url = pack.agent.url.clone();
     }
+    persist_pack_cache(dir, &pack_body)?;
     state.phase = Phase::BootstrapReady;
     state.save(dir)?;
-    Ok(pack)
+    Ok(())
 }
 
 /// Pin the portal public keys from the thin pack so day-2 can verify.
@@ -224,12 +270,24 @@ mod tests {
         assert_eq!(reqs[0].url, "https://portal.example/api/nodes/enrol");
         assert_eq!(reqs[1].url, "https://portal.example/agent/bootstrap-pack");
         assert_eq!(reqs[1].bearer.as_deref(), Some("tok123"));
-        assert!(reqs[0].body.as_ref().unwrap()["wg_pubkey"].as_str().unwrap().len() > 10);
+        let enrol_body = reqs[0].body.as_ref().unwrap();
+        let pubkey = enrol_body["wg_pubkey"].as_str().unwrap();
+        assert!(pubkey.len() > 10);
+        assert!(enrol_body.get("wg_private").is_none());
+        assert!(enrol_body.get("private_key").is_none());
+        let sealed = std::fs::read(dir.join("wg_private.sealed")).unwrap();
+        let private = String::from_utf8(
+            MockTpm::usable().unseal("wg_private", &sealed).unwrap(),
+        ).unwrap();
+        assert_eq!(crate::wgkey::public_from_private(&private).unwrap(), pubkey);
+        let dumped_enrol = enrol_body.to_string();
+        assert!(!dumped_enrol.contains(&private), "enrol must not send WG private key");
         let reports = &reqs[2..];
         assert!(reports.iter().all(|q| q.url == "https://portal.example/agent/bootstrap-status"
             && q.bearer.as_deref() == Some("tok123")));
         let dumped = grep_dir(&dir);
         assert!(!dumped.contains("tok123"), "{dumped}");
+        assert!(!dumped.contains(&private), "state dir must not keep WG private in the clear");
         assert!(dir.join("wg_private.sealed").is_file());
         assert!(dir.join("box_token.sealed").is_file());
         let steps: Vec<&str> = reports[..4].iter()
@@ -270,6 +328,35 @@ mod tests {
         assert_eq!(b["steps"][0]["ok"], true);
         assert_eq!(b["steps"][1]["step"], "agent");
         assert_eq!(b["steps"][1]["ok"], false);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn pack_fetch_rewrites_tunnel_url_to_enrol_origin() {
+        let dir = tmp("tunnelpack");
+        let enrol = r#"{"schema_version":"1","node_key":"acme01","box_token":"tok123",
+            "agent_url":"https://10.96.0.1:8781/","push_url":"/agent/transcripts",
+            "bootstrap":{"pack_url":"http://10.96.0.1:8781/agent/bootstrap-pack","pack_method":"GET","auto_start":true}}"#;
+        let pack = r#"{"schema_version":"1","box":{"name":"acme01"},
+            "apply_order":["wireguard","agent","start","self_check"],
+            "wireguard":{"interface":"wg-box","config_text":"[Interface]\nAddress = 10.96.0.2/32\n"},
+            "agent":{"units_enable":["nida-agent.service"],"config_pull":"/agent/config",
+                      "state_push":"/agent/state","poll_interval_seconds":300},
+            "report":{"status_url":"http://10.96.0.1:8781/agent/bootstrap-status"}}"#;
+        let t = FakeTransport::new(vec![
+            FakeTransport::ok_json(200, enrol),
+            FakeTransport::ok_json(200, pack),
+        ]);
+        let s = FakeSleeper::default();
+        let mut exec = Recorder::default();
+        let mut state = OnboardState::default();
+        enrol_and_bootstrap(&mut state, &dir, &t, "https://portal.example", &form(),
+            &BoundBoxName("acme01".into()), &s, &mut exec, &MockTpm::usable()).unwrap();
+        let reqs = t.requests.borrow();
+        assert_eq!(reqs[1].url, "https://portal.example/agent/bootstrap-pack");
+        assert!(reqs.iter().skip(2).all(|q| q.url == "https://portal.example/agent/bootstrap-status"));
+        assert!(reqs.iter().all(|q| !q.url.contains("10.96.0.1")), "{:?}",
+            reqs.iter().map(|q| q.url.as_str()).collect::<Vec<_>>());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -401,6 +488,53 @@ mod tests {
             &FailUnsealTpm, "https://portal.example").unwrap_err();
         assert!(e.contains("unseal") || e.contains("token"), "{e}");
         assert!(t.requests.borrow().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ready_boot_does_not_fetch_pack_when_portal_is_down() {
+        let dir = tmp("readyboot");
+        let t = FakeTransport::new(vec![
+            FakeTransport::ok_json(200, ENROL_OK),
+            FakeTransport::ok_json(200, PACK),
+        ]);
+        let s = FakeSleeper::default();
+        let mut exec = Recorder::default();
+        let mut state = OnboardState::default();
+        enrol_and_bootstrap(&mut state, &dir, &t, "https://portal.example", &form(),
+            &BoundBoxName("acme01".into()), &s, &mut exec, &MockTpm::usable()).unwrap();
+        assert!(state.bootstrap_ready());
+        assert!(dir.join("bootstrap-pack.json").is_file());
+
+        let down = FakeTransport::new(vec![
+            Err(TransportError("portal down".into())),
+        ]);
+        let mut exec2 = Recorder::default();
+        bootstrap_from_state(&mut state, &dir, &down, &s, &mut exec2,
+            &MockTpm::usable(), "https://portal.example").unwrap();
+        assert!(down.requests.borrow().is_empty(), "ready boot must not ask the portal");
+        assert!(state.bootstrap_ready());
+        assert_eq!(exec2.calls, ["wireguard", "agent", "start"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn enrolled_without_pack_still_needs_portal() {
+        let dir = tmp("needpack");
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut state = OnboardState::default();
+        state.phase = Phase::Enrolled;
+        state.box_token = Some("tok123".into());
+        state.portal_url = Some("https://portal.example".into());
+        state.pack_url = Some("/agent/bootstrap-pack".into());
+        let t = FakeTransport::new(vec![Err(TransportError("portal down".into()))]);
+        let s = FakeSleeper::default();
+        let mut exec = Recorder::default();
+        let e = bootstrap_from_state(&mut state, &dir, &t, &s, &mut exec,
+            &MockTpm::usable(), "https://portal.example").unwrap_err();
+        assert!(e.contains("bootstrap pack"), "{e}");
+        assert!(!state.bootstrap_ready());
+        assert!(!t.requests.borrow().is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -230,6 +230,29 @@ pub fn join_url(base: &str, path: &str) -> String {
     format!("{}/{}", base.trim_end_matches('/'), path.trim_start_matches('/'))
 }
 
+/// Path of a relative pack/status URL, or of an absolute URL whose origin
+/// may be the WireGuard tunnel. Pack fetch stays on the enrol HTTPS origin.
+pub fn origin_path(path_or_url: &str) -> &str {
+    let s = path_or_url.trim();
+    let rest = if let Some(r) = s.strip_prefix("https://") {
+        r
+    } else if let Some(r) = s.strip_prefix("http://") {
+        r
+    } else {
+        return s;
+    };
+    match rest.find('/') {
+        Some(i) => &rest[i..],
+        None => "/",
+    }
+}
+
+/// Join `origin` with a pack/status path. Absolute tunnel URLs keep only
+/// the path so bootstrap does not need `10.96.0.1` before WG is up.
+pub fn join_on_origin(origin: &str, path_or_url: &str) -> String {
+    join_url(origin, origin_path(path_or_url))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -319,5 +342,28 @@ mod tests {
         assert_eq!(join_url("https://a.internal/", "/agent/config"), "https://a.internal/agent/config");
         assert_eq!(join_url("https://a.internal", "agent/config"), "https://a.internal/agent/config");
         assert_eq!(join_url("https://a.internal/", "https://b/x"), "https://b/x");
+    }
+
+    #[test]
+    fn pack_and_status_stay_on_enrol_origin() {
+        assert_eq!(
+            join_on_origin("https://portal.example", "/agent/bootstrap-pack"),
+            "https://portal.example/agent/bootstrap-pack"
+        );
+        assert_eq!(
+            join_on_origin(
+                "https://portal.example/",
+                "http://10.96.0.1:8781/agent/bootstrap-pack"
+            ),
+            "https://portal.example/agent/bootstrap-pack"
+        );
+        assert_eq!(
+            join_on_origin(
+                "https://portal.example",
+                "https://10.96.0.1/agent/bootstrap-status"
+            ),
+            "https://portal.example/agent/bootstrap-status"
+        );
+        assert_eq!(origin_path("http://10.96.0.1:8781"), "/");
     }
 }

@@ -93,6 +93,39 @@ MUST NOT быть достаточным.
 - **WHEN** handshake с hub ненулевой и остальные шаги bootstrap прошли
 - **THEN** клиент сообщает ready
 
+### Requirement: Ready boot does not fetch the pack again
+
+После первой успешной настройки клиент MUST сохранить pack локально и
+MUST NOT запрашивать pack при следующей загрузке. Если портал недоступен,
+уже ready коробка MUST завершить `nida-onboard bootstrap` успешно.
+Служба `nida-onboard-bootstrap` MUST NOT переводить систему в degraded
+из-за недоступного портала. АТС MUST продолжать работать.
+
+#### Scenario: Portal down after first setup
+- **WHEN** коробка уже bootstrap-ready и портал не отвечает
+- **THEN** bootstrap не качает pack и завершается успешно
+
+### Requirement: Day-2 waits for readiness without restart loop
+
+Пока enrol прошёл, а pack ещё не сделал коробку ready, `day2 --loop`
+MUST ждать готовности в том же процессе. Служба MUST NOT завершаться
+только из-за «not bootstrap-ready» и перезапускаться каждые 10 секунд.
+
+#### Scenario: Pack late after enrol
+- **WHEN** state ещё не bootstrap-ready и запущен day-2 loop
+- **THEN** процесс ждёт ready и не выходит с ошибкой из-за ожидания
+
+### Requirement: Applied only after PBX apply
+
+Клиент MUST сообщать порталу `applied` только после применения настроек
+day-2 в АТС. Запись `desired-state.json` MUST NOT считаться применением.
+Пока клиент не применяет документ в PBX, он MUST NOT слать `applied`.
+
+#### Scenario: File write is not apply
+- **WHEN** day-2 документ прошёл проверку подписи, а применение в PBX
+  ещё не выполнено
+- **THEN** портал не получает `status=applied` и `applied_rev` не растёт
+
 ### Requirement: Production enrol stays on hold
 
 Пока этот change и портальный `remediate-onboard-pack-review` не

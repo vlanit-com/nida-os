@@ -14,7 +14,10 @@ mod transport;
 mod ui;
 mod wgkey;
 
-use day2::{Day2Poller, Ed25519Verifier, FileDay2Applier, PollError, PollOutcome, FIRST_PULL_DELAY};
+use day2::{
+    wait_until_ready, Day2Poller, Ed25519Verifier, FileDay2Applier, PollError, PollOutcome,
+    FIRST_PULL_DELAY, RETRY_DELAY,
+};
 use enrol::{BoundBoxName, EnrolForm};
 use mac::{claim_mac, nic_choice_needed, parse_nic_choice, up_claimable, NicSource, SystemNicSource};
 use std::io::{self, IsTerminal, Write};
@@ -151,10 +154,19 @@ fn pinned_keys(dir: &std::path::Path) -> Ed25519Verifier {
     Ed25519Verifier { keys_b64 }
 }
 
-fn poll_loop(state: &mut OnboardState, dir: &std::path::Path, once: bool) -> Result<(), String> {
-    if !state.bootstrap_ready() {
-        return Err("not bootstrap-ready: run `nida-onboard enrol` or `nida-onboard bootstrap` first".into());
-    }
+fn poll_loop(
+    state: &mut OnboardState,
+    dir: &std::path::Path,
+    once: bool,
+    tpm: &dyn tpm::Tpm,
+    sleeper: &dyn Sleeper,
+) -> Result<(), String> {
+    wait_until_ready(
+        state,
+        || OnboardState::load_with_tpm(dir, Some(tpm)),
+        sleeper,
+        !once,
+    )?;
     let transport = UreqTransport::new(Duration::from_secs(30));
     let verifier = pinned_keys(dir);
     let applier = FileDay2Applier { state_dir: dir.to_path_buf() };
@@ -170,7 +182,19 @@ fn poll_loop(state: &mut OnboardState, dir: &std::path::Path, once: bool) -> Res
                 println!("nida-onboard: desired state up to date (rev {})", state.applied_rev);
                 PollOutcome::UpToDate.delay(state)
             }
-            Err(PollError::NotReady) => return Err("not bootstrap-ready".into()),
+            Err(PollError::NotReady) => {
+                if once {
+                    return Err("not bootstrap-ready".into());
+                }
+                eprintln!("nida-onboard: not bootstrap-ready; waiting {}s", RETRY_DELAY.as_secs());
+                wait_until_ready(
+                    state,
+                    || OnboardState::load_with_tpm(dir, Some(tpm)),
+                    sleeper,
+                    true,
+                )?;
+                Duration::ZERO
+            }
             Err(e) => {
                 eprintln!("nida-onboard: {e}; retry in {}s", e.delay().as_secs());
                 e.delay()
@@ -180,7 +204,7 @@ fn poll_loop(state: &mut OnboardState, dir: &std::path::Path, once: bool) -> Res
         if once {
             return Ok(());
         }
-        std::thread::sleep(delay);
+        sleeper.sleep(delay);
     }
 }
 
@@ -232,7 +256,7 @@ fn run() -> Result<(), String> {
             exec.wg_private_b64 = flow::load_wg_private(&dir, &tpm).ok();
             clear_skip(&dir);
             println!("nida-onboard: enrolled {} and bootstrap-ready", state.node_key.as_deref().unwrap_or("?"));
-            poll_loop(&mut state, &dir, !has(&args, "--loop"))
+            poll_loop(&mut state, &dir, !has(&args, "--loop"), &tpm, &sleeper)
         }
         "skip" => {
             write_skip(&dir)?;
@@ -253,9 +277,9 @@ fn run() -> Result<(), String> {
             };
             flow::bootstrap_from_state(&mut state, &dir, &transport, &sleeper, &mut exec, &tpm, &portal)?;
             println!("nida-onboard: bootstrap-ready");
-            poll_loop(&mut state, &dir, !has(&args, "--loop"))
+            poll_loop(&mut state, &dir, !has(&args, "--loop"), &tpm, &sleeper)
         }
-        "day2" => poll_loop(&mut state, &dir, !has(&args, "--loop")),
+        "day2" => poll_loop(&mut state, &dir, !has(&args, "--loop"), &tpm, &sleeper),
         _ => Err(format!(
             "usage: nida-onboard <mac|enrol|bootstrap|day2|render-ui|skip|unskip> \
              [--portal-url URL] [--code CODE] [--box-name NAME] [--iface NIC] [--loop] [--state-dir DIR] \

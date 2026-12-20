@@ -56,10 +56,50 @@ pub fn assemble_config(pack_text: &str, private_b64: &str) -> Result<String, Str
 }
 
 pub fn handshake_nonzero(wg_output: &str) -> bool {
+    handshake_nonzero_for(wg_output, None)
+}
+
+/// Hub peer public key from pack `config_text` (`PublicKey = …` under `[Peer]`).
+pub fn hub_pubkey_from_config(config_text: &str) -> Option<String> {
+    let mut in_peer = false;
+    for line in config_text.lines() {
+        let t = line.trim();
+        if t.eq_ignore_ascii_case("[Peer]") {
+            in_peer = true;
+            continue;
+        }
+        if t.starts_with('[') {
+            in_peer = false;
+            continue;
+        }
+        if in_peer {
+            let lower = t.to_ascii_lowercase();
+            if lower.starts_with("publickey") {
+                if let Some((_, v)) = t.split_once('=') {
+                    let key = v.trim();
+                    if !key.is_empty() {
+                        return Some(key.to_string());
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Non-zero latest handshake. If `hub_pubkey` is set, only that peer counts.
+pub fn handshake_nonzero_for(wg_output: &str, hub_pubkey: Option<&str>) -> bool {
     wg_output.lines().any(|line| {
         let mut parts = line.split_whitespace();
-        let _peer = parts.next();
-        matches!(parts.next(), Some(ts) if ts != "0" && !ts.is_empty())
+        let peer = parts.next();
+        let ts_ok = matches!(parts.next(), Some(ts) if ts != "0" && !ts.is_empty());
+        if !ts_ok {
+            return false;
+        }
+        match hub_pubkey {
+            Some(h) if !h.is_empty() => peer == Some(h),
+            _ => true,
+        }
     })
 }
 
@@ -91,5 +131,16 @@ mod tests {
     fn handshake_zero_is_not_ready() {
         assert!(!handshake_nonzero("peer=\t0\n"));
         assert!(handshake_nonzero("peer=\t1710000000\n"));
+    }
+
+    #[test]
+    fn handshake_requires_hub_peer_when_known() {
+        // `wg show … latest-handshakes`: "<pubkey>\\t<unix>"; pubkey includes '='.
+        let out = "otherkey=\t1710000000\nhubkey=\t0\n";
+        assert!(handshake_nonzero(out));
+        assert!(!handshake_nonzero_for(out, Some("hubkey=")));
+        assert!(handshake_nonzero_for("hubkey=\t1710000000\n", Some("hubkey=")));
+        let cfg = "[Interface]\nAddress = 10.96.0.2/32\n\n[Peer]\nPublicKey = hubkey=\nEndpoint = h:51820\n";
+        assert_eq!(hub_pubkey_from_config(cfg).as_deref(), Some("hubkey="));
     }
 }

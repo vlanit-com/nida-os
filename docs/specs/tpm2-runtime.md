@@ -32,4 +32,6 @@
 - `bash tests/unit/test-tpm-probe.sh`
 - `bash tests/unit/test-tpm-packages.sh`
 - `bash tests/unit/test-doctor-lib.sh`
-- ISO и наличие `tpm2_getcap` на установленной системе: отдельная verify-сессия
+- ISO и наличие `tpm2_getcap` на установленной системе: Debian и Alpine
+  `make iso` / `make iso-alpine`, QEMU install `-smp 2`; агент
+  `tpm2-tools` PASS, в образе есть `/usr/bin/tpm2_getcap`.

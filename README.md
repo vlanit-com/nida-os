@@ -82,6 +82,14 @@ NAME копируют с экрана портала вместе с кодом.
 `ip saddr { 10.x.0.0/16 } accept` для tcp/22 и udp/51820 в `/etc/nftables.conf`.
 Форвардинг разрешён только для WireGuard (road-warrior доступ к АТС).
 
+**API АТС с loopback — только root.** Что: локальный non-root не ходит
+на TCP 80/443 через `lo` (localhost bypass MikoPBX без токена). Значение:
+chain `output`, `oifname "lo" meta skuid != 0 tcp dport { 80, 443 } drop`.
+Файл на устройстве: `/etc/nftables.conf`. Проверка:
+`nft list chain inet filter output`; от пользователя не-root
+`curl -sk https://127.0.0.1/pbxcore/api/v3/extensions` без токена не
+даёт 200, от root — 200. Спека: `docs/specs/1.2.8-field-fixes-r2.md`.
+
 **SSH и вход.** Host-ключи генерируются drop-in'ом `ssh.service.d/00-keygen.conf`
 (`ssh-keygen -A` до старта sshd; с 1.2.9 — ssh.service стартует без падений,
 firstboot-логика осталась идемпотентной подстраховкой). root по SSH запрещён,

@@ -24,3 +24,12 @@
 
 - [x] 4.1 `docs/onboard.md`: production enrol-код 1.4.9 не выдавать до снятия #3052
 - [ ] 4.2 Согласовать выкат с портальным change `remediate-onboard-pack-review`
+  Device-side hold: production enrol-коды Nida OS 1.4.9 не выдавать, пока
+  портальный change не принят. Портал в этом checkout не правится.
+
+## 5. Field #75
+
+- [x] 5.1 Ready boot не качает pack; портал down не валит bootstrap
+- [x] 5.2 Day-2 loop ждёт ready без рестарта каждые 10 с
+- [x] 5.3 `applied` только после применения в PBX; запись файла не apply
+- [x] 5.4 cargo test на три сценария #75

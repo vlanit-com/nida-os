@@ -66,6 +66,35 @@ check_nft-no-testnet; rc=$?
 unset -f nft
 [ "$rc" = "1" ] && ok "nft с тестовой подсетью -> FAIL" || bad "nft-no-testnet detect: rc=$rc"
 
+# 5b. nft-localhost-root-only: эффективно только output oifname lo (issue #74)
+nft() {
+    if [ "$1" = list ] && [ "$2" = chain ]; then
+        echo 'oifname "lo" meta skuid != 0 tcp dport { 80, 443 } drop'
+        return 0
+    fi
+    echo 'iifname "lo" meta skuid != 0 tcp dport { 80, 443 } drop'
+}
+check_nft-localhost-root-only; rc=$?
+[ "$rc" = "0" ] && ok "nft-localhost output rule -> OK" || bad "nft-localhost output: rc=$rc"
+nft() {
+    if [ "$1" = list ] && [ "$2" = chain ]; then
+        return 1
+    fi
+    echo 'iifname "lo" meta skuid != 0 tcp dport { 80, 443 } drop'
+}
+check_nft-localhost-root-only; rc=$?
+[ "$rc" = "1" ] && ok "nft-localhost old input-only -> FAIL" || bad "nft-localhost input-only: rc=$rc"
+nft() {
+    if [ "$1" = list ] && [ "$2" = chain ]; then
+        echo 'chain output { type filter hook output priority filter; policy accept; }'
+        return 0
+    fi
+    echo ''
+}
+check_nft-localhost-root-only; rc=$?
+unset -f nft
+[ "$rc" = "1" ] && ok "nft-localhost missing output rule -> FAIL" || bad "nft-localhost missing: rc=$rc"
+
 # 6. disk-space: нет данных df -> SKIP
 df() { :; }
 check_disk-space; rc=$?
@@ -89,8 +118,67 @@ lvs() {
 }
 command() { [ "$1" = -v ] && [ "$2" = lvs ]; }
 check_lvm-mirror-health; rc=$?
+d="$(desc_lvm-mirror-health)"
 unset -f lvs command
 [ "$rc" = "3" ] && ok "lvm-mirror degraded -> WARN" || bad "lvm-mirror WARN: rc=$rc"
+echo "$d" | grep -q 'не хватает диска' \
+  && ok "lvm-mirror WARN desc: диск отсутствует" \
+  || bad "lvm-mirror WARN desc: $d"
+
+# 8b. pipefail + ранний выход grep: частый lvs не должен дать OK/SKIP (issue #73)
+# Старый конвейер `lvs | grep -q` при таком моке стабильно ломается (SIGPIPE 141).
+lvs() {
+    local i
+    case "$*" in
+        *lv_layout*)
+            echo " raid1"
+            i=0; while [ "$i" -lt 2500 ]; do echo " raid1"; i=$((i+1)); done
+            ;;
+        *lv_health_status*)
+            echo " partial"
+            i=0; while [ "$i" -lt 2500 ]; do echo " partial"; i=$((i+1)); done
+            ;;
+        *) echo "  root" ;;
+    esac
+    return 0
+}
+command() { [ "$1" = -v ] && [ "$2" = lvs ]; }
+pipe_bad=0
+for _n in $(seq 1 30); do
+    check_lvm-mirror-health; rc=$?
+    [ "$rc" = "3" ] || { pipe_bad=1; break; }
+done
+unset -f lvs command
+[ "$pipe_bad" = "0" ] && ok "lvm-mirror degraded under pipefail -> WARN always" \
+  || bad "lvm-mirror pipefail: rc=$rc (ожидали WARN=3)"
+
+# 8c. целое зеркало → OK; linear → SKIP
+lvs() {
+    case "$*" in
+        *lv_layout*) echo " raid1" ;;
+        *lv_health_status*) echo " -" ;;
+        *) echo "  root" ;;
+    esac
+    return 0
+}
+command() { [ "$1" = -v ] && [ "$2" = lvs ]; }
+check_lvm-mirror-health; rc=$?
+d="$(desc_lvm-mirror-health)"
+[ "$rc" = "0" ] && ok "lvm-mirror healthy -> OK" || bad "lvm-mirror healthy: rc=$rc"
+echo "$d" | grep -q 'целостно' \
+  && ok "lvm-mirror OK desc: целостно" \
+  || bad "lvm-mirror OK desc: $d"
+lvs() {
+    case "$*" in
+        *lv_layout*) echo " linear" ;;
+        *lv_health_status*) echo " -" ;;
+        *) echo "  root" ;;
+    esac
+    return 0
+}
+check_lvm-mirror-health; rc=$?
+unset -f lvs command
+[ "$rc" = "2" ] && ok "lvm-mirror linear -> SKIP" || bad "lvm-mirror linear: rc=$rc"
 
 # 9. ntp-synchronized
 timedatectl() { echo "yes"; }

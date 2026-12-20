@@ -7,6 +7,7 @@ ConditionPathExists=/etc/nida/onboard/state.json
 [Service]
 Type=simple
 ExecStart=/opt/nida/nida-onboard day2 --loop
+# The process waits in-loop until bootstrap-ready; Restart covers crashes.
 Restart=always
 RestartSec=10
 StandardOutput=journal

@@ -47,6 +47,10 @@ pub fn build_request(form: &EnrolForm, bound: &BoundBoxName, request_id: String,
     if bound.0.trim().is_empty() {
         return Err("no bound box name (portal binding missing)".into());
     }
+    let wg_pubkey = wg_pubkey.trim();
+    if wg_pubkey.is_empty() {
+        return Err("wg_pubkey is empty".into());
+    }
     Ok(EnrolRequest {
         schema_version: SCHEMA_VERSION.into(),
         code,
@@ -159,6 +163,16 @@ mod tests {
         assert_eq!(r.request_id, "req-stable-1");
         assert_eq!(r.versions.client, "nida-onboard/0.1.0");
         assert_eq!(r.wg_pubkey, "cHVia2V5");
+        let json = serde_json::to_value(&r).unwrap();
+        assert!(json.get("wg_private").is_none());
+        assert!(json.get("private_key").is_none());
+    }
+
+    #[test]
+    fn empty_wg_pubkey_rejected() {
+        let e = build_request(&form(), &BoundBoxName("acme01".into()), "req".into(), "  ")
+            .unwrap_err();
+        assert!(e.contains("wg_pubkey"), "{e}");
     }
 
     #[test]

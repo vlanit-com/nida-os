@@ -132,7 +132,7 @@ fstab генерируется по UUID. Монтирование: `compress=zs
 | `mikopbx.service` | quadlet-служба контейнера MikoPBX |
 | `nida-test-agent.service` | только при `NIDA_TEST=1` в cmdline (QEMU-тесты) |
 | `systemd-timesyncd.service` | NTP-синхронизация (1.2.3; FallbackNTP pool.ntp.org) |
-| `nftables.service` | firewall: input policy drop, явные разрешения (1.2.4, ADR-0003) |
+| `nftables.service` | firewall: input policy drop, явные разрешения (1.2.4, ADR-0003); API АТС с loopback только root: chain `output`, `oifname "lo" meta skuid != 0 tcp dport { 80, 443 } drop` (`/etc/nftables.conf`, issue #74) |
 | `ssh.service.d/00-keygen.conf` | drop-in: `ssh-keygen -A` до старта sshd (1.2.6) |
 
 ## Журналы и аудит

@@ -12,6 +12,10 @@
 - Установщик Alpine не обещает клиент `nida-onboard`. Autoinstall больше не пишет ошибку fd 9.
 - Экран оборудования показывает TPM 2.0. Установщик пишет `/etc/nida/tpm.json`. В образы входят `tpm2-tools` (Debian ещё `tpm-udev`). Нет TPM установку не останавливает.
 - `nida-onboard`: pack с origin enrol, ключ WG на коробке, day-2 только с подписью, фиксированные unit, ready после ненулевого handshake. Box token и ключ WG запечатываются в TPM 2.0. Production enrol-коды 1.4.9 на hold.
+- `nida-onboard`: абсолютный pack/status URL внутри туннеля переписывается на origin enrol; pack с PrivateKey не ретраится; handshake hub ждётся с повтором.
+- `nida-doctor` `lvm-mirror-health`: вывод `lvs` сначала в переменную, без `| grep -q` при `pipefail`. Деградация зеркала всегда WARN «не хватает диска».
+- nftables: API АТС с loopback только для root. Правило в chain `output`: `oifname "lo" meta skuid != 0 tcp dport { 80, 443 } drop`. В `input` `meta skuid` для loopback не срабатывал.
+- `nida-onboard`: после первой настройки pack берётся из `/etc/nida/onboard/bootstrap-pack.json`, при загрузке портал не опрашивается. `day2 --loop` ждёт bootstrap-ready в том же процессе. Запись `desired-state.json` не считается `applied`.
 
 ## 1.4.9 (2026-12-20)
 
@@ -231,7 +235,9 @@
   mikopbx из-за цикла порядка загрузки.
 - nftables: фильтр API АТС с loopback (только root) перенесён до
   `iifname lo accept` — раньше accept срабатывал первым и API без
-  токена был открыт любому локальному пользователю.
+  токена был открыт любому локальному пользователю. С issue #74
+  правило стоит в chain `output` (`oifname "lo"`): в `input`
+  `meta skuid` для loopback не определяется.
 - Бэкап: пароль веб-админа (`/etc/nida/atc-admin-password`) исключён
   из архива /etc — после восстановления пароль ротируется автоматически.
 - Тест-агент: ручной старт АТС убран (маскировал дефекты загрузки),
@@ -254,6 +260,7 @@
 - Безопасность (фидбек, не issue): пароль веб-админа перенесён из quadlet
   в Podman secret (`Secret=`, источник — `/etc/nida/atc-admin-password`
   0600); API АТС с loopback без токена ограничен root (`meta skuid != 0`).
+  С issue #74 правило в chain `output` (`oifname "lo"`), не в `input`.
 - `nida-doctor` (issue #9): диагностика установленной системы по
   группам (система, диски/Btrfs, сеть, firewall, SSH, MikoPBX, журналы,
   обновления), вывод OK/FAIL/SKIP, `--quiet` / `--fix-hints` / `--json`,

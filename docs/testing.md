@@ -115,8 +115,10 @@ initial sync, малый/полный профиль). Стенд: `test-qemu.sh
 Reboot-фаза честная: агент НЕ стартует АТС вручную (маскировал дефект
 порядка загрузки в 1.2.8). reboot-mikopbx-active и no-ordering-cycle
 PASS на обеих загрузках. Закрыт #34 (nida-atc-secret до mikopbx),
-закрыты security-фидбеки (nft skuid до lo accept; пароль исключён из
-бэкапа). Попутно: фикс 40-staging (чистка staging/live ломала ISO).
+закрыты security-фидбеки (на тот прогон: nft skuid до lo accept; пароль
+исключён из бэкапа). Текущее as-built (#74): правило в chain `output`,
+`oifname "lo" meta skuid != 0 tcp dport { 80, 443 } drop`. Попутно: фикс
+40-staging (чистка staging/live ломала ISO).
 
 ### Прогон 2026-11-14 (вечер), ISO Nida-OS-1.2.8-amd64.iso (финальный, #9/#10/#17/#18 + безопасность)
 
@@ -128,7 +130,8 @@ PASS на обеих загрузках. Закрыт #34 (nida-atc-secret до 
 старте), #17 (ExecStartPre порядок + ключи при установке, 0 падений sshd),
 #18 (TZ АТС: localtime + TZ + PBXTimezone), #9 (nida-doctor — проверка
 агентом PASS). Безопасность: пароль в Podman secret (проверки secret/
-no-plaintext PASS), nft skuid != 0 (проверка PASS).
+no-plaintext PASS), nft skuid != 0 (проверка PASS). Текущее as-built
+(#74): то же ограничение в chain `output` (`oifname "lo"`), не в `input`.
 
 ### Прогон 2026-11-14, ISO Nida-OS-1.2.7-amd64.iso (ponytail-фиксы #21–#23)
 

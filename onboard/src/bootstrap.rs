@@ -110,13 +110,26 @@ pub fn fetch_pack_with_retry(
     sleeper: &dyn Sleeper,
     max_attempts: usize,
 ) -> Result<BootstrapPack, String> {
+    fetch_pack_reply_with_retry(transport, url, token, sleeper, max_attempts).map(|(p, _)| p)
+}
+
+/// Same as `fetch_pack_with_retry`, plus the raw JSON so the box can cache
+/// the pack for later boots without asking the portal again.
+pub fn fetch_pack_reply_with_retry(
+    transport: &dyn Transport,
+    url: &str,
+    token: &str,
+    sleeper: &dyn Sleeper,
+    max_attempts: usize,
+) -> Result<(BootstrapPack, String), String> {
     let mut last = String::new();
     for attempt in 1..=max_attempts.max(1) {
         match transport.get(url, Some(token)) {
             Ok(reply) if reply.status == 200 => {
                 match parse_bootstrap_pack(&reply.body) {
-                    Ok(p) => return Ok(p),
-                    Err(e) => last = e,
+                    Ok(p) => return Ok((p, reply.body)),
+                    // Schema / PrivateKey errors are not transient: do not retry.
+                    Err(e) => return Err(e),
                 }
             }
             Ok(reply) => last = format!("portal HTTP {}: {}", reply.status,
@@ -128,6 +141,16 @@ pub fn fetch_pack_with_retry(
         }
     }
     Err(format!("bootstrap pack download failed after {max_attempts} tries: {last}"))
+}
+
+/// Local restore after the box is already bootstrap-ready: bring WG up
+/// from the cached pack. Handshake is not required — the portal/hub may
+/// be down at boot, and a ready box must not fail the oneshot unit.
+pub fn restore_ready_from_pack(pack: &BootstrapPack, exec: &mut dyn StepExecutor) -> Result<(), String> {
+    exec.apply_wireguard(&pack.wireguard)?;
+    exec.apply_agent(&pack.agent, &pack.r#box.name)?;
+    exec.start(pack)?;
+    Ok(())
 }
 
 // ---- production executor (systemd on the box; untested, fake in tests) ----
@@ -231,18 +254,24 @@ impl StepExecutor for SystemStepExecutor {
     }
     fn self_check(&mut self, pack: &BootstrapPack) -> Result<(), String> {
         run("systemctl", &["is-active", &wg_unit(&pack.wireguard)])?;
-        let out = std::process::Command::new("wg")
-            .args(["show", &pack.wireguard.interface, "latest-handshakes"])
-            .output()
-            .map_err(|e| format!("wg latest-handshakes: {e}"))?;
-        if !out.status.success() {
-            return Err("wg latest-handshakes failed".into());
+        let hub = crate::wgkey::hub_pubkey_from_config(&pack.wireguard.config_text);
+        // Handshake often lags wg-quick start; retry, keep token via caller.
+        for attempt in 1..=15 {
+            let out = std::process::Command::new("wg")
+                .args(["show", &pack.wireguard.interface, "latest-handshakes"])
+                .output()
+                .map_err(|e| format!("wg latest-handshakes: {e}"))?;
+            if out.status.success() {
+                let text = String::from_utf8_lossy(&out.stdout);
+                if crate::wgkey::handshake_nonzero_for(&text, hub.as_deref()) {
+                    return Ok(());
+                }
+            }
+            if attempt < 15 {
+                std::thread::sleep(std::time::Duration::from_secs(2));
+            }
         }
-        let text = String::from_utf8_lossy(&out.stdout);
-        if !crate::wgkey::handshake_nonzero(&text) {
-            return Err("wireguard handshake is 0".into());
-        }
-        Ok(())
+        Err("wireguard handshake is 0".into())
     }
 }
 
@@ -327,5 +356,19 @@ mod tests {
         let t = FakeTransport::new(vec![FakeTransport::ok_json(401, "")]);
         let s = FakeSleeper::default();
         assert!(fetch_pack_with_retry(&t, "https://a/pack", "bad", &s, 2).is_err());
+    }
+
+    #[test]
+    fn pack_private_key_is_not_retried() {
+        let bad = r#"{"schema_version":"1","box":{"name":"acme01"},
+          "wireguard":{"interface":"wg-box","config_text":"[Interface]\nPrivateKey = X\n"},
+          "agent":{}}"#;
+        let t = FakeTransport::new(vec![FakeTransport::ok_json(200, bad)]);
+        let s = FakeSleeper::default();
+        let e = fetch_pack_with_retry(&t, "https://portal.example/agent/bootstrap-pack",
+            "tok", &s, 6).unwrap_err();
+        assert!(e.contains("PrivateKey"), "{e}");
+        assert_eq!(t.requests.borrow().len(), 1);
+        assert!(s.sleeps.borrow().is_empty());
     }
 }
