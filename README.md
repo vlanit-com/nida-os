@@ -187,7 +187,7 @@ bash scripts/sign-release.sh   # dist/*.iso.sha256 -> .asc
 # с подписанными контрольными суммами (идея #11, см. ниже «Правило релизов»)
 
 # запись на USB (требует root, ДЕСТРУКТИВНО)
-sudo bash scripts/write-usb.sh dist/Nida-OS-1.4.8-amd64.iso /dev/sdX
+sudo bash scripts/write-usb.sh dist/Nida-OS-1.4.9-amd64.iso /dev/sdX
 # другие способы (dd, GNOME Disks, KDE ISO Image Writer, Rufus, balenaEtcher,
 # macOS dd, Ventoy) — docs/installation.md, раздел «Создание загрузочной флэшки»
 
@@ -198,8 +198,8 @@ make clean          # очистка build/{rootfs,live,iso-staging}, dist
 
 | Путь | Назначение |
 |---|---|
-| `dist/Nida-OS-1.4.8-amd64.iso` | итоговый загрузочный ISO (UEFI) |
-| `dist/Nida-OS-1.4.8-amd64.iso.sha256` | контрольная сумма |
+| `dist/Nida-OS-1.4.9-amd64.iso` | итоговый загрузочный ISO (UEFI) |
+| `dist/Nida-OS-1.4.9-amd64.iso.sha256` | контрольная сумма |
 | `build/payload/mikopbx-*.tar.zst` | экспортированный образ MikoPBX (+sha256) |
 | `build/payload/golden.tar.zst` | Golden Image устанавливаемой системы |
 | `build/logs/` | журналы шагов сборки |
