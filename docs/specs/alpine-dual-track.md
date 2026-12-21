@@ -19,6 +19,8 @@ Dual-track: Debian (systemd/Quadlet/apt) остаётся; Alpine (OpenRC/Podman
 | QEMU install | `make test-alpine` или `NIDA_TEST_ISO=dist/…-alpine-….iso bash scripts/test-qemu.sh install` |
 
 Сборка Alpine: `scripts/alpine/{10,20,30,build}.sh` + reuse `40-staging` / `50-iso`.
+Pin образа: `alpine:3.25` (`NIDA_ALPINE_IMAGE`, факт `/etc/alpine-release`).
+Спека бампа: `docs/specs/alpine-3.25-iso.md`.
 
 ## 2. Runtime
 
@@ -87,4 +89,4 @@ OTA: пакет `gpgv` в golden (проверка подписи `nida-update`)
 OpenRC: `/etc/init.d/nida-onboard-bootstrap` и `nida-onboard-day2` в
 default. Production executor на Alpine зовёт `rc-update` / `rc-service`
 для фиксированных имён, включая `wg-quick.wg-box`. Имена unit из pack
-не исполняются. Pin остаётся `alpine:3.21`.
+не исполняются. Pin образа: `alpine:3.25`.

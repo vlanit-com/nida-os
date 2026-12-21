@@ -149,7 +149,7 @@ install_finish_text() {
     if is_alpine_root; then
         alpine_v=""
         [ -s /etc/alpine-release ] && alpine_v="$(cut -d. -f1-2 /etc/alpine-release)"
-        [ -n "$alpine_v" ] || alpine_v="3.21"
+        [ -n "$alpine_v" ] || alpine_v="3.25"
         os_line="Alpine: $alpine_v"
     else
         os_line="Debian: $(yaml_get "$PAYLOAD/release-manifest.yaml" debian.version 13)"

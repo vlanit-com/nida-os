@@ -10,7 +10,7 @@ ROOTFS="$BUILD_DIR/rootfs/alpine-live"
 log() { printf '[alpine-live] %s\n' "$*"; }
 
 [ -d "$GOLDEN" ] || { echo "нет $GOLDEN — сначала 10-golden-rootfs"; exit 1; }
-ALPINE_IMAGE="${NIDA_ALPINE_IMAGE:-alpine:3.21}"
+ALPINE_IMAGE="${NIDA_ALPINE_IMAGE:-alpine:3.25}"
 STAGING="$BUILD_DIR/iso-staging"
 mkdir -p "$STAGING/live" "$ROOTFS"
 

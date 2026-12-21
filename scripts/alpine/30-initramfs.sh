@@ -7,7 +7,7 @@ BUILD_DIR="$PROJECT_ROOT/build"
 ROOTFS="$BUILD_DIR/rootfs/alpine-live"
 STAGING="$BUILD_DIR/iso-staging"
 WORKDIR="$BUILD_DIR/alpine-initrd"
-ALPINE_IMAGE="${NIDA_ALPINE_IMAGE:-alpine:3.21}"
+ALPINE_IMAGE="${NIDA_ALPINE_IMAGE:-alpine:3.25}"
 
 mkdir -p "$STAGING/live" "$WORKDIR"
 docker run --rm -v "$WORKDIR:/work" "$ALPINE_IMAGE" \
