@@ -172,17 +172,16 @@ $PBX_ADMIN_PASS"
 WireGuard: включён ($WG_ADDR, порт $WG_PORT)
 Публичный ключ устройства (добавьте на пир):
 $WG_PUBKEY"
-    if is_alpine_root "$SYS_MNT"; then
-        text="$text
-Клиент портала: в Alpine ISO нет nida-onboard"
-    elif [ "${PORTAL_SKIP:-yes}" = "no" ]; then
-        text="$text
+    if [ -x "$SYS_MNT/opt/nida/nida-onboard" ]; then
+        if [ "${PORTAL_SKIP:-yes}" = "no" ]; then
+            text="$text
 Клиент портала: настройка после первой загрузки
 MAC: sudo nida-onboard mac
 Enrol: sudo nida-onboard enrol --box-name NAME --code CODE"
-    else
-        text="$text
+        else
+            text="$text
 Клиент портала: настройка пропущена (позже: sudo nida-onboard unskip)"
+        fi
     fi
     text="$text
 

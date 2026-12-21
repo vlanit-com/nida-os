@@ -61,7 +61,7 @@ doctor/apk-совместимые проверки. ISO ~599 MiB.
 | issue/motd Alpine branding | `/etc/issue` ANSI green; `/etc/issue.net` truecolor; `rootfs/alpine/etc-{issue,motd}` | см. `docs/specs/console-login-brand.md` |
 | Консоль после установки | `consolefont` boot + `UniCyr_8x16.psf.gz`, GRUB `fbcon=nodefer`; тире issue/MOTD ASCII | кириллица MOTD |
 | sudo администратора | группа `wheel`, `/etc/sudoers.d/wheel` | `sudo` с паролем |
-| Клиент портала | в Alpine ISO нет | установщик не пишет `nida-onboard` |
+| Клиент портала | musl `/opt/nida/nida-onboard`, OpenRC bootstrap/day-2 | установщик пишет skip/wanted и `portal-url` |
 | Plymouth тема nida | нет | GAP (follow-up) |
 | unattended-upgrades apt | apk / chrony | N/A (другой стек) |
 | logind HandlePowerKey | нет | N/A OpenRC |
@@ -80,3 +80,11 @@ doctor/apk-совместимые проверки. ISO ~599 MiB.
 WireGuard: установщик включает `wg-quick.wg0` (симлинк OpenRC), не шаблон
 `wg-quick`. Initramfs: feature `raid` (`dm-raid`) в golden и `install_bootloader`.
 OTA: пакет `gpgv` в golden (проверка подписи `nida-update`).
+
+Клиент портала: `scripts/build-onboard-musl.sh` собирает static-pie musl
+`onboard/bin/nida-onboard-musl`. Golden кладёт его в
+`/opt/nida/nida-onboard`, ссылка `/usr/local/sbin/nida-onboard`.
+OpenRC: `/etc/init.d/nida-onboard-bootstrap` и `nida-onboard-day2` в
+default. Production executor на Alpine зовёт `rc-update` / `rc-service`
+для фиксированных имён, включая `wg-quick.wg-box`. Имена unit из pack
+не исполняются. Pin остаётся `alpine:3.21`.

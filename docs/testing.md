@@ -291,6 +291,7 @@ WARN, не FAIL. Спека: `docs/specs/t11-performance-baseline.md`.
 | 2026-12-20 | 1.4.9 | 602 | 78 | 166 | — | T2 QEMU web_ok=0 rundir=20261220_175247_276320 |
 | 2026-12-20 | 1.4.9 | 602 | 73 | 165 | — | T2 QEMU web_ok=0 rundir=20261220_181643_298021 |
 | 2026-12-20 | 1.4.9 | 602 | 78 | 186 | — | T2 QEMU web_ok=0 rundir=20261220_183410_320174 |
+| 2026-12-21 | 1.4.10 | 605 | 83 | 185 | — | T2 QEMU web_ok=0 rundir=20261221_211642_1525698 |
 <!-- T11-BASELINE-END -->
 
 ## Интерактивные проверки 1.3.2 (TUI-мастер, стенд QEMU)
@@ -333,7 +334,8 @@ WARN, не FAIL. Спека: `docs/specs/t11-performance-baseline.md`.
   (`https://portal.nida.ae/`, если поле пустое).
 - onboard-client — бинарь `/opt/nida/nida-onboard`, команда
   `/usr/local/sbin/nida-onboard`, службы bootstrap/day2 enabled,
-  маркер skip после default install.
+  маркер skip после default install. На Debian проверка через
+  `systemctl`; на Alpine через OpenRC runlevel, без `systemctl`.
 - console-font-cyrillic — агент: Debian `FONT=CyrSlav` и файл шрифта;
   Alpine UniCyr и служба `consolefont` в runlevel. Конфиг сам по себе
   не доказывает отрисовку.

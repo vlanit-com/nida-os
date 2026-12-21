@@ -153,25 +153,53 @@ pub fn restore_ready_from_pack(pack: &BootstrapPack, exec: &mut dyn StepExecutor
     Ok(())
 }
 
-// ---- production executor (systemd on the box; untested, fake in tests) ----
+// ---- production executor (systemd on Debian, OpenRC on Alpine) ----
 
 pub struct SystemStepExecutor {
     pub state_dir: std::path::PathBuf,
     pub wg_private_b64: Option<String>,
 }
 
-const FIXED_ONBOARD_UNITS: &[&str] = &[
+const FIXED_ONBOARD_UNITS_SYSTEMD: &[&str] = &[
     "nida-onboard-bootstrap.service",
     "nida-onboard-day2.service",
 ];
 
+const FIXED_ONBOARD_UNITS_OPENRC: &[&str] = &[
+    "nida-onboard-bootstrap",
+    "nida-onboard-day2",
+];
+
+/// OpenRC when the box has runlevels or openrc-run. Debian stays systemd.
+pub fn host_uses_openrc() -> bool {
+    Path::new("/etc/runlevels").is_dir() || Path::new("/sbin/openrc-run").is_file()
+}
+
 /// Pack `units_enable` is ignored. Only the fixed on-box set is eligible.
 pub fn fixed_bootstrap_units(pack: &BootstrapPack) -> &'static [&'static str] {
     let _ = &pack.agent.units_enable;
-    FIXED_ONBOARD_UNITS
+    if host_uses_openrc() {
+        FIXED_ONBOARD_UNITS_OPENRC
+    } else {
+        FIXED_ONBOARD_UNITS_SYSTEMD
+    }
+}
+
+/// Same ignore rule, explicit init family (tests do not depend on the host).
+#[cfg(test)]
+pub fn fixed_bootstrap_units_for(pack: &BootstrapPack, openrc: bool) -> &'static [&'static str] {
+    let _ = &pack.agent.units_enable;
+    if openrc {
+        FIXED_ONBOARD_UNITS_OPENRC
+    } else {
+        FIXED_ONBOARD_UNITS_SYSTEMD
+    }
 }
 
 fn unit_present(unit: &str) -> bool {
+    if host_uses_openrc() {
+        return Path::new("/etc/init.d").join(unit).is_file();
+    }
     std::process::Command::new("systemctl")
         .args(["list-unit-files", unit])
         .output()
@@ -186,7 +214,73 @@ fn run(cmd: &str, args: &[&str]) -> Result<(), String> {
 }
 
 fn wg_unit(wg: &PackWireguard) -> String {
-    format!("wg-quick@{}.service", wg.interface)
+    wg_service_name(&wg.interface, host_uses_openrc())
+}
+
+/// systemd `wg-quick@iface.service`; OpenRC symlink `wg-quick.iface`.
+pub fn wg_service_name(interface: &str, openrc: bool) -> String {
+    if openrc {
+        format!("wg-quick.{interface}")
+    } else {
+        format!("wg-quick@{interface}.service")
+    }
+}
+
+fn enable_unit(unit: &str) -> Result<(), String> {
+    if host_uses_openrc() {
+        // Already in default is success: golden enables these at image build.
+        let st = std::process::Command::new("rc-update")
+            .args(["add", unit, "default"])
+            .status()
+            .map_err(|e| format!("run rc-update: {e}"))?;
+        if st.success() {
+            return Ok(());
+        }
+        if Path::new("/etc/runlevels/default").join(unit).exists() {
+            return Ok(());
+        }
+        return Err(format!("rc-update add {unit} default exited {st}"));
+    }
+    run("systemctl", &["enable", unit])
+}
+
+fn start_unit(unit: &str) -> Result<(), String> {
+    if host_uses_openrc() {
+        let running = std::process::Command::new("rc-service")
+            .args([unit, "status"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        if running {
+            return Ok(());
+        }
+        return run("rc-service", &[unit, "start"]);
+    }
+    run("systemctl", &["start", unit])
+}
+
+fn unit_is_active(unit: &str) -> Result<(), String> {
+    if host_uses_openrc() {
+        return run("rc-service", &[unit, "status"]);
+    }
+    run("systemctl", &["is-active", unit])
+}
+
+fn ensure_openrc_wg_symlink(interface: &str) -> Result<(), String> {
+    let init = Path::new("/etc/init.d/wg-quick");
+    if !init.is_file() {
+        return Err("OpenRC wg-quick init script is missing".into());
+    }
+    let link = Path::new("/etc/init.d").join(format!("wg-quick.{interface}"));
+    #[cfg(unix)]
+    {
+        let _ = std::fs::remove_file(&link);
+        std::os::unix::fs::symlink("wg-quick", &link)
+            .map_err(|e| format!("symlink {}: {e}", link.display()))?;
+    }
+    Ok(())
 }
 
 impl StepExecutor for SystemStepExecutor {
@@ -222,7 +316,10 @@ impl StepExecutor for SystemStepExecutor {
             std::os::unix::fs::symlink(&run_path, &etc_path)
                 .map_err(|e| format!("symlink {}: {e}", etc_path.display()))?;
         }
-        run("systemctl", &["enable", &wg_unit(wg)])
+        if host_uses_openrc() {
+            ensure_openrc_wg_symlink(&wg.interface)?;
+        }
+        enable_unit(&wg_unit(wg))
     }
     fn apply_agent(&mut self, agent: &PackAgent, node_key: &str) -> Result<(), String> {
         std::fs::create_dir_all(&self.state_dir).map_err(|e| e.to_string())?;
@@ -236,24 +333,33 @@ impl StepExecutor for SystemStepExecutor {
             .map_err(|e| format!("write agent.json: {e}"))?;
         // Pack unit names are ignored. Enable only units that exist on the image.
         let _ = agent.units_enable;
-        for unit in FIXED_ONBOARD_UNITS {
+        let units = if host_uses_openrc() {
+            FIXED_ONBOARD_UNITS_OPENRC
+        } else {
+            FIXED_ONBOARD_UNITS_SYSTEMD
+        };
+        for unit in units {
             if unit_present(unit) {
-                run("systemctl", &["enable", unit])?;
+                enable_unit(unit)?;
             }
         }
         Ok(())
     }
     fn start(&mut self, pack: &BootstrapPack) -> Result<(), String> {
-        run("systemctl", &["start", &wg_unit(&pack.wireguard)])?;
+        start_unit(&wg_unit(&pack.wireguard))?;
         for unit in fixed_bootstrap_units(pack) {
+            // OpenRC bootstrap is this process; starting it again would recurse.
+            if host_uses_openrc() && *unit == "nida-onboard-bootstrap" {
+                continue;
+            }
             if unit_present(unit) {
-                run("systemctl", &["start", unit])?;
+                start_unit(unit)?;
             }
         }
         Ok(())
     }
     fn self_check(&mut self, pack: &BootstrapPack) -> Result<(), String> {
-        run("systemctl", &["is-active", &wg_unit(&pack.wireguard)])?;
+        unit_is_active(&wg_unit(&pack.wireguard))?;
         let hub = crate::wgkey::hub_pubkey_from_config(&pack.wireguard.config_text);
         // Handshake often lags wg-quick start; retry, keep token via caller.
         for attempt in 1..=15 {
@@ -329,9 +435,14 @@ mod tests {
     fn foreign_unit_is_not_in_fixed_set() {
         let mut p = pack();
         p.agent.units_enable = vec!["evil.service".into(), "vlanit-agent.service".into()];
-        let units = fixed_bootstrap_units(&p);
+        let units = fixed_bootstrap_units_for(&p, false);
         assert!(!units.iter().any(|u| *u == "evil.service" || *u == "vlanit-agent.service"));
         assert!(units.contains(&"nida-onboard-day2.service"));
+        let openrc = fixed_bootstrap_units_for(&p, true);
+        assert!(!openrc.iter().any(|u| *u == "evil.service" || *u == "vlanit-agent.service"));
+        assert_eq!(openrc, &["nida-onboard-bootstrap", "nida-onboard-day2"]);
+        assert_eq!(wg_service_name("wg-box", true), "wg-quick.wg-box");
+        assert_eq!(wg_service_name("wg-box", false), "wg-quick@wg-box.service");
     }
 
     #[test]

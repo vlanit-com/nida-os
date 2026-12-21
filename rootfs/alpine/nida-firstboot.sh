@@ -54,6 +54,15 @@ rc-update add mikopbx default 2>/dev/null || true
 # НЕ стартуем mikopbx здесь: OpenRC ждёт after nida-firstboot —
 # иначе deadlock (firstboot↔mikopbx) и timeout 60s.
 
+# клиент портала: skip не блокирует загрузку; enrol остаётся ручным
+if [ -x /opt/nida/nida-onboard ]; then
+    if [ -f /etc/nida/onboard/skipped ]; then
+        log "клиент портала: настройка пропущена. Позже: sudo nida-onboard unskip && sudo nida-onboard enrol --box-name NAME --code CODE"
+    elif [ ! -f /etc/nida/onboard/state.json ]; then
+        log "клиент портала установлен. MAC: sudo nida-onboard mac. Enrol: sudo nida-onboard enrol --box-name NAME --code CODE. Пропуск: sudo nida-onboard skip"
+    fi
+fi
+
 mkdir -p /var/lib/nida
 date -Is >/var/lib/nida/firstboot-done
 log "первичная настройка завершена"

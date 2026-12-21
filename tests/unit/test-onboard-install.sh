@@ -37,17 +37,35 @@ unset PORTAL_SKIP
 configure_target_onboard
 [ -f "$SYS_MNT/etc/nida/onboard/skipped" ]
 
-# Alpine ISO без клиента: skip-маркер не пишем
+# Alpine: те же skip/wanted/portal-url, без отказа «не ставится»
 mkdir -p "$SYS_MNT/etc"
 printf 'ID=alpine\nNIDA_TRACK=alpine\n' > "$SYS_MNT/etc/os-release"
 export PORTAL_SKIP=yes PORTAL_URL="https://portal.example"
 rm -rf "$SYS_MNT/etc/nida"
+log_alpine="$(configure_target_onboard 2>&1)"
+[ -f "$SYS_MNT/etc/nida/onboard/skipped" ]
+[ ! -f "$SYS_MNT/etc/nida/onboard/wanted" ]
+[ "$(cat "$SYS_MNT/etc/nida/onboard/portal-url")" = "https://portal.example" ]
+printf '%s\n' "$log_alpine" | grep -vq 'не ставится'
+
+export PORTAL_SKIP=no PORTAL_URL="https://portal.example"
+rm -rf "$SYS_MNT/etc/nida"
 configure_target_onboard
-[ ! -e "$SYS_MNT/etc/nida/onboard/skipped" ]
+[ ! -f "$SYS_MNT/etc/nida/onboard/skipped" ]
+[ -f "$SYS_MNT/etc/nida/onboard/wanted" ]
 
 # команда в PATH установленной/live системы
 grep -q 'ln -sfn /opt/nida/nida-onboard "$ROOTFS/usr/local/sbin/nida-onboard"' \
     "$ROOT/scripts/10-golden-rootfs.sh"
 grep -q 'ln -sfn /opt/nida/nida-onboard "$ROOTFS/usr/local/sbin/nida-onboard"' \
     "$ROOT/scripts/20-live-rootfs.sh"
+grep -q 'nida-onboard-musl' "$ROOT/scripts/alpine/10-golden-rootfs.sh"
+grep -q 'ln -sfn /opt/nida/nida-onboard "$R/usr/local/sbin/nida-onboard"' \
+    "$ROOT/scripts/alpine/10-golden-rootfs.sh"
+grep -q 'ALPINE_IMAGE:-alpine:3.21' "$ROOT/scripts/alpine/build.sh"
+grep -q 'nida-onboard-musl' "$ROOT/scripts/alpine/build.sh"
+! grep -q 'Alpine ISO не ставится' "$ROOT/installer/lib/onboard.sh"
+! grep -q 'в Alpine ISO нет nida-onboard' "$ROOT/installer/lib/install-run.sh"
+! grep -q 'Alpine ISO не ставится' "$ROOT/installer/gui/server.py"
+! grep -q 'Alpine ISO не ставится' "$ROOT/installer/nida-installer"
 echo "PASS test-onboard-install"

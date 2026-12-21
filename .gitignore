@@ -26,3 +26,6 @@ installer/bin/nida-tui
 # Rust onboard client; binary from scripts/build-onboard.sh
 onboard/target/
 onboard/bin/nida-onboard
+# Alpine musl client; binary from scripts/build-onboard-musl.sh
+onboard/target-musl/
+onboard/bin/nida-onboard-musl
