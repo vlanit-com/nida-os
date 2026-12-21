@@ -6,17 +6,41 @@
 
 ## Unreleased
 
-- Сборка Debian golden/live: `mmdebstrap` получает `trixie`, `trixie-security` и `trixie-updates`. Пакеты ставятся с кандидатами этих источников. Отдельный `apt-get full-upgrade` после bootstrap больше не выполняется. Pin сьюта `trixie`. Guard последнего ядра сохранён.
-- Консоль логина: wordmark `/etc/issue` ANSI green. Truecolor остаётся в `/etc/issue.net`.
-- Alpine после установки грузит `UniCyr_8x16`, служба `consolefont`, GRUB `fbcon=nodefer`. В issue, MOTD и строках установщика тире ASCII: в UniCyr нет U+2014.
+## 1.4.10 (2026-12-21)
+
+- Сборка Debian golden/live: `mmdebstrap` получает `trixie`,
+  `trixie-security` и `trixie-updates`. Пакеты ставятся с кандидатами
+  этих источников. Отдельный `apt-get full-upgrade` после bootstrap
+  больше не выполняется. Pin сьюта `trixie`. Guard последнего ядра
+  сохранён.
+- Консоль логина: wordmark `/etc/issue` ANSI green. Truecolor остаётся
+  в `/etc/issue.net`.
+- Alpine после установки грузит `UniCyr_8x16`, служба `consolefont`,
+  GRUB `fbcon=nodefer`. В issue, MOTD и строках установщика тире ASCII:
+  в UniCyr нет U+2014.
 - Alpine sudo: `%wheel` через `/etc/sudoers.d/wheel`.
-- Установщик Alpine не обещает клиент `nida-onboard`. Autoinstall больше не пишет ошибку fd 9.
-- Экран оборудования показывает TPM 2.0. Установщик пишет `/etc/nida/tpm.json`. В образы входят `tpm2-tools` (Debian ещё `tpm-udev`). Нет TPM установку не останавливает.
-- `nida-onboard`: pack с origin enrol, ключ WG на коробке, day-2 только с подписью, фиксированные unit, ready после ненулевого handshake. Box token и ключ WG запечатываются в TPM 2.0. Production enrol-коды 1.4.9 на hold.
-- `nida-onboard`: абсолютный pack/status URL внутри туннеля переписывается на origin enrol; pack с PrivateKey не ретраится; handshake hub ждётся с повтором.
-- `nida-doctor` `lvm-mirror-health`: вывод `lvs` сначала в переменную, без `| grep -q` при `pipefail`. Деградация зеркала всегда WARN «не хватает диска».
-- nftables: API АТС с loopback только для root. Правило в chain `output`: `oifname "lo" meta skuid != 0 tcp dport { 80, 443 } drop`. В `input` `meta skuid` для loopback не срабатывал.
-- `nida-onboard`: после первой настройки pack берётся из `/etc/nida/onboard/bootstrap-pack.json`, при загрузке портал не опрашивается. `day2 --loop` ждёт bootstrap-ready в том же процессе. Запись `desired-state.json` не считается `applied`.
+- Установщик Alpine не обещает клиент `nida-onboard`. Autoinstall
+  больше не пишет ошибку fd 9.
+- Экран оборудования показывает TPM 2.0. Установщик пишет
+  `/etc/nida/tpm.json`. В образы входят `tpm2-tools` (Debian ещё
+  `tpm-udev`). Нет TPM установку не останавливает.
+- `nida-onboard`: pack с origin enrol, ключ WG на коробке, day-2 только
+  с подписью, фиксированные unit, ready после ненулевого handshake.
+  Box token и ключ WG запечатываются в TPM 2.0. Production enrol-коды
+  1.4.10 на hold.
+- `nida-onboard`: абсолютный pack/status URL внутри туннеля
+  переписывается на origin enrol; pack с PrivateKey не ретраится;
+  handshake hub ждётся с повтором.
+- `nida-doctor` `lvm-mirror-health`: вывод `lvs` сначала в переменную,
+  без `| grep -q` при `pipefail`. Деградация зеркала всегда WARN
+  «не хватает диска».
+- nftables: API АТС с loopback только для root. Правило в chain
+  `output`: `oifname "lo" meta skuid != 0 tcp dport { 80, 443 } drop`.
+  В `input` `meta skuid` для loopback не срабатывал.
+- `nida-onboard`: после первой настройки pack берётся из
+  `/etc/nida/onboard/bootstrap-pack.json`, при загрузке портал не
+  опрашивается. `day2 --loop` ждёт bootstrap-ready в том же процессе.
+  Запись `desired-state.json` не считается `applied`.
 
 ## 1.4.9 (2026-12-20)
 
