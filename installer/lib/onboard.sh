@@ -13,10 +13,6 @@ nida_portal_url_default() {
 }
 
 configure_target_onboard() {
-    if is_alpine_root "$SYS_MNT"; then
-        log "портал: клиент nida-onboard в Alpine ISO не ставится"
-        return 0
-    fi
     local skip="${PORTAL_SKIP:-yes}"
     local dir="$SYS_MNT/etc/nida/onboard"
     local url="${PORTAL_URL:-}"

@@ -250,10 +250,10 @@ $warn"
         WG_ENABLED="no"
     fi
 
-    # Экран 6. Портал. Debian: клиент уже в образе. Alpine: клиента нет.
+    # Экран 6. Портал. Клиент в образе: Debian и Alpine после порта.
     portal_prompt="Подключить устройство к порталу после установки?"
-    if is_alpine_root; then
-        portal_prompt="Адрес портала можно сохранить. Клиент nida-onboard в Alpine ISO не ставится."
+    if [ -x /opt/nida/nida-onboard ]; then
+        portal_prompt="Клиент уже в образе. Подключить устройство к порталу после установки?"
     fi
     c="$(dialog --title "Экран 6. Портал" --menu "$portal_prompt" \
         11 68 3 1 "Пропустить" 2 "Настроить после установки" --stdout)" || exit 1

@@ -1,0 +1,36 @@
+#!/sbin/openrc-run
+# Day-2 desired-state poll. Long-running day2 --loop after bootstrap.
+# Idle until /etc/nida/onboard/state.json exists.
+
+description="Nida Edge day-2 desired-state poll"
+pidfile="/run/nida-onboard-day2.pid"
+
+depend() {
+	need net
+	after nida-onboard-bootstrap
+	use logger
+}
+
+start_pre() {
+	return 0
+}
+
+start() {
+	if [ ! -f /etc/nida/onboard/state.json ]; then
+		ebegin "nida-onboard-day2 (idle until enrol)"
+		eend 0
+		return 0
+	fi
+	ebegin "Starting nida-onboard-day2"
+	start-stop-daemon --start --background \
+		--make-pidfile --pidfile "$pidfile" \
+		--exec /opt/nida/nida-onboard -- day2 --loop
+	eend $?
+}
+
+stop() {
+	ebegin "Stopping nida-onboard-day2"
+	start-stop-daemon --stop --pidfile "$pidfile" 2>/dev/null || true
+	rm -f "$pidfile"
+	eend 0
+}

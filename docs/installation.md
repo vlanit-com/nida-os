@@ -127,7 +127,9 @@ systemd-timesyncd. Через autoinstall.yaml: ключ `timezone`
 
 ## Клиент портала (ISO)
 
-Debian ISO кладёт `/opt/nida/nida-onboard` и службы bootstrap/day-2.
+Debian ISO кладёт glibc `/opt/nida/nida-onboard` и systemd-службы
+bootstrap/day-2. Alpine ISO кладёт musl-бинарь по тому же пути и
+OpenRC-службы `nida-onboard-bootstrap` и `nida-onboard-day2`.
 После установки команда: `sudo nida-onboard`. Экран «Портал» по
 умолчанию пишет skip-маркер `/etc/nida/onboard/skipped`, чтобы QEMU
 и автоустановка не ждали код. Позже: `sudo nida-onboard unskip`,
@@ -141,8 +143,7 @@ Debian ISO кладёт `/opt/nida/nida-onboard` и службы bootstrap/day-2
 пишется в `/etc/nida/onboard/portal-url` (дефолт
 `https://portal.nida.ae/`, пустой `portal.url` тоже даёт дефолт).
 Autoinstall без секции `portal` тоже пропускает. `portal.skip: no`
-оставляет enrol на первую загрузку. Alpine ISO этот glibc-бинарь
-не ставит.
+оставляет enrol на первую загрузку.
 Пошагово, со скринами: [`docs/onboard.md`](onboard.md).
 
 ## WireGuard VPN (преднастройка при установке)

@@ -102,6 +102,15 @@ install -D -m 0755 "$P/rootfs/alpine/mikopbx.openrc" "$R/etc/init.d/mikopbx"
 install -D -m 0755 "$P/rootfs/alpine/nida-firstboot.openrc" "$R/etc/init.d/nida-firstboot"
 install -D -m 0755 "$P/rootfs/alpine/nida-atc-secret.openrc" "$R/etc/init.d/nida-atc-secret"
 install -D -m 0755 "$P/rootfs/alpine/nida-atc-password-heal.openrc" "$R/etc/init.d/nida-atc-password-heal"
+install -D -m 0755 "$P/rootfs/alpine/nida-onboard-bootstrap.openrc" "$R/etc/init.d/nida-onboard-bootstrap"
+install -D -m 0755 "$P/rootfs/alpine/nida-onboard-day2.openrc" "$R/etc/init.d/nida-onboard-day2"
+[ -x "$P/onboard/bin/nida-onboard-musl" ] || {
+  echo "ОШИБКА: нет onboard/bin/nida-onboard-musl — сначала scripts/build-onboard-musl.sh" >&2
+  exit 1
+}
+install -D -m 0755 "$P/onboard/bin/nida-onboard-musl" "$R/opt/nida/nida-onboard"
+install -d -m 0755 "$R/usr/local/sbin"
+ln -sfn /opt/nida/nida-onboard "$R/usr/local/sbin/nida-onboard"
 install -D -m 0755 "$P/rootfs/alpine/nida-test-agent.openrc" "$R/etc/init.d/nida-test-agent"
 install -D -m 0755 "$P/rootfs/alpine/nida-ota-test.openrc" "$R/etc/init.d/nida-ota-test"
 install -D -m 0755 "$P/rootfs/alpine/nida-backup-test.openrc" "$R/etc/init.d/nida-backup-test"
@@ -118,6 +127,8 @@ ln -sf /etc/init.d/nida-atc-password-heal "$R/etc/runlevels/default/nida-atc-pas
 ln -sf /etc/init.d/nida-test-agent "$R/etc/runlevels/default/nida-test-agent"
 ln -sf /etc/init.d/nida-ota-test "$R/etc/runlevels/default/nida-ota-test"
 ln -sf /etc/init.d/nida-backup-test "$R/etc/runlevels/default/nida-backup-test"
+ln -sf /etc/init.d/nida-onboard-bootstrap "$R/etc/runlevels/default/nida-onboard-bootstrap"
+ln -sf /etc/init.d/nida-onboard-day2 "$R/etc/runlevels/default/nida-onboard-day2"
 [ -f "$R/etc/init.d/fail2ban" ] && ln -sf /etc/init.d/fail2ban "$R/etc/runlevels/default/fail2ban"
 mkdir -p "$R/etc/conf.d" "$R/etc/fail2ban/jail.d" "$R/etc/sudoers.d" "$R/etc/runlevels/boot"
 # кириллица на установленной консоли: live грузит UniCyr только в installer.start
@@ -188,6 +199,10 @@ EOF
 # sanity
 test -f "$R/opt/nida/lib/checks.sh"
 test -x "$R/usr/local/sbin/nida-doctor"
+test -x "$R/opt/nida/nida-onboard"
+test "$(readlink "$R/usr/local/sbin/nida-onboard")" = /opt/nida/nida-onboard
+test -x "$R/etc/init.d/nida-onboard-bootstrap"
+test -x "$R/etc/init.d/nida-onboard-day2"
 test ! -e "$R/.dockerenv"
 EOS
 docker run --rm \

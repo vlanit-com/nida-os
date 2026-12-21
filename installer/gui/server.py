@@ -35,15 +35,8 @@ SCREENS_FILE = INSTALLER_DIR / "screens.yaml"
 
 
 def portal_client_in_image() -> bool:
-    try:
-        text = Path("/etc/os-release").read_text(encoding="utf-8")
-    except OSError:
-        return True
-    return (
-        "ID=alpine" not in text
-        and "NIDA_TRACK=alpine" not in text
-        and "ID_LIKE=alpine" not in text
-    )
+    path = Path("/opt/nida/nida-onboard")
+    return path.is_file() and os.access(path, os.X_OK)
 
 
 def portal_url_default() -> str:
@@ -415,8 +408,7 @@ def portal_hint() -> str:
             "Enrol после загрузки: sudo nida-onboard enrol --box-name NAME --code CODE."
         )
     return (
-        "Nida Portal: https://portal.nida.ae/ . Адрес подставлен, можно заменить. "
-        "Клиент nida-onboard в Alpine ISO не ставится."
+        "Nida Portal: https://portal.nida.ae/ . Адрес подставлен, можно заменить."
     )
 
 

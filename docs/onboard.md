@@ -1,7 +1,8 @@
 # Подключение Nida Edge к Nida Portal
 
-Клиент `nida-onboard` уже стоит в Debian ISO. Бинарь лежит в
-`/opt/nida/nida-onboard`; после установки команда: `sudo nida-onboard`.
+Клиент `nida-onboard` уже стоит в Debian ISO (glibc) и в Alpine ISO
+(musl). Бинарь лежит в `/opt/nida/nida-onboard`; после установки
+команда: `sudo nida-onboard`.
 Он принимает одноразовый код Nida Portal, имя оборудования с того же
 экрана портала и MAC сетевой карты, затем сам поднимает WireGuard и
 агента. Имя оборудования задаёт Nida Portal: его копируют с экрана
@@ -17,7 +18,7 @@ Nida Portal: https://portal.nida.ae/
 
 ## Что понадобится
 
-- Установленная Nida OS с клиентом портала (Debian ISO).
+- Установленная Nida OS с клиентом портала (Debian ISO или Alpine ISO).
 - Доступ root или `sudo` на устройстве. Команда после установки:
   `sudo nida-onboard`.
 - Адрес Nida Portal. По умолчанию `https://portal.nida.ae/`. Другой адрес
@@ -169,7 +170,10 @@ unseal. Привязка PCR в этой версии не включена: н�
 ```bash
 sudo nida-onboard day2
 ip -br link show wg-box
+# Debian
 systemctl is-enabled nida-onboard-bootstrap nida-onboard-day2
+# Alpine
+rc-update show default | grep nida-onboard
 ```
 
 ![Проверка после подключения](onboard/shots/07-ready.png)
@@ -205,6 +209,7 @@ sudo nida-onboard bootstrap
 
 ## Чего этот клиент не делает
 
-Alpine ISO этот glibc-клиент не ставит. Имя оборудования на устройстве
-не меняют: его выдаёт портал, шаблон `^[a-z]{3,6}[0-9]{2}$`. Оператор
-копирует это имя в `enrol`, новое имя не выбирает.
+Имя оборудования на устройстве не меняют: его выдаёт портал, шаблон
+`^[a-z]{3,6}[0-9]{2}$`. Оператор копирует это имя в `enrol`, новое имя
+не выбирает. На Alpine службы bootstrap и day-2 это OpenRC
+`nida-onboard-bootstrap` и `nida-onboard-day2`.

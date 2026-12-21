@@ -5,7 +5,7 @@ use cursive::views::{
 };
 use cursive::Cursive;
 use serde_json::{json, Value};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
@@ -39,11 +39,10 @@ fn installer_dir() -> PathBuf {
 }
 
 fn portal_hint() -> &'static str {
-    let text = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
-    if text.contains("ID=alpine") || text.contains("NIDA_TRACK=alpine") || text.contains("ID_LIKE=alpine") {
-        "Nida Portal https://portal.nida.ae/ . Клиент nida-onboard в Alpine ISO не ставится."
-    } else {
+    if Path::new("/opt/nida/nida-onboard").is_file() {
         "Nida Portal https://portal.nida.ae/ . Клиент уже в образе. Пропуск не ждёт код."
+    } else {
+        "Nida Portal https://portal.nida.ae/ . Адрес можно заменить."
     }
 }
 

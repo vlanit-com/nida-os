@@ -1,0 +1,27 @@
+#!/sbin/openrc-run
+# Thin bootstrap after enrol. Idle until /etc/nida/onboard/state.json exists
+# (OpenRC has no ConditionPathExists). Binary: /opt/nida/nida-onboard.
+
+description="Nida Edge thin bootstrap after enrol"
+
+depend() {
+	need net
+	after nida-firstboot
+	use logger
+}
+
+start_pre() {
+	# Missing state is not a boot failure: enrol stays interactive.
+	return 0
+}
+
+start() {
+	if [ ! -f /etc/nida/onboard/state.json ]; then
+		ebegin "nida-onboard-bootstrap (idle until enrol)"
+		eend 0
+		return 0
+	fi
+	ebegin "Starting nida-onboard-bootstrap"
+	/opt/nida/nida-onboard bootstrap
+	eend $?
+}

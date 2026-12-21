@@ -59,9 +59,10 @@ cmdline: `nida.ui=gui|tui|dialog`. Спеки:
 `docs/specs/gui-installer.md`, галерея `docs/gui-installer.md`,
 `docs/specs/1.3.2-installer-ui.md`, `docs/specs/1.3.3-installer-theme.md`.
 
-**Клиент портала.** Debian ISO ставит `/opt/nida/nida-onboard`. После
-установки команда `sudo nida-onboard`. Экран
-«Портал» по умолчанию пропускает enrol и пишет
+**Клиент портала.** Debian ISO ставит glibc `/opt/nida/nida-onboard`.
+Alpine ISO ставит musl-бинарь по тому же пути и ссылку
+`/usr/local/sbin/nida-onboard`. После установки команда `sudo nida-onboard`.
+Экран «Портал» по умолчанию пропускает enrol и пишет
 `/etc/nida/onboard/skipped`. Адрес портала на устройстве:
 `/etc/nida/onboard/portal-url`, дефолт `https://portal.nida.ae/`
 (`installer/portal-url.default`). Поле мастера можно заменить. MAC

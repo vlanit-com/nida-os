@@ -47,6 +47,8 @@ rm -f /live/etc/runlevels/default/nida-firstboot \
       /live/etc/runlevels/default/nida-atc-secret \
       /live/etc/runlevels/default/mikopbx \
       /live/etc/runlevels/default/nida-atc-password-heal \
+      /live/etc/runlevels/default/nida-onboard-bootstrap \
+      /live/etc/runlevels/default/nida-onboard-day2 \
       /live/etc/runlevels/default/fail2ban
 if [ -f /live/etc/inittab ] && ! grep -q ttyS0 /live/etc/inittab; then
   echo "ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100" >>/live/etc/inittab

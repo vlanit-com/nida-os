@@ -6,6 +6,13 @@
 
 ## Unreleased
 
+- Alpine ISO ставит musl-клиент `nida-onboard` (`/opt/nida/nida-onboard`,
+  ссылка `/usr/local/sbin/nida-onboard`) и OpenRC-службы
+  `nida-onboard-bootstrap` / `nida-onboard-day2`. Установщик пишет
+  skip/wanted и `portal-url` как на Debian. Pin Alpine остаётся `3.21`.
+  Production enrol-коды по-прежнему на hold. `PORTAL_ENROL_MAC` не
+  включать.
+
 ## 1.4.10 (2026-12-21)
 
 - Сборка Debian golden/live: `mmdebstrap` получает `trixie`,

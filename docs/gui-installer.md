@@ -66,8 +66,8 @@ Hostname, админ, пароль, SSH, TZ, имя/пароль АТС. Без 
 
 ## Экран 6 — Nida Portal
 
-На Debian ISO клиент уже в образе. Alpine ISO клиента `nida-onboard`
-не ставит, экран это пишет. По умолчанию «Пропустить»: установка не ждёт
+На Debian ISO и Alpine ISO клиент уже в образе, экран это пишет.
+По умолчанию «Пропустить»: установка не ждёт
 код Nida Portal. «Настроить после установки» оставляет enrol на первую
 загрузку. После установки команда `sudo nida-onboard`; рабочий enrol:
 `sudo nida-onboard enrol --box-name NAME --code XXXX-XXXX-XXXX`, где

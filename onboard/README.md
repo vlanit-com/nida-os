@@ -51,8 +51,12 @@ rootfs/nida-onboard-bootstrap.service   # nida-onboard bootstrap
 rootfs/nida-onboard-day2.service        # nida-onboard day2 --loop
 ```
 The units expect the binary at `/opt/nida/nida-onboard`. Debian ISO
-(`make iso`) builds the client, copies it into the golden rootfs, and
-enables the units. They stay idle until `state.json` exists.
+(`make iso`) builds the glibc client, copies it into the golden rootfs,
+and enables the systemd units. Alpine ISO (`make iso-alpine`) builds
+the musl client (`scripts/build-onboard-musl.sh` →
+`onboard/bin/nida-onboard-musl`), copies it to the same path, and
+enables OpenRC `nida-onboard-bootstrap` and `nida-onboard-day2`.
+They stay idle until `state.json` exists.
 
 Installer screen **Портал** defaults to skip (`portal.skip: yes` in
 autoinstall / `install-config.json`). Skip writes
@@ -60,8 +64,8 @@ autoinstall / `install-config.json`). Skip writes
 leave enrol for first boot: `sudo nida-onboard mac`, then
 `sudo nida-onboard enrol --box-name NAME --code XXXX-XXXX-XXXX`.
 Successful enrol clears the skip marker.
-Alpine ISO is musl and does not ship this glibc binary.
-Operator steps with screenshots: [`docs/onboard.md`](../docs/onboard.md).
+Alpine ISO ships a musl build of the same client, not the Debian glibc
+binary. Operator steps with screenshots: [`docs/onboard.md`](../docs/onboard.md).
 
 
 State lives in `/etc/nida/onboard/` (`state.json`, 0600; override with
@@ -98,10 +102,31 @@ ISO `Dockerfile.build` stays separate (mmdebstrap + apt cargo for TUI).
 Onboard CI/dev builds use this thin Rust image so the toolchain is pinned
 and repeatable.
 
+## Build musl (Alpine 3.21)
+
+Debian keeps the glibc binary. Alpine native musl is a separate artifact:
+
+```bash
+# musl binary → onboard/bin/nida-onboard-musl
+./scripts/build-onboard-musl.sh
+
+# crate tests on the musl toolchain
+./scripts/build-onboard-musl.sh test
+```
+
+Default image is `rust:1.85-alpine3.21` (Alpine 3.21, rustc 1.85). The
+script installs `musl-dev` in that container so `ring` can compile.
+Distro `rust`/`cargo` on Alpine 3.21 is 1.83 and does not meet crate
+`rust-version = 1.85`. Pin stays `alpine:3.21`. Override with
+`NIDA_ONBOARD_MUSL_IMAGE`. `./scripts/build-onboard.sh` still writes
+`onboard/bin/nida-onboard`. `make iso-alpine` builds the musl binary
+and copies it into the Alpine golden rootfs.
+
 ## Tests
 
 ```bash
 ./scripts/build-onboard.sh test
+./scripts/build-onboard-musl.sh test
 bash tests/unit/test-onboard-install.sh
 bash tests/unit/test-config-json.sh
 ```
