@@ -74,15 +74,17 @@ Pin · значение · файл · проверка:
 - `build/facts.json` `alpine_version` = `3.25.1`
 - branding: `nida.css` 6084 байт, logo SVG, профили `default` и `nida`
   с `logo.png`; `/etc/update-grub.conf` в golden нет
-- ISO `dist/Nida-OS-1.4.10-alpine-amd64.iso` 646M
-- SHA256 `7a9a3d6f8e924d14786adea7de83a8fe6afe662e907bff6169ca9a250e8763c9`
-- `/opt/nida/nida-onboard` в golden нет
+- ISO `dist/Nida-OS-1.4.10-alpine-amd64.iso` 647M
+- SHA256 `81ff36901e3495ae0dc46c5736e9092386361380ef2c5370d28c4491baa47466`
+- golden: `/opt/nida/nida-onboard` static-pie musl, ссылка
+  `/usr/local/sbin/nida-onboard`, OpenRC `nida-onboard-bootstrap` и
+  `nida-onboard-day2` в default
 
 ### QEMU
 
-На момент проверки на хосте уже шла чужая VM `qemu-system-x86_64`
-(`nida-t2_p2`). Чужой процесс не останавливался. `make test-alpine`
-не запускался.
+`make test-alpine` (`-smp 2`): PASS. Агент `NIDA_TEST_PASS` (49 checks),
+включая `onboard-client`. Консоль: зелёный логотип, русский MOTD.
+WARN: hostfwd `:8443` с хоста недоступен, `mikopbx-webui` у агента PASS.
 
 ### Клиент
 
@@ -92,9 +94,10 @@ Pin · значение · файл · проверка:
   `rust:1.85-alpine3.25`)
 - контейнер `alpine:3.25`: `os=3.25.1`, бинарь печатает usage
 - `cargo test`: 72 passed
+- golden `/opt/nida/nida-onboard`: тот же static-pie musl
 - Debian glibc бинарь в этот worktree не собирался и в ISO не клался
 
 ## 4. Что остаётся
 
-- QEMU install `-smp 2` на этом ISO не гонялся: чужая VM.
-- Порт `nida-onboard` в Alpine ISO / OpenRC не делался.
+- Hostfwd HTTPS `:8443` с хоста в этом прогоне не ответил (агент webui PASS).
+- Production enrol-коды на hold. `PORTAL_ENROL_MAC` не включать.
