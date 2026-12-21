@@ -52,7 +52,8 @@ Pin · значение · файл · проверка:
 - Fallback экрана завершения установщика · `3.25`, если нет
   `/etc/alpine-release` · `installer/lib/install-run.sh`.
 
-`NIDA_ALPINE_IMAGE` по-прежнему переопределяет pin.
+`scripts/alpine/build.sh` принимает только `alpine:3.25` /
+`alpine:3.25.*`. Другой `NIDA_ALPINE_IMAGE` останавливает сборку ISO.
 
 ## 2. Отклонённые варианты
 
