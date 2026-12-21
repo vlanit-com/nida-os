@@ -7,12 +7,12 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BUILD_DIR="$PROJECT_ROOT/build"
 ROOTFS="$BUILD_DIR/rootfs/alpine-golden"
 PAYLOAD="$BUILD_DIR/payload"
-ALPINE_IMAGE="${NIDA_ALPINE_IMAGE:-alpine:3.21}"
+ALPINE_IMAGE="${NIDA_ALPINE_IMAGE:-alpine:3.25}"
 OUT_TAR="$PAYLOAD/golden.tar.zst"
 
 mkdir -p "$ROOTFS" "$PAYLOAD"
 # предыдущий прогон мог оставить root-owned дерево
-docker run --rm -v "$ROOTFS:/rootfs" "${NIDA_ALPINE_IMAGE:-alpine:3.21}" \
+docker run --rm -v "$ROOTFS:/rootfs" "$ALPINE_IMAGE" \
     sh -c 'rm -rf /rootfs/* /rootfs/.[!.]* 2>/dev/null || true' >/dev/null
 
 log() { printf '[alpine-golden] %s\n' "$*"; }
@@ -28,6 +28,13 @@ docker run --rm --privileged \
     "$ALPINE_IMAGE" sh -c '
 set -euo pipefail
 apk update -q
+# Docker overlay: grub trigger runs update-grub, grub-probe cannot
+# canonicalize overlay. apk 3.25 treats that trigger error as fatal;
+# 3.21 printed the same probe error and still returned 0.
+# Alpine grub trigger honours disable_trigger=1 in /etc/update-grub.conf.
+# File is removed before packing golden so installed kernels still
+# regenerate grub.cfg. Other apk failures stay fatal.
+printf "%s\n" "disable_trigger=1" >/etc/update-grub.conf
 apk add --no-cache \
     openrc busybox-openrc \
     linux-lts linux-firmware-none mkinitfs \
@@ -48,6 +55,12 @@ apk add --no-cache \
     openssl \
     tar \
     >/tmp/apk.log 2>&1 || { tail -100 /tmp/apk.log; exit 1; }
+rm -f /etc/update-grub.conf
+for p in openrc linux-lts grub grub-efi mkinitfs podman tar; do
+    apk info -e "$p" >/dev/null || { echo "ERROR: package $p not installed"; tail -40 /tmp/apk.log; exit 1; }
+done
+test -x /usr/sbin/grub-probe
+test -d /lib/modules
 
 # populate rootfs tree from current container FS (minus docker mounts)
 tar -C / \
@@ -244,12 +257,13 @@ docker run --rm --privileged \
 
 KVER="$(ls "$ROOTFS/lib/modules" | sort -V | tail -1)"
 PODMAN_V="unknown"
+ALPINE_REL="$(cat "$ROOTFS/etc/alpine-release" 2>/dev/null || echo unknown)"
 python3 - <<PY
 import json, pathlib
 path = pathlib.Path("$BUILD_DIR/facts.json")
 path.write_text(json.dumps({
     "debian_version": "alpine",
-    "alpine_version": "3.21",
+    "alpine_version": "$ALPINE_REL",
     "kernel_version": "$KVER",
     "podman_version": "$PODMAN_V",
     "track": "alpine",
@@ -262,9 +276,13 @@ docker run --rm \
     -v "$ROOTFS:/rootfs" \
     -v "$PROJECT_ROOT/scripts:/scripts:ro" \
     "$ALPINE_IMAGE" sh -c '
+set -eu
+# minirootfs tar is busybox and rejects GNU --owner=0/--group=0,
+# which left branding kit dirs empty on 3.25. GNU tar from apk tar.
+apk add --no-cache tar >/dev/null
+tar --version | grep -q "GNU tar"
 apk add --no-cache python3 py3-pip >/dev/null 2>&1 || true
 pip install --break-system-packages cairosvg pillow >/dev/null 2>&1 || true
-# упрощённо: скопировать kit + профили от root
 mkdir -p /rootfs/usr/share/nida/branding /rootfs/usr/share/nida/fonts \
          /rootfs/opt/nida/installer/branding
 tar -C /project/branding/nida --owner=0 --group=0 -cf - . \
@@ -273,7 +291,10 @@ tar -C /project/installer/branding --owner=0 --group=0 -cf - . \
   | tar -C /rootfs/opt/nida/installer/branding -xf -
 cp -a /project/branding/nida/fonts/. /rootfs/usr/share/nida/fonts/ 2>/dev/null || true
 chown -R root:root /rootfs/usr/share/nida /rootfs/opt/nida/installer/branding
-' || log "WARN: branding kit skip (non-fatal)"
+test -f /rootfs/usr/share/nida/branding/nida.css
+test -d /rootfs/opt/nida/installer/branding/default
+test -d /rootfs/opt/nida/installer/branding/nida
+'
 
 log "pack $OUT_TAR"
 rm -f "$OUT_TAR"

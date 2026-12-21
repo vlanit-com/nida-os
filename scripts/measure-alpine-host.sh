@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${NIDA_ALPINE_SPIKE_DIR:-$ROOT/build/alpine-spike}"
-ALPINE_IMAGE="${NIDA_ALPINE_IMAGE:-alpine:3.21}"
+ALPINE_IMAGE="${NIDA_ALPINE_IMAGE:-alpine:3.25}"
 REPORT="$OUT/report.md"
 ROOTFS_TAR="$OUT/alpine-host.tar.zst"
 SPEC="$ROOT/docs/specs/alpine-dual-track.md"

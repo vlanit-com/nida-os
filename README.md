@@ -105,6 +105,12 @@ Debian шрифт консоли `CyrSlav-DejaVu30x16`. Alpine: `UniCyr_8x16.psf
 `consolefont`, GRUB `fbcon=nodefer`. Alpine sudo: `/etc/sudoers.d/wheel`.
 Спека: `docs/specs/console-login-brand.md`.
 
+**Alpine pin.** Образ dual-track ISO: `alpine:3.25`
+(`/etc/alpine-release` на golden 3.25.1). Файлы:
+`scripts/alpine/10-golden-rootfs.sh`, `20-live-rootfs.sh`,
+`30-initramfs.sh`. Проверка: `make iso-alpine`, `build/facts.json`,
+`docs/specs/alpine-3.25-iso.md`.
+
 **TPM 2.0.** Установщик на экране оборудования пишет пригодность в
 `/etc/nida/tpm.json` (`present`, `version`, `device`, `usable`, `reason`).
 Нет TPM 2.0 или есть только TPM 1.2: `usable=false`, установка идёт дальше.

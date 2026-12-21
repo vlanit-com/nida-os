@@ -102,9 +102,10 @@ ISO `Dockerfile.build` stays separate (mmdebstrap + apt cargo for TUI).
 Onboard CI/dev builds use this thin Rust image so the toolchain is pinned
 and repeatable.
 
-## Build musl (Alpine 3.21)
+## Build musl (follows Alpine OS image)
 
-Debian keeps the glibc binary. Alpine native musl is a separate artifact:
+Debian keeps the glibc binary. Alpine native musl is a separate artifact.
+`make iso-alpine` builds it and copies it into the Alpine golden rootfs:
 
 ```bash
 # musl binary → onboard/bin/nida-onboard-musl
@@ -114,13 +115,16 @@ Debian keeps the glibc binary. Alpine native musl is a separate artifact:
 ./scripts/build-onboard-musl.sh test
 ```
 
-Default image is `rust:1.85-alpine3.21` (Alpine 3.21, rustc 1.85). The
-script installs `musl-dev` in that container so `ring` can compile.
-Distro `rust`/`cargo` on Alpine 3.21 is 1.83 and does not meet crate
-`rust-version = 1.85`. Pin stays `alpine:3.21`. Override with
-`NIDA_ONBOARD_MUSL_IMAGE`. `./scripts/build-onboard.sh` still writes
-`onboard/bin/nida-onboard`. `make iso-alpine` builds the musl binary
-and copies it into the Alpine golden rootfs.
+The musl build uses the same Alpine branch as the OS image:
+`NIDA_ALPINE_IMAGE` (default `alpine:3.25`). If
+`rust:1.85-alpine<major.minor>` exists for that branch, the script uses
+it and installs `musl-dev` so `ring` can compile. If no matching official
+Rust image exists, the script installs distro `rust`/`cargo`/`musl-dev`
+inside `NIDA_ALPINE_IMAGE` and requires rustc >= 1.85. Override the
+builder with `NIDA_ONBOARD_MUSL_IMAGE`. `./scripts/build-onboard.sh`
+still writes `onboard/bin/nida-onboard`. Alpine ISO scripts default pin
+is `alpine:3.25`. `make iso-alpine` copies the musl binary to
+`/opt/nida/nida-onboard` in the Alpine golden rootfs.
 
 ## Tests
 

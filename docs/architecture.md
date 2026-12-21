@@ -174,9 +174,10 @@ logind (`/etc/systemd/logind.conf.d/01-nida.conf`, 1.2.4):
   контрольных сумм → публикация релиза (`--verify-tag`). Тег и уже
   опубликованные файлы после публикации не меняются (идея #11).
 - Workflow `build-iso-alpine` (`.github/workflows/build-iso-alpine.yml`):
-  тот же тег, отдельная сборка `make iso-alpine`. В релиз добавляются
+  тот же тег, отдельная сборка `make iso-alpine`. Pin контейнера сборки
+  golden/live: `alpine:3.25` (`NIDA_ALPINE_IMAGE`). В релиз добавляются
   только `*-alpine-amd64.iso` и подписи; Debian ISO не пересобирается
-  и не перезаписывается.
+  и не перезаписывается. Спека: `docs/specs/alpine-3.25-iso.md`.
 - Подпись: `scripts/sign-release.sh`, detached-sign `*.iso.sha256` ключом
   релиза. Приватный ключ — GitHub Secret `RELEASE_GPG_PRIVATE_KEY`;
   публичный — `rootfs/etc-nida-release.pub` (ed25519,
