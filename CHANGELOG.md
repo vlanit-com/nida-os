@@ -6,16 +6,18 @@
 
 ## Unreleased
 
-- Alpine ISO ставит musl-клиент `nida-onboard` (`/opt/nida/nida-onboard`,
-  ссылка `/usr/local/sbin/nida-onboard`) и OpenRC-службы
-  `nida-onboard-bootstrap` / `nida-onboard-day2`. Установщик пишет
-  skip/wanted и `portal-url` как на Debian. Production enrol-коды
-  по-прежнему на hold. `PORTAL_ENROL_MAC` не включать.
-- Pin Alpine ISO: `alpine:3.25` (golden `/etc/alpine-release` 3.25.1).
-  При `apk add` в docker overlay grub-trigger отключается на время
-  установки. Branding копируется GNU `tar`. Musl-клиент собирается
-  на той же ветке Alpine, что образ. Спека:
-  `docs/specs/alpine-3.25-iso.md`.
+## 1.4.11 (2026-12-21)
+
+- Alpine ISO ставит musl-клиент `nida-onboard` в
+  `/opt/nida/nida-onboard`, ссылка `/usr/local/sbin/nida-onboard`.
+  OpenRC поднимает `nida-onboard-bootstrap` и `nida-onboard-day2`.
+  Установщик пишет skip, wanted и `portal-url` как на Debian.
+- Pin Alpine ISO: `alpine:3.25`, golden `/etc/alpine-release` 3.25.1.
+  Musl-клиент собирается на той же ветке Alpine, что образ.
+- При `apk add` в docker overlay grub-trigger отключается на время
+  установки. Branding в golden копируется GNU `tar`.
+- Production enrol-коды остаются на hold. `PORTAL_ENROL_MAC` не
+  включать. Спека pin: `docs/specs/alpine-3.25-iso.md`.
 
 ## 1.4.10 (2026-12-21)
 
