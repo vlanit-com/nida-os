@@ -15,10 +15,10 @@ cd "$PROJECT_ROOT"
 [ -f "$BUILD_DIR/payload/mikopbx.tar.zst" ] || \
     fail "нет build/payload/mikopbx.tar.zst — scripts/pull-mikopbx.sh"
 
-ALPINE_IMAGE="${NIDA_ALPINE_IMAGE:-alpine:3.21}"
+ALPINE_IMAGE="${NIDA_ALPINE_IMAGE:-alpine:3.25}"
 case "$ALPINE_IMAGE" in
-    alpine:3.21|alpine:3.21.*) ;;
-    *) fail "pin Alpine должен остаться 3.21, сейчас NIDA_ALPINE_IMAGE=$ALPINE_IMAGE" ;;
+    alpine:3.25|alpine:3.25.*) ;;
+    *) fail "pin Alpine должен остаться 3.25, сейчас NIDA_ALPINE_IMAGE=$ALPINE_IMAGE" ;;
 esac
 
 log "=== сборка nida-onboard (musl) ==="

@@ -20,7 +20,9 @@ trigger `grub-2.16` запускал `update-grub`, `grub-probe` не канон
 печатался, apk возвращал 0. Branding copy шёл через busybox `tar` без GNU
 `--owner=0`, каталоги kit в golden оставались пустыми.
 
-Порт клиента OpenRC в эту задачу не входит. `PORTAL_ENROL_MAC` не включался.
+Клиент портала уже в master (PR 79): musl `/opt/nida/nida-onboard`,
+OpenRC bootstrap/day-2. Этот бамп pin сохраняет тот порт.
+`PORTAL_ENROL_MAC` не включался.
 
 ## 1. Решение
 
@@ -44,7 +46,9 @@ Pin · значение · файл · проверка:
   `/usr/share/nida/branding/`, `/opt/nida/installer/branding/`.
 - Musl-клиент · собирается на той же ветке Alpine, что образ:
   `scripts/build-onboard-musl.sh`, default `alpine:3.25`, артефакт
-  `onboard/bin/nida-onboard-musl`. В golden/live не кладётся.
+  `onboard/bin/nida-onboard-musl`. `scripts/alpine/build.sh` pin
+  `alpine:3.25`, собирает musl до golden. Golden кладёт бинарь в
+  `/opt/nida/nida-onboard`.
 - Fallback экрана завершения установщика · `3.25`, если нет
   `/etc/alpine-release` · `installer/lib/install-run.sh`.
 
@@ -55,7 +59,8 @@ Pin · значение · файл · проверка:
 - Оставить default pin `alpine:3.21` после успешной сборки ISO 3.25.
 - Глотать любой ненулевой код `apk add`.
 - Класть Debian glibc `onboard/bin/nida-onboard` в Alpine ISO.
-- Дописывать незавершённый OpenRC/installer порт клиента.
+- Откатывать порт клиента из master при бампе pin.
+- Собирать musl-клиент на `alpine:3.21`, пока образ ISO на `3.25`.
 - Включать `PORTAL_ENROL_MAC`.
 
 ## 3. Проверка (факт)

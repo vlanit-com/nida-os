@@ -62,7 +62,7 @@ grep -q 'ln -sfn /opt/nida/nida-onboard "$ROOTFS/usr/local/sbin/nida-onboard"' \
 grep -q 'nida-onboard-musl' "$ROOT/scripts/alpine/10-golden-rootfs.sh"
 grep -q 'ln -sfn /opt/nida/nida-onboard "$R/usr/local/sbin/nida-onboard"' \
     "$ROOT/scripts/alpine/10-golden-rootfs.sh"
-grep -q 'ALPINE_IMAGE:-alpine:3.21' "$ROOT/scripts/alpine/build.sh"
+grep -q 'ALPINE_IMAGE:-alpine:3.25' "$ROOT/scripts/alpine/build.sh"
 grep -q 'nida-onboard-musl' "$ROOT/scripts/alpine/build.sh"
 ! grep -q 'Alpine ISO не ставится' "$ROOT/installer/lib/onboard.sh"
 ! grep -q 'в Alpine ISO нет nida-onboard' "$ROOT/installer/lib/install-run.sh"
