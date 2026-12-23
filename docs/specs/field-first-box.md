@@ -22,8 +22,9 @@ KMS/firmware/USB-boot/реальные SSD.
 ## Чеклист
 
 ### A. Подготовка
-- [ ] ISO 1.3.2 (или актуальный тег): `sha256sum -c` + GPG
-      (`rootfs/etc-nida-release.pub`)
+- [ ] ISO актуального тега (сейчас 1.4.11 с GitHub Releases):
+      `sha256sum -c` + GPG (`rootfs/etc-nida-release.pub`).
+      Чеклист для человека: [hardware-checklist.md](../hardware-checklist.md)
 - [ ] Железо: 2× SSD ≥64 ГиБ, UEFI, сеть, консоль/HDMI
 - [ ] Запись USB (`write-usb.sh` / см. `docs/installation.md`)
 - [ ] Сняты данные со старого бокса (если миграция): backup MikoPBX / #41

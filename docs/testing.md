@@ -365,7 +365,8 @@ WARN, не FAIL. Спека: `docs/specs/t11-performance-baseline.md`.
 - Проверка SIP-регистрации/звонка (требуется SIP-клиент/транк).
 - Загрузка Legacy BIOS (не поддерживается в v1; fallback `EFI/BOOT/BOOTX64.EFI` на целевом ESP добавлен).
 - Secure Boot (не входит в v1).
-- **Полевой первый бокс (#42)** — чеклист: `docs/specs/field-first-box.md`
+- **Полевой первый бокс (#42)** — чеклист: `docs/specs/field-first-box.md`;
+  бланк для человека: `docs/hardware-checklist.md`
   (зеркало на двух SSD, паритет, выдержка; результаты — сюда вручную).
 
 ## Воспроизводимость сборки

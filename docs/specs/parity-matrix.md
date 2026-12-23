@@ -34,5 +34,5 @@
 ## 3. Проверка
 
 - Документ в wiki + эта спека в репо.
-- Полевой чеклист: `docs/specs/field-visit-plan.md` / field-first-box.
+- Полевой чеклист: `docs/hardware-checklist.md` / `docs/specs/field-first-box.md`.
 - Закрытие #40 после публикации wiki (код не требуется).
