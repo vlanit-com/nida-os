@@ -2,6 +2,7 @@
 enable nida-firstboot.service
 enable nida-atc-password-heal.service
 enable nida-atc-secret.service
+enable nida-onboard-connect.service
 enable nida-onboard-bootstrap.service
 enable nida-onboard-day2.service
 enable ssh.service

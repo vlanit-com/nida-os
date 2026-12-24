@@ -6,6 +6,16 @@
 
 ## Unreleased
 
+- Новый путь подключения: `nida-onboard connect`. Edge сам делает ключ
+  WireGuard, спрашивает портал и показывает код. Служба
+  `nida-onboard-connect` на первой загрузке, если установщик не
+  пропускал портал. Старый enrol остаётся. Секрет poll и токен
+  connected в TPM. Doctor и тест-агент проверяют клиент, секреты и
+  `wg-box`. Спека: `docs/specs/edge-connect.md`. Портал: `#3341` / `#3342`.
+- Debian bootstrap: ready-отчёт содержит шаг `trust`; bootstrap не
+  стартует свой unit; day-2 на systemd стартует с `--no-block`.
+  Задачи: `#83`.
+
 ## 1.4.11 (2026-12-21)
 
 - Alpine ISO ставит musl-клиент `nida-onboard` в

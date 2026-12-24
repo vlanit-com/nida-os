@@ -57,9 +57,9 @@ rc-update add mikopbx default 2>/dev/null || true
 # клиент портала: skip не блокирует загрузку; enrol остаётся ручным
 if [ -x /opt/nida/nida-onboard ]; then
     if [ -f /etc/nida/onboard/skipped ]; then
-        log "клиент портала: настройка пропущена. Позже: sudo nida-onboard unskip && sudo nida-onboard enrol --box-name NAME --code CODE"
+        log "клиент портала: настройка пропущена. Позже: sudo nida-onboard unskip && sudo nida-onboard connect"
     elif [ ! -f /etc/nida/onboard/state.json ]; then
-        log "клиент портала установлен. MAC: sudo nida-onboard mac. Enrol: sudo nida-onboard enrol --box-name NAME --code CODE. Пропуск: sudo nida-onboard skip"
+        log "клиент портала установлен. Код на экране: sudo nida-onboard connect. Старый enrol: sudo nida-onboard enrol --box-name NAME --code CODE. Пропуск: sudo nida-onboard skip"
     fi
 fi
 

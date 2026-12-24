@@ -2,6 +2,7 @@
 //! Spec: pbx-box-standard openspec/changes/box-onboard-client-mac-trust/ (#1342/#1345).
 
 mod bootstrap;
+mod connect;
 mod contracts;
 mod day2;
 mod enrol;
@@ -235,6 +236,20 @@ fn run() -> Result<(), String> {
             print!("{}", ui::render_enrol_html(&name, &nics, &selected));
             Ok(())
         }
+        "connect" => {
+            let portal = portal::resolve_portal_url(arg(&args, "--portal-url").as_deref(), &dir);
+            let transport = UreqTransport::new(Duration::from_secs(30));
+            let mut exec = bootstrap::SystemStepExecutor {
+                state_dir: dir.clone(),
+                wg_private_b64: None,
+            };
+            connect::connect_and_tunnel(
+                &mut state, &dir, &transport, &portal, &connect::facts_from_system(),
+                &connect::ConsoleScreen, &sleeper, &mut exec, &tpm,
+            )?;
+            clear_skip(&dir);
+            Ok(())
+        }
         "enrol" => {
             let portal = portal::resolve_portal_url(arg(&args, "--portal-url").as_deref(), &dir);
             let code = env_or(&args, "--code", "NIDA_ENROL_CODE")
@@ -281,7 +296,7 @@ fn run() -> Result<(), String> {
         }
         "day2" => poll_loop(&mut state, &dir, !has(&args, "--loop"), &tpm, &sleeper),
         _ => Err(format!(
-            "usage: nida-onboard <mac|enrol|bootstrap|day2|render-ui|skip|unskip> \
+            "usage: nida-onboard <mac|connect|enrol|bootstrap|day2|render-ui|skip|unskip> \
              [--portal-url URL] [--code CODE] [--box-name NAME] [--iface NIC] [--loop] [--state-dir DIR] \
              (got {cmd:?})")),
     }

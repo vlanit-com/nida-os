@@ -17,6 +17,8 @@ CLI `nida-doctor` на консоли с FB неудобен. Установщи
 - Checks (поле): `ntp-synchronized`, `btrfs-device-stats`, `efi-esp`,
   `wireguard-handshake`; `lvm-mirror-health` деградация → **WARN(3)**;
   DNS без default route → SKIP. `--quiet` = 0 при только WARN.
+  Портал: `onboard-client`, `onboard-secrets`, `onboard-tunnel`
+  (skip SKIP, wanted без state WARN).
 
 ## 2. Отклонённые
 

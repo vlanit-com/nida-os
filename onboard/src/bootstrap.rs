@@ -77,11 +77,16 @@ pub fn running_report(step: &str, done: &[&str]) -> serde_json::Value {
     })
 }
 
+/// Portal ready requires trust plus the four apply steps.
+pub fn ready_steps() -> &'static [&'static str] {
+    &["trust", "wireguard", "agent", "start", "self_check"]
+}
+
 pub fn ready_report() -> serde_json::Value {
     serde_json::json!({
         "status": "ready",
         "step": "self_check",
-        "steps": step_entries(&["wireguard", "agent", "start", "self_check"], true, ""),
+        "steps": step_entries(ready_steps(), true, ""),
         "failed_step": "",
         "detail": "",
     })
@@ -244,6 +249,22 @@ fn enable_unit(unit: &str) -> Result<(), String> {
     run("systemctl", &["enable", unit])
 }
 
+/// Bootstrap must not start its own oneshot: that deadlocks systemd and
+/// recurses on OpenRC.
+pub fn is_bootstrap_unit(unit: &str) -> bool {
+    unit == "nida-onboard-bootstrap" || unit == "nida-onboard-bootstrap.service"
+}
+
+/// systemd start args. Day-2 is After=bootstrap, so a blocking start from
+/// the oneshot waits forever; --no-block queues the job.
+pub fn systemd_start_args(unit: &str) -> Vec<String> {
+    if unit == "nida-onboard-day2.service" {
+        vec!["start".into(), "--no-block".into(), unit.into()]
+    } else {
+        vec!["start".into(), unit.into()]
+    }
+}
+
 fn start_unit(unit: &str) -> Result<(), String> {
     if host_uses_openrc() {
         let running = std::process::Command::new("rc-service")
@@ -258,7 +279,9 @@ fn start_unit(unit: &str) -> Result<(), String> {
         }
         return run("rc-service", &[unit, "start"]);
     }
-    run("systemctl", &["start", unit])
+    let args = systemd_start_args(unit);
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    run("systemctl", &refs)
 }
 
 fn unit_is_active(unit: &str) -> Result<(), String> {
@@ -348,8 +371,8 @@ impl StepExecutor for SystemStepExecutor {
     fn start(&mut self, pack: &BootstrapPack) -> Result<(), String> {
         start_unit(&wg_unit(&pack.wireguard))?;
         for unit in fixed_bootstrap_units(pack) {
-            // OpenRC bootstrap is this process; starting it again would recurse.
-            if host_uses_openrc() && *unit == "nida-onboard-bootstrap" {
+            // This process is bootstrap; starting the unit again deadlocks.
+            if is_bootstrap_unit(unit) {
                 continue;
             }
             if unit_present(unit) {
@@ -443,6 +466,36 @@ mod tests {
         assert_eq!(openrc, &["nida-onboard-bootstrap", "nida-onboard-day2"]);
         assert_eq!(wg_service_name("wg-box", true), "wg-quick.wg-box");
         assert_eq!(wg_service_name("wg-box", false), "wg-quick@wg-box.service");
+    }
+
+    #[test]
+    fn ready_report_includes_trust() {
+        let r = ready_report();
+        let steps: Vec<&str> = r["steps"].as_array().unwrap().iter()
+            .map(|s| s["step"].as_str().unwrap()).collect();
+        assert_eq!(steps, ready_steps());
+        assert!(steps.contains(&"trust"));
+        assert_eq!(r["status"], "ready");
+    }
+
+    #[test]
+    fn bootstrap_unit_is_not_started_from_bootstrap() {
+        assert!(is_bootstrap_unit("nida-onboard-bootstrap.service"));
+        assert!(is_bootstrap_unit("nida-onboard-bootstrap"));
+        assert!(!is_bootstrap_unit("nida-onboard-day2.service"));
+        assert!(!is_bootstrap_unit("nida-onboard-day2"));
+    }
+
+    #[test]
+    fn day2_systemd_start_is_nonblocking() {
+        assert_eq!(
+            systemd_start_args("nida-onboard-day2.service"),
+            vec!["start", "--no-block", "nida-onboard-day2.service"]
+        );
+        assert_eq!(
+            systemd_start_args("wg-quick@wg-box.service"),
+            vec!["start", "wg-quick@wg-box.service"]
+        );
     }
 
     #[test]

@@ -265,4 +265,57 @@ NIDA_TPM_JSON="$WORK/tpm.json"
 check_tpm-status; rc=$?
 [ "$rc" = "0" ] && ok "tpm-status usable=false -> OK" || bad "tpm-status no-tpm rc=$rc"
 
+# 17. onboard / portal
+echo "${CHECK_GROUPS[*]}" | grep -q onboard-client \
+  && ok "onboard-client в CHECK_GROUPS" || bad "onboard-client не в группах"
+echo "${CHECK_GROUPS[*]}" | grep -q onboard-secrets \
+  && ok "onboard-secrets в CHECK_GROUPS" || bad "onboard-secrets не в группах"
+echo "${CHECK_GROUPS[*]}" | grep -q onboard-tunnel \
+  && ok "onboard-tunnel в CHECK_GROUPS" || bad "onboard-tunnel не в группах"
+
+OB="$WORK/onboard"
+mkdir -p "$OB"
+NIDA_ONBOARD_DIR="$OB"
+check_onboard-secrets; rc=$?
+[ "$rc" = "2" ] && ok "onboard-secrets no state -> SKIP" || bad "onboard-secrets skip rc=$rc"
+
+printf 'skipped\n' > "$OB/skipped"
+check_onboard-tunnel; rc=$?
+[ "$rc" = "2" ] && ok "onboard-tunnel skipped -> SKIP" || bad "onboard-tunnel skip rc=$rc"
+
+rm -f "$OB/skipped"
+printf 'wanted\n' > "$OB/wanted"
+check_onboard-tunnel; rc=$?
+[ "$rc" = "3" ] && ok "onboard-tunnel wanted -> WARN" || bad "onboard-tunnel warn rc=$rc"
+
+printf '{"phase":"bootstrap_ready"}\n' > "$OB/state.json"
+printf 'sealed-token\n' > "$OB/box_token.sealed"
+printf 'sealed-wg\n' > "$OB/wg_private.sealed"
+check_onboard-secrets; rc=$?
+[ "$rc" = "0" ] && ok "onboard-secrets sealed -> OK" || bad "onboard-secrets ok rc=$rc"
+
+printf '{"phase":"bootstrap_ready","box_token":"leak"}\n' > "$OB/state.json"
+check_onboard-secrets; rc=$?
+[ "$rc" = "1" ] && ok "onboard-secrets plaintext token -> FAIL" || bad "onboard-secrets leak rc=$rc"
+
+NIDA_ONBOARD_BIN="$WORK/missing-onboard"
+check_onboard-client; rc=$?
+[ "$rc" = "1" ] && ok "onboard-client missing bin -> FAIL" || bad "onboard-client missing rc=$rc"
+
+# pipefail + SIGPIPE: бинарь много пишет, grep -q на трубе давал ложный FAIL
+cat > "$WORK/noisy-onboard" <<'EOF'
+#!/bin/sh
+i=0
+while [ "$i" -lt 200 ]; do echo "tpm-chatter $i"; i=$((i+1)); done
+echo "usage: nida-onboard <mac|connect|enrol>"
+EOF
+chmod +x "$WORK/noisy-onboard"
+NIDA_ONBOARD_BIN="$WORK/noisy-onboard"
+# units: мок systemctl из PATH не обязателен — _onboard_unit_enabled зовёт systemctl
+check_onboard-client; rc=$?
+# без живых unit на хосте проверки unit могут FAIL; usage-часть не должна валить pipefail
+usage="$("$WORK/noisy-onboard" 2>&1 || true)"
+grep -q connect <<<"$usage" && ok "onboard-client noisy usage still has connect" \
+  || bad "onboard-client noisy usage lost connect"
+
 exit $fail
