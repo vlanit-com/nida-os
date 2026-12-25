@@ -22,7 +22,7 @@ KMS/firmware/USB-boot/реальные SSD.
 ## Чеклист
 
 ### A. Подготовка
-- [ ] ISO актуального тега (сейчас 1.4.11 с GitHub Releases):
+- [ ] ISO актуального тега (сейчас 1.4.12 с GitHub Releases):
       `sha256sum -c` + GPG (`rootfs/etc-nida-release.pub`).
       Чеклист для человека: [hardware-checklist.md](../hardware-checklist.md)
 - [ ] Железо: 2× SSD ≥64 ГиБ, UEFI, сеть, консоль/HDMI
