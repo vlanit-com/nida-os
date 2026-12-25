@@ -6,6 +6,10 @@
 
 ## Unreleased
 
+## 1.4.12 (2026-12-25)
+
+- Клиент `nida-onboard`: HTTPS к порталу. Сборка ureq с feature `tls`
+  (rustls); одного `rustls` без `tls` недостаточно.
 - Новый путь подключения: `nida-onboard connect`. Edge сам делает ключ
   WireGuard, спрашивает портал и показывает код. Служба
   `nida-onboard-connect` на первой загрузке, если установщик не

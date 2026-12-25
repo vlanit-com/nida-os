@@ -245,7 +245,7 @@ settings are applied in the PBX. Until the client can apply a day-2
 document in the PBX, it writes `desired-state.json` and reports
 `failed`, not `applied`.
 
-Do not issue production enrol codes for Nida OS 1.4.11 until #3052 and
+Do not issue production enrol codes for Nida OS 1.4.12 until #3052 and
 the portal change `remediate-onboard-pack-review` are done. Lab and
 staging portals may be used to try the client. Do not merge portal PR
 #3042 into this contour. Do not enable `PORTAL_ENROL_MAC`.

@@ -29,7 +29,7 @@ ifaces)
   printf '%s\n' '{"interfaces":[{"name":"enp1s0","mac":"52:54:00:12:34:56"},{"name":"enp2s0","mac":"52:54:00:65:43:21"}]}'
   ;;
 version)
-  printf '%s\n' '{"version":"1.4.11"}'
+  printf '%s\n' '{"version":"1.4.12"}'
   ;;
 *) echo "usage: $0 hardware|disks|ifaces|version" >&2; exit 2 ;;
 esac
@@ -180,7 +180,7 @@ kill "$SRV" 2>/dev/null || true
 wait "$SRV" 2>/dev/null || true
 
 cat > "$RUNDIR/finish.txt" <<'EOF'
-Nida OS 1.4.11
+Nida OS 1.4.12
 Debian: 13
 Podman: (included)
 MikoPBX: 2026.6.99
