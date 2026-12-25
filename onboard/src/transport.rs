@@ -1,4 +1,4 @@
-//! HTTP transport abstraction. Production: ureq+rustls. Tests: FakeTransport
+//! HTTP transport abstraction. Production: ureq+tls/rustls. Tests: FakeTransport
 //! (scripted replies, records every request, never touches the network).
 
 use serde_json::Value;
@@ -121,5 +121,32 @@ pub mod fakes {
 
     impl Sleeper for FakeSleeper {
         fn sleep(&self, d: Duration) { self.sleeps.borrow_mut().push(d); }
+    }
+}
+
+#[cfg(test)]
+mod ureq_https {
+    use super::*;
+
+    /// Live GET: FakeTransport cannot catch a missing ureq TLS backend.
+    #[test]
+    fn ureq_get_https_portal_has_tls_backend() {
+        let t = UreqTransport::new(Duration::from_secs(15));
+        match t.get("https://portal.nida.ae/", None) {
+            Ok(reply) => {
+                assert!(
+                    (200..400).contains(&reply.status),
+                    "HTTPS GET portal status {}",
+                    reply.status
+                );
+            }
+            Err(e) => {
+                assert!(
+                    !e.0.contains("no TLS backend"),
+                    "ureq HTTPS disabled: {e}"
+                );
+                panic!("HTTPS GET https://portal.nida.ae/ failed: {e}");
+            }
+        }
     }
 }
