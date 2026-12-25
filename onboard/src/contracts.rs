@@ -335,6 +335,9 @@ mod tests {
         let mut v: Value = serde_json::from_str(PACK).unwrap();
         v["extra_field"] = json!(1);
         assert!(parse_bootstrap_pack(&v.to_string()).is_err());
+        let mut note: Value = serde_json::from_str(PACK).unwrap();
+        note["agent"]["poll_interval_note"] = json!("hint only");
+        assert!(parse_bootstrap_pack(&note.to_string()).is_err());
     }
 
     #[test]

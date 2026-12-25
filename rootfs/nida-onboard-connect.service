@@ -1,0 +1,16 @@
+[Unit]
+Description=Nida Edge asks the portal and shows the connect code
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/nida/onboard/wanted
+ConditionPathExists=!/etc/nida/onboard/skipped
+ConditionPathExists=!/etc/nida/onboard/state.json
+
+[Service]
+Type=simple
+ExecStart=/opt/nida/nida-onboard connect
+StandardOutput=journal+console
+StandardError=journal+console
+
+[Install]
+WantedBy=multi-user.target

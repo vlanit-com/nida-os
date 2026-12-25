@@ -228,6 +228,8 @@ install -D -m 0755 "$PROJECT_ROOT/onboard/bin/nida-onboard" \
 # команда в PATH гостя (как nida-doctor); юниты по-прежнему ExecStart в /opt/nida
 install -d -m 0755 "$ROOTFS/usr/local/sbin"
 ln -sfn /opt/nida/nida-onboard "$ROOTFS/usr/local/sbin/nida-onboard"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-onboard-connect.service" \
+    "$ROOTFS/etc/systemd/system/nida-onboard-connect.service"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-onboard-bootstrap.service" \
     "$ROOTFS/etc/systemd/system/nida-onboard-bootstrap.service"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-onboard-day2.service" \
@@ -267,6 +269,7 @@ for unit in nida-firstboot.service nida-test-agent.service \
             nida-ota-test.service nida-backup-test.service \
             nida-atc-password-heal.service \
             nida-atc-secret.service \
+            nida-onboard-connect.service \
             nida-onboard-bootstrap.service nida-onboard-day2.service \
             systemd-networkd.service systemd-resolved.service \
             systemd-timesyncd.service nftables.service \

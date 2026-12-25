@@ -25,6 +25,7 @@ CHECK_GROUPS=(
     "ssh:ssh-host-keys ssh-service-active security-root-ssh-denied security-fail2ban bin-login-present"
     "mikopbx:openrc-mikopbx mikopbx-service-active mikopbx-image-version mikopbx-cf-nonempty atc-ssh-port-23 atc-password-nonempty atc-secret-exists atc-env-in-container mikopbx-webui mikopbx-api-login"
     "updates:apk-upgradable pre-update-snapshot mikopbx-image-pin ota-package-present ota-last-result"
+    "portal:onboard-client onboard-secrets onboard-tunnel"
 )
 else
 CHECK_GROUPS=(
@@ -36,6 +37,7 @@ CHECK_GROUPS=(
     "mikopbx:quadlet-service mikopbx-service-active mikopbx-image-version mikopbx-cf-nonempty atc-ssh-port-23 atc-password-nonempty atc-secret-exists atc-no-plaintext-in-quadlet atc-env-in-container atc-stop-timeout pids-limit mikopbx-webui mikopbx-api-login"
     "logs:journal-persistent journal-last-boot"
     "updates:apt-upgradable pre-update-snapshot mikopbx-image-pin ota-package-present ota-last-result"
+    "portal:onboard-client onboard-secrets onboard-tunnel"
 )
 fi
 
@@ -594,3 +596,81 @@ check_tpm-status() {
     return 3
 }
 hint_tpm-status() { echo "cat /etc/nida/tpm.json; tpm2_getcap properties-fixed"; }
+
+# ============ portal / onboard ============
+_onboard_dir() { echo "${NIDA_ONBOARD_DIR:-/etc/nida/onboard}"; }
+_onboard_bin() { echo "${NIDA_ONBOARD_BIN:-/opt/nida/nida-onboard}"; }
+_onboard_openrc() { [ -d /etc/runlevels ] || grep -qi '^ID=alpine' /etc/os-release 2>/dev/null; }
+
+_onboard_unit_enabled() {
+    local u="$1"
+    if _onboard_openrc; then
+        [ -e "/etc/runlevels/default/$u" ]
+    else
+        systemctl is-enabled --quiet "${u}.service"
+    fi
+}
+
+desc_onboard-client() { echo "клиент портала: бинарь, команда connect, службы"; }
+check_onboard-client() {
+    local bin
+    bin="$(_onboard_bin)"
+    [ -x "$bin" ] || return 1
+    # here-string: nida-doctor uses pipefail; grep -q on a pipe gets SIGPIPE
+    # from tpm2 chatter of `nida-onboard` with no args and the check FAILs.
+    local usage
+    usage="$("$bin" 2>&1 || true)"
+    grep -q connect <<<"$usage" || return 1
+    _onboard_unit_enabled nida-onboard-connect || return 1
+    _onboard_unit_enabled nida-onboard-bootstrap || return 1
+    _onboard_unit_enabled nida-onboard-day2 || return 1
+    return 0
+}
+hint_onboard-client() { echo "ls -l /opt/nida/nida-onboard; nida-onboard; systemctl is-enabled nida-onboard-connect"; }
+
+desc_onboard-secrets() { echo "секреты onboard запечатаны, сырого токена нет"; }
+check_onboard-secrets() {
+    local dir state
+    dir="$(_onboard_dir)"
+    state="$dir/state.json"
+    [ -f "$state" ] || return 2
+    [ -s "$dir/box_token.sealed" ] || return 1
+    [ -s "$dir/wg_private.sealed" ] || return 1
+    grep -q '"box_token"' "$state" && return 1
+    if [ -f "$dir/question.json" ] && grep -q '"secret"' "$dir/question.json"; then
+        return 1
+    fi
+    if [ -f "$dir/connect-answer.json" ] && grep -q '"token"' "$dir/connect-answer.json"; then
+        return 1
+    fi
+    return 0
+}
+hint_onboard-secrets() { echo "ls /etc/nida/onboard/*.sealed; grep -L token /etc/nida/onboard/state.json"; }
+
+desc_onboard-tunnel() { echo "портал: пропуск, ожидание Connect или туннель wg-box"; }
+check_onboard-tunnel() {
+    local dir
+    dir="$(_onboard_dir)"
+    if [ -f "$dir/skipped" ] && [ ! -f "$dir/state.json" ]; then
+        return 2
+    fi
+    if [ -f "$dir/wanted" ] && [ ! -f "$dir/state.json" ]; then
+        return 3
+    fi
+    [ -f "$dir/state.json" ] || return 2
+    ip link show wg-box >/dev/null 2>&1 || return 1
+    command -v wg >/dev/null 2>&1 || return 3
+    local ts now any=0 fresh=0
+    now=$(date +%s)
+    while IFS=$'\t' read -r _ ts; do
+        [ -n "$ts" ] || continue
+        any=1
+        if [ "$ts" -gt 0 ] 2>/dev/null && [ $((now - ts)) -le 180 ]; then
+            fresh=1
+        fi
+    done < <(wg show wg-box latest-handshakes 2>/dev/null)
+    [ "$any" = "1" ] || return 3
+    [ "$fresh" = "1" ] && return 0
+    return 3
+}
+hint_onboard-tunnel() { echo "nida-onboard connect; ip -br link show wg-box; wg show wg-box"; }

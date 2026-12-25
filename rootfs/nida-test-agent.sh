@@ -341,18 +341,28 @@ if is_openrc; then
       test -x /opt/nida/nida-onboard &&
       /opt/nida/nida-onboard skip >/dev/null &&
       test "$(readlink -f /usr/local/sbin/nida-onboard)" = /opt/nida/nida-onboard &&
+      test -e /etc/runlevels/default/nida-onboard-connect &&
       test -e /etc/runlevels/default/nida-onboard-bootstrap &&
       test -e /etc/runlevels/default/nida-onboard-day2 &&
+      usage="$(/opt/nida/nida-onboard 2>&1 || true)" &&
+      grep -q connect <<<"$usage" &&
       test -f /etc/nida/onboard/skipped
     '
+    check "onboard-secrets" lib
+    check "onboard-tunnel" lib
 else
     check "onboard-client" sh -c '
       test -x /opt/nida/nida-onboard &&
       test "$(readlink -f /usr/local/sbin/nida-onboard)" = /opt/nida/nida-onboard &&
+      systemctl is-enabled --quiet nida-onboard-connect.service &&
       systemctl is-enabled --quiet nida-onboard-bootstrap.service &&
       systemctl is-enabled --quiet nida-onboard-day2.service &&
+      usage="$(/opt/nida/nida-onboard 2>&1 || true)" &&
+      grep -q connect <<<"$usage" &&
       test -f /etc/nida/onboard/skipped
     '
+    check "onboard-secrets" lib
+    check "onboard-tunnel" lib
 fi
 
 # --- перезагрузка и проверка сохранения (Т4: автозапуск после reboot) ---

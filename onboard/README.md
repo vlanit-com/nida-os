@@ -9,6 +9,7 @@ desired-state pull loop. Product spec lives in **pbx-box-standard**
 
 ```bash
 nida-onboard mac                                   # auto MAC; asks if several UP NICs on a tty
+nida-onboard connect [--portal-url URL]            # ask portal, show code, wait for Connect
 nida-onboard enrol --box-name NAME --code XXXX-XXXX-XXXX \
     [--portal-url URL] [--iface eth1] [--loop]
 nida-onboard bootstrap                             # retry pack apply, keeps the enrol token

@@ -1,0 +1,38 @@
+#!/sbin/openrc-run
+# Ask the portal and show the connect code. Idle when portal was skipped
+# or state.json already exists (OpenRC has no ConditionPathExists).
+# Background: a person may take minutes to tap Connect.
+
+description="Nida Edge connect: code on screen, then the tunnel"
+pidfile="/run/nida-onboard-connect.pid"
+
+depend() {
+	need net
+	after nida-firstboot
+	use logger
+}
+
+start() {
+	if [ -f /etc/nida/onboard/skipped ] || [ ! -f /etc/nida/onboard/wanted ]; then
+		ebegin "nida-onboard-connect (idle: portal skipped)"
+		eend 0
+		return 0
+	fi
+	if [ -f /etc/nida/onboard/state.json ]; then
+		ebegin "nida-onboard-connect (idle: already connected)"
+		eend 0
+		return 0
+	fi
+	ebegin "Starting nida-onboard-connect"
+	start-stop-daemon --start --background \
+		--make-pidfile --pidfile "$pidfile" \
+		--exec /opt/nida/nida-onboard -- connect
+	eend $?
+}
+
+stop() {
+	ebegin "Stopping nida-onboard-connect"
+	start-stop-daemon --stop --pidfile "$pidfile" 2>/dev/null || true
+	rm -f "$pidfile"
+	eend 0
+}

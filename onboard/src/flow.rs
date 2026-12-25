@@ -59,7 +59,7 @@ pub fn enrol_and_bootstrap(
     bootstrap_from_state(state, dir, transport, sleeper, executor, tpm, portal_url)
 }
 
-fn ensure_wg_keys(state: &OnboardState, dir: &Path, tpm: &dyn Tpm) -> Result<wgkey::WgKeypair, String> {
+pub(crate) fn ensure_wg_keys(state: &OnboardState, dir: &Path, tpm: &dyn Tpm) -> Result<wgkey::WgKeypair, String> {
     if tpm::sealed_path(dir, "wg_private").is_file() {
         let blob = tpm::read_sealed(dir, "wg_private")?;
         let plain = tpm.unseal("wg_private", &blob)?;
@@ -118,6 +118,8 @@ fn bootstrap_already_ready(
     if let Ok(pack) = load_pack_cache(dir) {
         // Best-effort: a local restore glitch must not degrade a ready box.
         let _ = restore_ready_from_pack(&pack, executor);
+    } else {
+        let _ = crate::connect::restore_connect_wg(dir, executor);
     }
     Ok(())
 }
@@ -298,7 +300,9 @@ mod tests {
         assert_eq!(reports[1].body.as_ref().unwrap()["steps"].as_array().unwrap().len(), 1);
         let ready = reports[4].body.as_ref().unwrap();
         assert_eq!(ready["status"], "ready");
-        assert_eq!(ready["steps"].as_array().unwrap().len(), 4);
+        let ready_steps: Vec<&str> = ready["steps"].as_array().unwrap().iter()
+            .map(|s| s["step"].as_str().unwrap()).collect();
+        assert_eq!(ready_steps, ["trust", "wireguard", "agent", "start", "self_check"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
