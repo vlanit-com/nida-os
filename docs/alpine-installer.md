@@ -1,28 +1,51 @@
 # Alpine installer — dialog walk (скрины)
 
 Live Alpine: `NIDA_UI=dialog` на `/dev/tty1` (`LANG=C.UTF-8`,
-`setfont UniCyr_8x16`). GRUB Alpine: `fbcon=nodefer nida.ui=dialog`
+`setfont UniCyr_8x16`). Locale live остаётся `C.UTF-8` для ncurses;
+язык мастера берётся из выбора (`INSTALL_LANG` / `/run/nida/lang`),
+не из locale. GRUB Alpine: `fbcon=nodefer nida.ui=dialog`
 (через `NIDA_ISO_SUFFIX=-alpine` в docker `50-iso`). Без `fbcon=nodefer`
 deferred fbcon → `setfont` rc=71 → тофу вместо кириллицы. Снять:
 `bash scripts/shot-alpine-installer-walk.sh` → `build/alpine-shots/`
 и копия в `docs/alpine-installer/shots/`.
 
-Кадры GRUB / dialog 01–11 — из `build/alpine-shots` (walk 1.4.7, Nida).
-`07b` и login 13–15 — mock под текущий `/etc/issue` (NIDA wordmark);
-полный post-reboot walk — после пересборки ISO с обновлённым
-`rootfs/alpine/etc-issue`.
+Первый шаг dialog — язык: English по умолчанию, Русский доступен.
+Дальше установка и первичная настройка идут на выбранном языке.
+Кадры мастера dialog (язык, оборудование, диск, зеркало, сеть,
+система, сводка, gauge) сняты локальным рендером (`C.UTF-8`,
+шрифт с кириллицей, тема `installer/dialogrc`, текущие каталоги
+`installer/i18n`). Язык галереи — English; рядом — русские кадры
+оборудования и сводки. Walk нового Alpine ISO подтвердил GRUB
+English/Русский, порт WireGuard, финиш и login.
+HTML-мастер Debian — `docs/gui-installer/shots/`.
 
 ---
 
 ## GRUB
 
+Первый пункт — `Install Nida OS … (UEFI)` (English). Второй —
+`Установить Nida OS … (UEFI, Русский)`. Кадр снят с Alpine ISO 1.4.11.
+
 ![GRUB](alpine-installer/shots/01-grub-menu.png)
 
-## Экран 1 — оборудование
+## Экран 1 — язык
+
+English выбран по умолчанию. Заголовок двуязычный (`Language / Язык`).
+`nida.lang=en|ru` только предвыбор, экран не пропускается.
+
+![Язык](alpine-installer/shots/02-language.png)
+
+## Экран 2 — оборудование
+
+CPU, память, сетевые порты, UEFI и статус TPM 2.0. Без UEFI мастер
+не пускает дальше. Нет TPM 2.0 установку не останавливает.
+English: `TPM 2.0: ready to use`. Русский: `TPM 2.0: можно использовать`.
 
 ![Оборудование](alpine-installer/shots/02-hardware.png)
 
-## Экран 2 — диск
+![Оборудование, Русский](alpine-installer/shots/02-hardware-ru.png)
+
+## Экран 3 — диск
 
 ![Выбор диска](alpine-installer/shots/03-disk-select.png)
 
@@ -36,11 +59,11 @@ deferred fbcon → `setfont` rc=71 → тофу вместо кириллицы.
 
 ![Подтверждение зеркала](alpine-installer/shots/05-mirror-confirm.png)
 
-## Экран 3 — сеть
+## Экран 4 — сеть
 
 ![Сеть](alpine-installer/shots/06-network.png)
 
-## Экран 4 — система
+## Экран 5 — система
 
 ![Параметры системы](alpine-installer/shots/07-system-params.png)
 
@@ -50,9 +73,25 @@ deferred fbcon → `setfont` rc=71 → тофу вместо кириллицы.
 
 ## Сводка
 
+Сводка перед установкой включает язык и статус TPM 2.0 на выбранном
+языке (тот же зонд, что на экране оборудования). Нет TPM установку
+не останавливает.
+English: `TPM 2.0: ready to use` / `TPM 2.0: cannot be used (…)` /
+`TPM 2.0: none (the installation goes on without it)`.
+Русский: `TPM 2.0: можно использовать` / `TPM 2.0: использовать нельзя (…)` /
+`TPM 2.0: нет (установку не останавливает)`.
+Кадры ниже — локальный dialog. Walk ISO показал ту же сводку:
+язык и статус TPM 2.0.
+
 ![Сводка](alpine-installer/shots/08-summary.png)
 
+![Сводка, Русский](alpine-installer/shots/08-summary-ru.png)
+
 ## Прогресс установки
+
+Кадры gauge — локальный `dialog --gauge` с теми же строками, что
+`installer/i18n/en.json` (`Checking the files`, `Copying the system`,
+`Adding the phone system`).
 
 ![Ранний gauge](alpine-installer/shots/09-gauge-early.png)
 
@@ -72,6 +111,10 @@ deferred fbcon → `setfont` rc=71 → тофу вместо кириллицы.
 
 Баннер login: `rootfs/alpine/etc-issue` — Alpine + OpenRC + Podman + MikoPBX.
 
+Выбор языка пишется на цель: `/etc/nida/lang`, `/etc/nida/locale.env`,
+`/etc/profile.d/nida-lang.sh`. Нет файла — English. Firstboot и
+`nida-onboard-connect` читают тот же язык.
+
 ---
 
 ## GUI (HTML-мастер)
@@ -81,20 +124,24 @@ deferred fbcon → `setfont` rc=71 → тофу вместо кириллицы.
 `docs/gui-installer/shots/`. Финиш на Alpine пишет `Alpine:`
 (`install_finish_text`), отдельный кадр ниже.
 
-![Экран 1. Оборудование](gui-installer/shots/01-hardware.png)
+![Экран 1. Language](gui-installer/shots/01-language.png)
 
-![Экран 2. Диск](gui-installer/shots/02-disk.png)
+![Экран 2. Hardware check](gui-installer/shots/02-hardware.png)
 
-![Экран 2. RAID1](gui-installer/shots/02b-disk-raid.png)
+![Экран 3. Disk](gui-installer/shots/03-disk.png)
 
-![Экран 3. Сеть](gui-installer/shots/03-network.png)
+![Экран 3. RAID1](gui-installer/shots/03b-disk-raid.png)
 
-![Экран 4. Система](gui-installer/shots/04-system.png)
+![Экран 4. Network](gui-installer/shots/04-network.png)
 
-![Экран 5. WireGuard](gui-installer/shots/05-wireguard.png)
+![Экран 5. System](gui-installer/shots/05-system.png)
 
-![Экран 6. Подтверждение](gui-installer/shots/06-confirm.png)
+![Экран 6. WireGuard](gui-installer/shots/06-wireguard.png)
 
-![Прогресс](gui-installer/shots/07-progress.png)
+![Экран 7. Portal](gui-installer/shots/07-portal.png)
+
+![Экран 8. Confirm](gui-installer/shots/08-confirm.png)
+
+![Прогресс](gui-installer/shots/09-progress.png)
 
 ![Финиш](alpine-installer/shots/gui-08-finish.png)

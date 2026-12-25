@@ -82,7 +82,11 @@ fn accept_box_name(raw: &str) -> Result<String, String> {
 }
 
 fn read_box_name_from_tty() -> Result<String, String> {
-    eprint!("Имя оборудования с экрана Nida Portal: ");
+    if ui::lang_ru() {
+        eprint!("Имя оборудования с экрана Nida Portal: ");
+    } else {
+        eprint!("Box name from the Nida Portal screen: ");
+    }
     let _ = io::stderr().flush();
     let mut line = String::new();
     io::stdin()
@@ -122,18 +126,26 @@ fn resolve_iface(args: &[String], source: &dyn NicSource) -> Result<Option<Strin
         return Ok(None);
     }
     let default = claim_mac(source, None).ok();
-    eprintln!("Несколько сетевых карт. Выберите MAC для портала:");
+    if ui::lang_ru() {
+        eprintln!("Несколько сетевых карт. Выберите MAC для портала:");
+    } else {
+        eprintln!("Several network interfaces. Choose the MAC for the portal:");
+    }
     let mut default_idx = 1usize;
     for (i, nic) in up.iter().enumerate() {
         let mark = if default.as_deref() == Some(nic.mac.as_str()) {
             default_idx = i + 1;
-            "  [по умолчанию]"
+            if ui::lang_ru() { "  [по умолчанию]" } else { "  [default]" }
         } else {
             ""
         };
         eprintln!("  {}) {}  {}{}", i + 1, nic.name, nic.mac, mark);
     }
-    eprint!("Номер [{default_idx}]: ");
+    if ui::lang_ru() {
+        eprint!("Номер [{default_idx}]: ");
+    } else {
+        eprint!("Number [{default_idx}]: ");
+    }
     let _ = io::stderr().flush();
     let mut line = String::new();
     io::stdin().read_line(&mut line).map_err(|e| format!("read choice: {e}"))?;

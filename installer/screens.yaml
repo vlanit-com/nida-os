@@ -3,22 +3,26 @@
 # phase: collect | progress | finish
 # Добавление экрана: запись сюда + handler в gui/server.py (и TUI при необходимости).
 screens:
+  - id: lang
+    enabled: true
+    phase: collect
+    title: "Language"
   - id: hardware
     enabled: true
     phase: collect
-    title: "Проверка оборудования"
+    title: "Hardware check"
   - id: disk
     enabled: true
     phase: collect
-    title: "Выбор диска"
+    title: "Disk"
   - id: network
     enabled: true
     phase: collect
-    title: "Настройка сети"
+    title: "Network"
   - id: system
     enabled: true
     phase: collect
-    title: "Система и MikoPBX"
+    title: "System and MikoPBX"
   - id: wireguard
     enabled: true
     phase: collect
@@ -26,16 +30,16 @@ screens:
   - id: portal
     enabled: true
     phase: collect
-    title: "Портал"
+    title: "Portal"
   - id: confirm
     enabled: true
     phase: collect
-    title: "Подтверждение"
+    title: "Confirm"
   - id: progress
     enabled: true
     phase: progress
-    title: "Установка"
+    title: "Installing"
   - id: finish
     enabled: true
     phase: finish
-    title: "Установка завершена"
+    title: "Installation complete"

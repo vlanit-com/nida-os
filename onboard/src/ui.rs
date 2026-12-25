@@ -3,8 +3,9 @@
 //! accent-2 #BAD52A, border #2a2a2a), Inter body / Bebas Neue labels.
 //! The box name is read-only (portal binding); the MAC picker lists local
 //! NICs with the claimed one pre-selected.
-//! Language: NIDA_ONBOARD_LANG=ru (or LANG starting with ru) draws Russian
-//! copy; otherwise English. Brand names stay Nida OS / Nida Edge.
+//! Language: NIDA_ONBOARD_LANG=ru, else /etc/nida/lang, else LANG starting
+//! with ru. Missing file and unset env → English. Brand names stay Nida OS
+//! / Nida Edge.
 
 use crate::mac::NicInfo;
 
@@ -13,11 +14,19 @@ fn esc(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
-fn lang_ru() -> bool {
-    let raw = std::env::var("NIDA_ONBOARD_LANG")
-        .or_else(|_| std::env::var("LANG"))
-        .unwrap_or_default();
-    raw.to_ascii_lowercase().starts_with("ru")
+pub fn lang_ru() -> bool {
+    if let Ok(raw) = std::env::var("NIDA_ONBOARD_LANG") {
+        if !raw.trim().is_empty() {
+            return raw.to_ascii_lowercase().starts_with("ru");
+        }
+    }
+    if let Ok(raw) = std::fs::read_to_string("/etc/nida/lang") {
+        return raw.trim().to_ascii_lowercase().starts_with("ru");
+    }
+    std::env::var("LANG")
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+        .starts_with("ru")
 }
 
 struct Copy {

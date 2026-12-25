@@ -1,9 +1,9 @@
-Nida OS @NIDA_VERSION@ — Debian 13 + Podman + MikoPBX
+Nida OS @NIDA_VERSION@, Debian 13 + Podman + MikoPBX
 
-Полезные команды:
-  systemctl status mikopbx      — состояние контейнера MikoPBX
-  podman logs mikopbx           — журнал MikoPBX
-  nida-snapshot list          — снапшоты Btrfs
-  journalctl -u nida-firstboot — журнал первичной настройки
+Useful commands:
+  systemctl status mikopbx      state of the phone system
+  podman logs mikopbx           log of the phone system
+  nida-snapshot list            snapshots of the system
+  journalctl -u nida-firstboot  log of the first start
 
-Документация: https://github.com/vlanit-com/nida-os
+Documentation: https://github.com/vlanit-com/nida-os

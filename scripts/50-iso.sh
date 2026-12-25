@@ -68,13 +68,18 @@ case "${NIDA_ISO_SUFFIX:-}" in
         ;;
 esac
 cat >> "$STAGING/boot/grub/grub.cfg" <<EOF
-menuentry "Установить Nida OS $VERSION (UEFI)" --class debian --class gnu-linux {
-    linux /live/vmlinuz ro quiet loglevel=3 nida.live console=tty0 console=ttyS0,115200${NORMAL_EXTRA}
+menuentry "Install Nida OS $VERSION (UEFI)" --class debian --class gnu-linux {
+    linux /live/vmlinuz ro quiet loglevel=3 nida.live nida.lang=en console=tty0 console=ttyS0,115200${NORMAL_EXTRA}
     initrd /live/initrd
 }
 
-menuentry "Установить Nida OS $VERSION (режим отладки)" {
-    linux /live/vmlinuz ro loglevel=7 NIDA_DEBUG=1 nida.live console=tty0 console=ttyS0,115200${DEBUG_EXTRA}
+menuentry "Установить Nida OS $VERSION (UEFI, Русский)" --class debian --class gnu-linux {
+    linux /live/vmlinuz ro quiet loglevel=3 nida.live nida.lang=ru console=tty0 console=ttyS0,115200${NORMAL_EXTRA}
+    initrd /live/initrd
+}
+
+menuentry "Install Nida OS $VERSION (debug)" {
+    linux /live/vmlinuz ro loglevel=7 NIDA_DEBUG=1 nida.live nida.lang=en console=tty0 console=ttyS0,115200${DEBUG_EXTRA}
     initrd /live/initrd
 }
 EOF

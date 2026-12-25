@@ -9,11 +9,13 @@ LOG_FILE="/var/log/nida-install.log"
 # INSTALLER_DIR обычно задан nida-installer; при самостоятельном
 # source (юнит-тесты) выводим из пути common.sh (installer/lib → installer).
 : "${INSTALLER_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+# shellcheck disable=SC1091
+[ -f "$INSTALLER_DIR/lib/lang.sh" ] && . "$INSTALLER_DIR/lib/lang.sh"
 # DIALOGRC применяется ко всем dialog процесса (меню, gauge, msgbox).
 [ -f "$INSTALLER_DIR/dialogrc" ] && export DIALOGRC="$INSTALLER_DIR/dialogrc"
 # backtitle — марка + версия; устанавливается в nida-installer после
 # чтения манифеста (до первого диалога).
-DIALOG_BACKTITLE="Nida OS - установка"
+DIALOG_BACKTITLE="Nida OS - installation"
 # Обёртка: каждый вызов dialog получает --backtitle. Переопределение
 # функцией, а не правкой ~20 вызовов: один источник (ponytail #26-правило
 # о дублировании). command dialog — бинарник, рекурсии нет.
@@ -39,13 +41,16 @@ log() {
 }
 
 die() {
-    log "ОШИБКА: $*"
+    log "ERROR: $*"
     if [ -n "${AUTOMODE:-}" ]; then
         echo "NIDA_INSTALL_FAILED: $*" > /dev/console 2>/dev/null || true
         exit 1
     fi
     progress_abort
-    dialog --title "Ошибка установки" --msgbox "$*\n\nЖурнал: $LOG_FILE" 12 70 || true
+    local title logline
+    title="$(nida_msg err.title 2>/dev/null || echo "Installation error")"
+    logline="$(nida_msg err.log "log=$LOG_FILE" 2>/dev/null || echo "Log: $LOG_FILE")"
+    dialog --title "$title" --msgbox "$*\n\n$logline" 12 70 || true
     exit 1
 }
 

@@ -58,7 +58,7 @@ write_target_network() {
     local target="$1" ifname="$2" mode="$3" address="$4" gateway="$5" dns="$6"
     local mac
     mac="$(iface_mac "$ifname")"
-    [ -n "$mac" ] || die "не найден MAC адрес интерфейса $ifname"
+    [ -n "$mac" ] || die "$(nida_msg die.mac "iface=$ifname")"
     if is_alpine_root "$target"; then
         mkdir -p "$target/etc/network"
         {

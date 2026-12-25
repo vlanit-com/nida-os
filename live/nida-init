@@ -70,24 +70,24 @@ if [ -z "$ISO_DEV" ]; then
     done
 fi
 if [ -z "$ISO_DEV" ]; then
-    log "FATAL: установочный носитель не найден"
-    log "устройства: $(/bin/busybox ls /dev 2>/dev/null | /bin/busybox tr '\n' ' ')"
+    log "FATAL: the installation stick was not found"
+    log "devices: $(/bin/busybox ls /dev 2>/dev/null | /bin/busybox tr '\n' ' ')"
     /bin/busybox sh
 fi
 
-log "монтирование $ISO_DEV"
+log "mounting $ISO_DEV"
 [ -z "${ISO_ALREADY_MOUNTED:-}" ] && \
     /bin/busybox mount -t iso9660 -o ro "$ISO_DEV" /mnt/iso
 
-log "монтирование squashfs rootfs"
+log "mounting squashfs rootfs"
 /bin/busybox mkdir -p /mnt/ro /mnt/newroot /mnt/rw
 /bin/busybox mkdir -p /mnt/rw/upper /mnt/rw/work
 /bin/busybox mount -t squashfs -o ro,loop /mnt/iso/live/rootfs.squashfs /mnt/ro \
-    || { log "FATAL: не удалось смонтировать rootfs.squashfs"; /bin/busybox sh; }
+    || { log "FATAL: rootfs.squashfs could not be mounted"; /bin/busybox sh; }
 
 /bin/busybox mount -t overlay overlay \
     -o lowerdir=/mnt/ro,upperdir=/mnt/rw/upper,workdir=/mnt/rw/work /mnt/newroot \
-    || { log "FATAL: не удалось смонтировать overlay"; /bin/busybox sh; }
+    || { log "FATAL: the overlay could not be mounted"; /bin/busybox sh; }
 
 # ISO остаётся доступен установленной live-системе (payload)
 /bin/busybox mkdir -p /mnt/newroot/media/nida
@@ -112,7 +112,7 @@ log "монтирование squashfs rootfs"
 
 log "switch_root"
 if /bin/busybox grep -q "NIDA_DEBUG=1" /proc/cmdline; then
-    log "NIDA_DEBUG=1: root смонтирован в /mnt/newroot, shell для диагностики"
+    log "NIDA_DEBUG=1: root is mounted at /mnt/newroot, shell for diagnosis"
     /bin/busybox sh
 fi
 exec /bin/busybox switch_root /mnt/newroot /sbin/init

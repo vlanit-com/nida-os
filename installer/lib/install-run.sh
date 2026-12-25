@@ -4,18 +4,18 @@
 
 # install_validate_preflight — проверки до деструктивных операций
 install_validate_preflight() {
-    [ "$HW_BOOT_MODE" = "UEFI" ] || die "требуется UEFI"
-    [ -n "$TARGET_DISK" ] || die "не выбран целевой диск"
-    echo "$TARGET_DISK" | grep -q "^/dev/" || die "некорректный диск: $TARGET_DISK"
-    disk_is_clean_target "$TARGET_DISK" || die "на $TARGET_DISK есть смонтированные разделы"
+    [ "$HW_BOOT_MODE" = "UEFI" ] || die "$(nida_msg die.uefi)"
+    [ -n "$TARGET_DISK" ] || die "$(nida_msg die.no_disk)"
+    echo "$TARGET_DISK" | grep -q "^/dev/" || die "$(nida_msg die.bad_disk "disk=$TARGET_DISK")"
+    disk_is_clean_target "$TARGET_DISK" || die "$(nida_msg die.mounted "disk=$TARGET_DISK")"
     if [ -n "${MIRROR_DISK:-}" ]; then
-        [ "$MIRROR_DISK" != "$TARGET_DISK" ] || die "mirror_disk совпадает с disk"
-        disk_is_clean_target "$MIRROR_DISK" || die "на $MIRROR_DISK есть смонтированные разделы"
+        [ "$MIRROR_DISK" != "$TARGET_DISK" ] || die "$(nida_msg die.mirror_same)"
+        disk_is_clean_target "$MIRROR_DISK" || die "$(nida_msg die.mounted "disk=$MIRROR_DISK")"
     fi
-    [ -n "$ADMIN_PASS" ] || die "задайте пароль администратора"
-    [ "${#ADMIN_PASS}" -ge 8 ] || die "пароль короче 8 символов"
-    [ -f "/usr/share/zoneinfo/$TZ_NAME" ] || die "неизвестный часовой пояс: $TZ_NAME"
-    [ -n "$NET_IFACE" ] || die "не выбран сетевой интерфейс"
+    [ -n "$ADMIN_PASS" ] || die "$(nida_msg die.admin_pass)"
+    [ "${#ADMIN_PASS}" -ge 8 ] || die "$(nida_msg die.pass_short)"
+    [ -f "/usr/share/zoneinfo/$TZ_NAME" ] || die "$(nida_msg die.tz "tz=$TZ_NAME")"
+    [ -n "$NET_IFACE" ] || die "$(nida_msg die.no_iface)"
     for d in "$TARGET_DISK" ${MIRROR_DISK:-}; do
         [ -n "$d" ] || continue
         size_bytes="$(disk_size_bytes "$d")"
@@ -24,7 +24,7 @@ install_validate_preflight() {
         data_mib=$(( usable - sys_mib ))
         min_data_mib=$(( DATA_MIN_GIB * 1024 ))
         [ "$data_mib" -ge "$min_data_mib" ] || \
-            die "диск $(human_gb "$size_bytes") GiB слишком мал (нужно Data ≥ $DATA_MIN_GIB ГиБ)"
+            die "$(nida_msg die.disk_small "size=$(human_gb "$size_bytes")" "min=$DATA_MIN_GIB")"
     done
 }
 
@@ -42,15 +42,15 @@ install_ensure_pbx_password() {
 install_run_stages() {
     local progress_file="${PROGRESS_FILE:-/run/nida/progress.json}"
     mkdir -p "$(dirname "$progress_file")"
-    log "=== начало установки на $TARGET_DISK ==="
+    log "$(nida_msg log.install_start "disk=$TARGET_DISK")"
 
     # PROGRESS_UI=dialog|json|none — dialog gauge только для dialog-фронта
     : "${PROGRESS_UI:=dialog}"
     if [ -n "${AUTOMODE:-}" ]; then
         PROGRESS_UI=none
-        echo "Nida Installer - журнал: $LOG_FILE"
+        echo "Nida Installer, log: $LOG_FILE"
     elif [ "$PROGRESS_UI" = "dialog" ]; then
-        progress_begin "Установка Nida OS"
+        progress_begin "$(nida_msg prog.title)"
     else
         PROGRESS_START="$(date +%s)"
         progress_init_calibration
@@ -65,10 +65,10 @@ install_run_stages() {
 
     verify_payload() {
         ( cd "$PAYLOAD" && sha256sum -c golden.tar.zst.sha256 ) || \
-            die "контрольная сумма golden.tar.zst не соответствует манифесту"
+            die "$(nida_msg die.golden_sum)"
         ( cd "$PAYLOAD" && sha256sum -c mikopbx-2026.6.99-amd64.tar.zst.sha256 ) || \
-            die "контрольная сумма mikopbx.tar.zst не соответствует манифесту"
-        log "payload корректен"
+            die "$(nida_msg die.mikopbx_sum)"
+        log "$(nida_msg log.payload_ok)"
     }
     stage_partitions() {
         partition_disk "$TARGET_DISK"
@@ -90,26 +90,26 @@ install_run_stages() {
         else
             # json UI: без gauge; лог в файл, тик в progress.json
             progress_stage "$pct" "$text"
-            { "$@" >> "$LOG_FILE" 2>&1; } </dev/null || die "сбой этапа: $text"
+            { "$@" >> "$LOG_FILE" 2>&1; } </dev/null || die "$(nida_msg die.stage "text=$text")"
         fi
     }
 
-    run_stage_ui 3 "Проверка контрольных сумм" verify_payload
-    run_stage_ui 8 "Разметка дисков" stage_partitions
-    run_stage_ui 13 "Хранилище (LVM, Btrfs)" create_storage "$TARGET_DISK" ${MIRROR_DISK:-}
-    run_stage_ui 60 "Развёртывание системы" stage_deploy
-    run_stage_ui 65 "Конфигурация системы" \
+    run_stage_ui 3 "$(nida_msg prog.verify)" verify_payload
+    run_stage_ui 8 "$(nida_msg prog.part)" stage_partitions
+    run_stage_ui 13 "$(nida_msg prog.store)" create_storage "$TARGET_DISK" ${MIRROR_DISK:-}
+    run_stage_ui 60 "$(nida_msg prog.deploy)" stage_deploy
+    run_stage_ui 65 "$(nida_msg prog.cfg)" \
         configure_target_system "$SYS_HOSTNAME" "$ADMIN_USER" "$ADMIN_PASS" "$SSH_ENABLED" "$TZ_NAME" "${KERNEL_ARGS:-}"
-    run_stage_ui 68 "Настройка сети" \
+    run_stage_ui 68 "$(nida_msg prog.net)" \
         write_target_network "$SYS_MNT" "$NET_IFACE" "$NET_MODE" "$NET_ADDR" "$NET_GW" "$NET_DNS"
     if [ "${WG_ENABLED:-no}" = "yes" ]; then
-        run_stage_ui 70 "Настройка WireGuard" \
+        run_stage_ui 70 "$(nida_msg prog.wg)" \
             configure_target_wireguard "$WG_ADDR" "$WG_PORT" "${WG_PEERS_FILE:-}"
     fi
-    run_stage_ui 71 "Клиент портала" configure_target_onboard
-    run_stage_ui 72 "Настройка MikoPBX" stage_mikopbx_env
-    run_stage_ui 85 "Импорт образа MikoPBX" import_mikopbx_image
-    run_stage_ui 95 "Загрузчик (initramfs, GRUB)" install_bootloader ${MIRROR_DISK:-}
+    run_stage_ui 71 "$(nida_msg prog.portal)" configure_target_onboard
+    run_stage_ui 72 "$(nida_msg prog.pbx)" stage_mikopbx_env
+    run_stage_ui 85 "$(nida_msg prog.import)" import_mikopbx_image
+    run_stage_ui 95 "$(nida_msg prog.boot)" install_bootloader ${MIRROR_DISK:-}
 
     stage_finalize() {
         post_install_report "$TARGET_DISK"
@@ -118,18 +118,18 @@ install_run_stages() {
             umount /mnt
         } || true
     }
-    run_stage_ui 98 "Финальные операции" stage_finalize
+    run_stage_ui 98 "$(nida_msg prog.final)" stage_finalize
 
     WG_PUBKEY=""
     [ "${WG_ENABLED:-no}" = "yes" ] && WG_PUBKEY="$(wireguard_pubkey)"
     export WG_PUBKEY
     unmount_target
 
-    _progress_json 100 "Готово"
+    _progress_json 100 "$(nida_msg prog.done)"
     if [ "$PROGRESS_UI" = "dialog" ]; then
         progress_end
     else
-        log "=== установка завершена ==="
+        log "$(nida_msg log.install_done)"
     fi
 }
 
@@ -141,9 +141,9 @@ install_finish_text() {
         [ -n "$IP_ADDR" ] && break
         sleep 1
     done
-    [ -n "$IP_ADDR" ] || IP_ADDR="<адрес будет назначен при загрузке>"
+    [ -n "$IP_ADDR" ] || IP_ADDR="$(nida_msg fin.ip_later)"
     podman_v="$(yaml_get "$PAYLOAD/release-manifest.yaml" podman "")"
-    [ -n "$podman_v" ] || podman_v="(в образе)"
+    [ -n "$podman_v" ] || podman_v="$(nida_msg fin.podman_img)"
     local ver os_line alpine_v
     ver="$(yaml_get "$PAYLOAD/release-manifest.yaml" distro.version 1.0)"
     if is_alpine_root; then
@@ -160,31 +160,26 @@ $os_line
 Podman: $podman_v
 MikoPBX: 2026.6.99
 Hostname: $SYS_HOSTNAME
-IP-адрес: $IP_ADDR
-Статус MikoPBX: будет запущена автоматически при первой загрузке
-Веб-интерфейс: https://$IP_ADDR (логин: $PBX_ADMIN_LOGIN)"
+$(nida_msg fin.ip "ip=$IP_ADDR")
+$(nida_msg fin.pbx)
+$(nida_msg fin.web "ip=$IP_ADDR" "login=$PBX_ADMIN_LOGIN")"
     [ -n "${MIRROR_DISK:-}" ] && text="$text
-Зеркало дисков: RAID1 активно ($TARGET_DISK + $MIRROR_DISK)"
+$(nida_msg fin.mirror "a=$TARGET_DISK" "b=$MIRROR_DISK")"
     [ "${PBX_PASS_GENERATED:-0}" = "1" ] && text="$text
-Пароль веб-админа сгенерирован автоматически, сохраните:
-$PBX_ADMIN_PASS"
+$(nida_msg fin.pbx_gen "pass=$PBX_ADMIN_PASS")"
     [ -n "${WG_PUBKEY:-}" ] && text="$text
-WireGuard: включён ($WG_ADDR, порт $WG_PORT)
-Публичный ключ устройства (добавьте на пир):
-$WG_PUBKEY"
+$(nida_msg fin.wg "addr=$WG_ADDR" "port=$WG_PORT" "key=$WG_PUBKEY")"
     if [ -x "$SYS_MNT/opt/nida/nida-onboard" ]; then
         if [ "${PORTAL_SKIP:-yes}" = "no" ]; then
             text="$text
-Клиент портала: настройка после первой загрузки
-MAC: sudo nida-onboard mac
-Enrol: sudo nida-onboard enrol --box-name NAME --code CODE"
+$(nida_msg fin.portal_later)"
         else
             text="$text
-Клиент портала: настройка пропущена (позже: sudo nida-onboard unskip)"
+$(nida_msg fin.portal_skip)"
         fi
     fi
     text="$text
 
-Извлеките установочный USB и перезагрузите устройство."
+$(nida_msg fin.usb)"
     printf '%s\n' "$text"
 }

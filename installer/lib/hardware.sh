@@ -1,5 +1,10 @@
-# Сбор сведений об оборудовании (Экран 1)
+# Сбор сведений об оборудовании
 # TPM: пути можно подменить в unit-тестах (NIDA_TPM_*).
+: "${INSTALLER_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+if ! command -v nida_msg >/dev/null 2>&1 && [ -f "$INSTALLER_DIR/lib/lang.sh" ]; then
+    # shellcheck disable=SC1091
+    . "$INSTALLER_DIR/lib/lang.sh"
+fi
 
 tpm_sysfs_root() { echo "${NIDA_TPM_SYSFS:-/sys/class/tpm}"; }
 tpm_dev_rm() { echo "${NIDA_TPM_DEV_RM:-/dev/tpmrm0}"; }
@@ -12,7 +17,7 @@ collect_tpm_info() {
     HW_TPM_VERSION=""
     HW_TPM_DEVICE=""
     HW_TPM_USABLE=false
-    HW_TPM_REASON="TPM не обнаружен"
+    HW_TPM_REASON="$(nida_msg hw.tpm.none 2>/dev/null || echo "TPM not detected")"
 
     if [ "${NIDA_TPM_SKIP_MODPROBE:-}" != 1 ]; then
         modprobe tpm 2>/dev/null || true
@@ -42,7 +47,7 @@ collect_tpm_info() {
     fi
 
     if [ "$HW_TPM_PRESENT" != true ]; then
-        HW_TPM_REASON="TPM не обнаружен"
+        HW_TPM_REASON="$(nida_msg hw.tpm.none 2>/dev/null || echo "TPM not detected")"
         return 0
     fi
 
@@ -57,45 +62,61 @@ collect_tpm_info() {
 
     if [ "$HW_TPM_VERSION" = "1" ]; then
         HW_TPM_USABLE=false
-        HW_TPM_REASON="обнаружен только TPM 1.2, нужен TPM 2.0"
+        HW_TPM_REASON="$(nida_msg hw.tpm.v1 2>/dev/null || echo "only TPM 1.2 found, TPM 2.0 is required")"
         return 0
     fi
     if [ "$HW_TPM_VERSION" != "2" ]; then
         HW_TPM_USABLE=false
-        HW_TPM_REASON="версия TPM не определена как 2.0"
+        HW_TPM_REASON="$(nida_msg hw.tpm.unknown 2>/dev/null || echo "TPM version is not 2.0")"
         return 0
     fi
     if [ -z "$HW_TPM_DEVICE" ]; then
         HW_TPM_USABLE=false
-        HW_TPM_REASON="TPM 2.0 есть в sysfs, устройство недоступно"
+        HW_TPM_REASON="$(nida_msg hw.tpm.nodev 2>/dev/null || echo "TPM 2.0 is in sysfs, device is not available")"
         return 0
     fi
 
     if command -v tpm2_getcap >/dev/null 2>&1; then
         if tpm2_getcap properties-fixed >/dev/null 2>&1; then
             HW_TPM_USABLE=true
-            HW_TPM_REASON="TPM 2.0 доступен"
+            HW_TPM_REASON="$(nida_msg hw.tpm.ok 2>/dev/null || echo "TPM 2.0 available")"
         else
             HW_TPM_USABLE=false
-            HW_TPM_REASON="TPM 2.0 не ответил на tpm2_getcap"
+            HW_TPM_REASON="$(nida_msg hw.tpm.noresp 2>/dev/null || echo "TPM 2.0 did not answer tpm2_getcap")"
         fi
         return 0
     fi
 
     # Live без пакета: sysfs и узел устройства дают ответ.
     HW_TPM_USABLE=true
-    HW_TPM_REASON="TPM 2.0 найден по sysfs (tpm2_getcap нет в этой среде)"
+    HW_TPM_REASON="$(nida_msg hw.tpm.sysfs 2>/dev/null || echo "TPM 2.0 found via sysfs (tpm2_getcap is not in this environment)")"
 }
 
 tpm_status_line() {
     collect_tpm_info
     if [ "$HW_TPM_USABLE" = true ]; then
-        echo "TPM 2.0: можно использовать"
+        nida_msg hw.tpm.line_ok
     elif [ "$HW_TPM_PRESENT" = true ]; then
-        echo "TPM 2.0: использовать нельзя (${HW_TPM_REASON})"
+        nida_msg hw.tpm.line_no "reason=$HW_TPM_REASON"
     else
-        echo "TPM 2.0: нет (установку не останавливает)"
+        nida_msg hw.tpm.line_none
     fi
+}
+
+# Короткий статус для сводки confirm: без повторного «TPM 2.0:».
+tpm_short_status() {
+    collect_tpm_info
+    if [ "$HW_TPM_USABLE" = true ]; then
+        nida_msg cfm.tpm_ok
+    elif [ "$HW_TPM_PRESENT" = true ]; then
+        nida_msg cfm.tpm_no "reason=$HW_TPM_REASON"
+    else
+        nida_msg cfm.tpm_none
+    fi
+}
+
+tpm_confirm_line() {
+    nida_msg cfm.tpm "tpm=$(tpm_short_status)"
 }
 
 # JSON для /etc/nida/tpm.json
@@ -135,12 +156,12 @@ hardware_warnings() {
     local min_ram
     min_ram="$(yaml_get "$PAYLOAD/build.yaml" installer.min_ram_mb 2048)"
     if [ "$HW_RAM_MB" -lt "$min_ram" ]; then
-        warnings="${warnings}ОЗУ ${HW_RAM_MB} МБ меньше рекомендуемых ${min_ram} МБ (MikoPBX может работать нестабильно)\n"
+        warnings="${warnings}$(nida_msg hw.warn.ram "ram=$HW_RAM_MB" "min=$min_ram")\n"
     fi
-    [ "$HW_BOOT_MODE" = "UEFI" ] || warnings="${warnings}Загрузка не в UEFI-режиме: установка невозможна (требуется UEFI)\n"
+    [ "$HW_BOOT_MODE" = "UEFI" ] || warnings="${warnings}$(nida_msg hw.warn.uefi)\n"
     collect_tpm_info
     if [ "$HW_TPM_USABLE" != true ]; then
-        warnings="${warnings}TPM 2.0 использовать нельзя: ${HW_TPM_REASON}. Установка продолжается.\n"
+        warnings="${warnings}$(nida_msg hw.warn.tpm "reason=$HW_TPM_REASON")\n"
     fi
     echo -e "${warnings:-}"
 }

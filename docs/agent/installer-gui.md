@@ -9,6 +9,10 @@
 - **Fallback:** Cursive TUI (`installer/tui-cursive/` → `installer/bin/nida-tui`).
 - **dialog / whiptail / newt** — не primary (переходный fallback).
 - Принудительно: kernel cmdline `nida.ui=gui|tui|dialog`.
+- Язык: GRUB первым English, второй пункт Русский; первый экран мастера
+  показывает оба пункта, дефолт English; `nida.lang=en|ru` только предвыбор.
+- Alpine live: dialog (`nida.ui=dialog`), тот же первый экран языка;
+  locale live `C.UTF-8`. Галерея: `docs/alpine-installer.md`.
 - Источник требований при изменении установщика (кроме бампа версии):
   OpenSpec → см. [openspec.md](openspec.md).
 

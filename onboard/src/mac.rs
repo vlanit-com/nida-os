@@ -98,15 +98,29 @@ pub fn nic_choice_needed(up_count: usize, stdin_is_terminal: bool, explicit_ifac
     !explicit_iface && stdin_is_terminal && up_count > 1
 }
 
+fn setup_lang_ru() -> bool {
+    crate::ui::lang_ru()
+}
+
 /// Empty input keeps `default_idx` (1-based). Returns a 0-based index.
 pub fn parse_nic_choice(raw: &str, default_idx: usize, count: usize) -> Result<usize, String> {
     let idx = if raw.trim().is_empty() {
         default_idx
     } else {
-        raw.trim().parse::<usize>().map_err(|_| format!("нужен номер карты, получено {raw:?}"))?
+        raw.trim().parse::<usize>().map_err(|_| {
+            if setup_lang_ru() {
+                format!("нужен номер карты, получено {raw:?}")
+            } else {
+                format!("need a NIC number, got {raw:?}")
+            }
+        })?
     };
     if idx == 0 || idx > count {
-        return Err(format!("нет карты с номером {idx}"));
+        return Err(if setup_lang_ru() {
+            format!("нет карты с номером {idx}")
+        } else {
+            format!("no NIC numbered {idx}")
+        });
     }
     Ok(idx - 1)
 }

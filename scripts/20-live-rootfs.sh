@@ -82,8 +82,8 @@ chroot "$ROOTFS" sh -c '
     locale-gen
 '
 cat > "$ROOTFS/etc/default/locale" <<'EOF'
-LANG=ru_RU.UTF-8
-LANGUAGE=ru_RU:en_US
+LANG=en_US.UTF-8
+LANGUAGE=en_US:en
 EOF
 
 # PNG схем/лого для HTML-UI (если есть cairosvg в build-контейнере)

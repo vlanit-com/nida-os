@@ -81,15 +81,31 @@ impl Screen for ConsoleScreen {
     }
 }
 
+fn setup_lang_ru() -> bool {
+    crate::ui::lang_ru()
+}
+
 pub fn render_waiting(facts: &Facts, shown: &Shown) -> String {
-    format!(
-        "\n NIDA EDGE\n\n Connect this edge\n Model: {}\n Serial: {}\n Code: {}\n Open {}/add and type the code\n This code works for {} more seconds.\n 1  Scan or type the code\n 2  Sign in to Nida Portal\n 3  Tap Connect\n",
-        dash(&facts.model),
-        dash(&facts.serial),
-        shown.code,
-        shown.link.split("/add").next().unwrap_or(""),
-        shown.left
-    )
+    let portal = shown.link.split("/add").next().unwrap_or("");
+    if setup_lang_ru() {
+        format!(
+            "\n NIDA EDGE\n\n Подключите этот edge\n Модель: {}\n Серийный номер: {}\n Код: {}\n Откройте {}/add и введите код\n Код действует ещё {} с.\n 1  Отсканируйте или введите код\n 2  Войдите в Nida Portal\n 3  Нажмите Connect\n",
+            dash(&facts.model),
+            dash(&facts.serial),
+            shown.code,
+            portal,
+            shown.left
+        )
+    } else {
+        format!(
+            "\n NIDA EDGE\n\n Connect this edge\n Model: {}\n Serial: {}\n Code: {}\n Open {}/add and type the code\n This code works for {} more seconds.\n 1  Scan or type the code\n 2  Sign in to Nida Portal\n 3  Tap Connect\n",
+            dash(&facts.model),
+            dash(&facts.serial),
+            shown.code,
+            portal,
+            shown.left
+        )
+    }
 }
 
 fn dash(s: &str) -> &str {
@@ -526,11 +542,19 @@ pub fn wait_connected(
         } else if status == 200 && state == "connected" && !q.secret.is_empty() {
             let ans = parse_connected(&got, public_key)?;
             persist_answer(dir, tpm, public_key, &got, &ans)?;
-            screen.line(&format!("nida-onboard: connected as {}", ans.name));
+            if setup_lang_ru() {
+                screen.line(&format!("nida-onboard: подключён как {}", ans.name));
+            } else {
+                screen.line(&format!("nida-onboard: connected as {}", ans.name));
+            }
             return Ok(ans);
         } else if state == "denied" {
             forget_ask(dir);
-            screen.line("nida-onboard: a person said this is not their edge; a new code comes next");
+            if setup_lang_ru() {
+                screen.line("nida-onboard: человек указал, что это не его edge; дальше будет новый код");
+            } else {
+                screen.line("nida-onboard: a person said this is not their edge; a new code comes next");
+            }
             sleeper.sleep(WAIT_DENIED);
             continue;
         } else if status == 401 {
@@ -638,7 +662,11 @@ pub fn connect_and_tunnel(
     forget(&answer_path(dir));
     let _ = flow::load_wg_private(dir, tpm);
     start_day2(dir);
-    screen.line(&format!("nida-onboard: connected {} and wg-box is up", ans.name));
+    if setup_lang_ru() {
+        screen.line(&format!("nida-onboard: подключён {}, wg-box поднят", ans.name));
+    } else {
+        screen.line(&format!("nida-onboard: connected {} and wg-box is up", ans.name));
+    }
     Ok(())
 }
 
@@ -887,5 +915,24 @@ mod tests {
         assert!(err.contains("unseal"), "{err}");
         assert!(t.requests.borrow().is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn waiting_screen_follows_onboard_lang() {
+        let shown = Shown {
+            code: "BCDF 2345".into(),
+            link: "https://portal.nida.ae/add".into(),
+            left: 90,
+            every: 5,
+        };
+        std::env::set_var("NIDA_ONBOARD_LANG", "en");
+        let en = render_waiting(&facts(), &shown);
+        std::env::set_var("NIDA_ONBOARD_LANG", "ru");
+        let ru = render_waiting(&facts(), &shown);
+        std::env::remove_var("NIDA_ONBOARD_LANG");
+        assert!(en.contains("Connect this edge"), "{en}");
+        assert!(en.contains("BCDF 2345"), "{en}");
+        assert!(ru.contains("Подключите этот edge"), "{ru}");
+        assert!(ru.contains("BCDF 2345"), "{ru}");
     }
 }

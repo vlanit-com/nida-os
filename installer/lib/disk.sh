@@ -40,7 +40,7 @@ disk_size_bytes() {
 partition_disk() {
     local disk="$1"
 
-    log "разметка $disk (GPT): EFI 1024MiB, LVM PV - остаток"
+    log "partitioning $disk (GPT): EFI 1024MiB, LVM PV takes the rest"
     wipefs -a "$disk"
     sgdisk --zap-all "$disk"
     sgdisk -n1:1MiB:+1024MiB -t1:EF00 -c1:"NIDA_EFI" "$disk"

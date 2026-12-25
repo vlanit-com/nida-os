@@ -1,9 +1,9 @@
 Nida OS @NIDA_VERSION@ - Alpine + OpenRC + Podman + MikoPBX
 
-Полезные команды:
-  rc-service mikopbx status     - состояние контейнера MikoPBX
-  podman logs mikopbx           - журнал MikoPBX
-  nida-snapshot list          - снапшоты Btrfs
-  nida-doctor                 - диагностика
+Useful commands:
+  rc-service mikopbx status     state of the phone system
+  podman logs mikopbx           log of the phone system
+  nida-snapshot list            snapshots of the system
+  nida-doctor                   diagnostics
 
-Документация: https://github.com/vlanit-com/nida-os
+Documentation: https://github.com/vlanit-com/nida-os

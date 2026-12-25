@@ -34,6 +34,17 @@ chmod 0755 /live/opt/nida/installer/nida-installer
 chmod 0755 /live/opt/nida/installer/bin/* 2>/dev/null || true
 chmod 0755 /live/opt/nida/installer/gui/*.sh 2>/dev/null || true
 chmod 0755 /live/opt/nida/installer/gui/server.py 2>/dev/null || true
+test -f /live/opt/nida/installer/nida-installer
+test -f /live/opt/nida/installer/lib/lang.sh
+test -f /live/opt/nida/installer/lib/hardware.sh
+test -f /live/opt/nida/installer/i18n/en.json
+test -f /live/opt/nida/installer/i18n/ru.json
+grep -q tpm_confirm_line /live/opt/nida/installer/nida-installer
+grep -q tpm_confirm_line /live/opt/nida/installer/lib/hardware.sh
+grep -q '"cfm.tpm"' /live/opt/nida/installer/i18n/en.json
+grep -q '"cfm.tpm"' /live/opt/nida/installer/i18n/ru.json
+test -x /live/usr/bin/python3
+test -x /live/usr/bin/dialog
 if [ -d /project/provisioning ]; then
   tar -C /project/provisioning -cf - . | tar -C /live/opt/nida/provisioning -xf -
 fi

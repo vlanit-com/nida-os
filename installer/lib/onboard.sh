@@ -26,12 +26,12 @@ configure_target_onboard() {
         yes|true|1)
             printf 'skipped\n' > "$dir/skipped"
             chmod 600 "$dir/skipped"
-            log "портал: настройка пропущена (маркер $dir/skipped)"
+            log "$(nida_msg log.portal_skip "dir=$dir")"
             ;;
         *)
             printf 'wanted\n' > "$dir/wanted"
             chmod 600 "$dir/wanted"
-            log "портал: клиент установлен, enrol после первой загрузки ($url)"
+            log "$(nida_msg log.portal_later "url=$url")"
             ;;
     esac
 }

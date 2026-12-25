@@ -41,7 +41,7 @@ ui_collect_config() {
     local force mode fallback
     force="$(ui_from_cmdline)"
     mkdir -p /run/nida
-    rm -f /run/nida/install-config.json /run/nida/gui-done
+    rm -f /run/nida/install-config.json /run/nida/gui-done /run/nida/lang
     UI_FRONTEND=""
 
     mode=""
@@ -90,7 +90,7 @@ ui_collect_config() {
             ;;
         tui)
             if ! ui_cursive_available; then
-                log "nida-tui отсутствует - fallback dialog (#61)"
+                log "nida-tui is missing, falling back to dialog (#61)"
                 return 2
             fi
             "$INSTALLER_DIR/bin/nida-tui" || return 1

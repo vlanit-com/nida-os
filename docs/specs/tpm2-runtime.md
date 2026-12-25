@@ -14,7 +14,7 @@
 |---|---|---|---|
 | Зонд | sysfs `tpm_version_major`, `/dev/tpmrm0` иначе `/dev/tpm0`, optional `tpm2_getcap properties-fixed` | live installer | `nida-probe hardware` |
 | Статус | `present`, `version`, `device`, `usable`, `reason` | `/etc/nida/tpm.json` | `cat /etc/nida/tpm.json` |
-| Нет TPM / TPM 1.2 | `usable=false`, установка не стоп | тот же файл | экран оборудования, Далее при UEFI |
+| Нет TPM / TPM 1.2 | `usable=false`, установка не стоп | тот же файл | экран оборудования и сводка confirm, Далее при UEFI |
 | Debian пакеты | `tpm2-tools`, `tpm-udev` | golden и live | `tpm2_getcap` |
 | Alpine пакеты | `tpm2-tools` | golden (live копирует) | `tpm2_getcap` |
 | Doctor / агент | `tpm2-tools` FAIL без бинаря; `tpm-status` нет TPM не FAIL | `/opt/nida/lib/checks.sh` | `nida-doctor` |

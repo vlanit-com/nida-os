@@ -1,7 +1,7 @@
 # Профиль по умолчанию — зеркало nida (тёмная палитра).
 # Предпочтительно: NIDA_BRANDING=nida. Compat: VLANIT_BRANDING.
 product_name: "Nida OS"
-installer_heading: "установка"
+installer_heading: "setup"
 logo: logo.png
 colors:
   bg: "#0a0a0a"

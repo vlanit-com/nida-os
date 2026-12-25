@@ -94,10 +94,10 @@ for rel in (
     text = (root / rel).read_text(encoding="utf-8")
     assert "\u2014" not in text, rel
 for rel, needle in (
-    ("installer/lib/install-run.sh", 'Nida Installer - журнал'),
-    ("installer/lib/disk.sh", "LVM PV - остаток"),
-    ("installer/lib/deploy.sh", "data - остаток"),
-    ("installer/nida-installer", "Порт WireGuard - целое число."),
+    ("installer/lib/install-run.sh", 'Nida Installer, log:'),
+    ("installer/lib/disk.sh", "LVM PV takes the rest"),
+    ("installer/lib/deploy.sh", "data takes the rest"),
+    ("installer/i18n/ru.json", "Порт WireGuard - целое число."),
 ):
     text = (root / rel).read_text(encoding="utf-8")
     assert needle in text, rel

@@ -18,7 +18,7 @@ export SSH_ENABLED=yes TZ_NAME=Europe/Moscow
 export WG_ENABLED=no WG_ADDR=10.66.66.1/24 WG_PORT=51820
 export PORTAL_SKIP=yes PORTAL_URL=""
 export PBX_NAME=Nida-OS PBX_ADMIN_LOGIN=admin PBX_ADMIN_PASS=""
-export KERNEL_ARGS="" SYS_SIZE_PCT_OVERRIDE=""
+export KERNEL_ARGS="" SYS_SIZE_PCT_OVERRIDE="" INSTALL_LANG=en
 
 config_json_save "$CFG"
 grep -q '"disk": "/dev/vda"' "$CFG"
@@ -50,4 +50,24 @@ config_json_save "$CFG"
 config_json_load "$CFG"
 [ "$PORTAL_SKIP" = "no" ]
 [ "$PORTAL_URL" = "https://portal.example" ]
+[ "$INSTALL_LANG" = "en" ]
+
+export INSTALL_LANG=ru
+config_json_save "$CFG"
+grep -q '"lang": "ru"' "$CFG"
+unset INSTALL_LANG
+config_json_load "$CFG"
+[ "$INSTALL_LANG" = "ru" ]
+
+# старый JSON без lang → English
+python3 - "$CFG" <<'PY'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p, encoding="utf-8"))
+d.pop("lang", None)
+json.dump(d, open(p, "w", encoding="utf-8"))
+PY
+unset INSTALL_LANG
+config_json_load "$CFG"
+[ "$INSTALL_LANG" = "en" ]
 echo "PASS test-config-json"

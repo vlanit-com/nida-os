@@ -23,10 +23,15 @@ sudo nida-onboard connect
 Nida Portal: https://portal.nida.ae/
 Сторона портала: инструкция «Подключение оборудования к Nida Portal».
 Установка ОС: [`installation.md`](installation.md). Экран мастера:
-[`gui-installer.md`](gui-installer.md).
+[`gui-installer.md`](gui-installer.md). English:
+[`onboard.en.md`](onboard.en.md).
 
-Скрины ниже сняты с HTML-мастера (mock-probe) и с тестовой Nida Edge.
-Код на скринах заменён на `XXXX-XXXX-XXXX`.
+Скрины мастера ниже сняты с текущего HTML-мастера (mock-probe),
+язык по умолчанию English. На Русском те же шаги подписаны
+«Пропустить», «Настроить после установки» и «Подтверждение»;
+сводка показывает `Язык:` и строку TPM 2.0. Галерея всех экранов:
+[`gui-installer.md`](gui-installer.md). Остальные скрины — с тестовой
+Nida Edge. Код на скринах заменён на `XXXX-XXXX-XXXX`.
 
 ## Что понадобится
 
@@ -43,18 +48,19 @@ Nida Portal: https://portal.nida.ae/
 
 ## 1. Экран «Портал» при установке
 
-По умолчанию стоит «Пропустить». Установка тогда не ждёт код и пишет
-маркер `/etc/nida/onboard/skipped`.
+По умолчанию стоит «Пропустить» (на English-кадре: Skip). Установка тогда
+не ждёт код и пишет маркер `/etc/nida/onboard/skipped`.
 
 ![Экран Портал: пропустить](onboard/shots/01-installer-portal-skip.png)
 
 Чтобы оставить подключение на первую загрузку, выберите
-«Настроить после установки». В поле адреса уже стоит
-`https://portal.nida.ae/`. Его можно заменить на другой портал.
+«Настроить после установки» (на English-кадре: Set up after the installation).
+В поле адреса уже стоит `https://portal.nida.ae/`. Его можно заменить
+на другой портал.
 
 ![Экран Портал: настроить после установки](onboard/shots/02-installer-portal-later.png)
 
-На подтверждении видно выбранный вариант.
+На подтверждении видно выбранный вариант, язык и статус TPM 2.0.
 
 ![Подтверждение: портал после установки](onboard/shots/03-installer-confirm.png)
 

@@ -10,7 +10,7 @@ export INSTALLER_DIR
 export NIDA_GUI_STATIC="$INSTALLER_DIR/gui/static"
 export NIDA_GUI_PORT="${NIDA_GUI_PORT:-8765}"
 export NIDA_GUI_MODE="${NIDA_GUI_MODE:-collect}"
-RUN_DIR=/run/nida
+RUN_DIR="${NIDA_RUN_DIR:-/run/nida}"
 export NIDA_GUI_LOG_DIR="$RUN_DIR"
 mkdir -p "$RUN_DIR" "$NIDA_GUI_STATIC"
 
@@ -47,7 +47,7 @@ fi
 export NIDA_BRANDING="${NIDA_BRANDING:-${VLANIT_BRANDING:-nida}}"
 
 SURFACE="$(nida_fb_pick_surface)" || {
-    echo "nida-gui: нет /dev/fb0 и NIDA_FB_SURFACE — fallback TUI/dialog" >&2
+    echo "nida-gui: no /dev/fb0 and no NIDA_FB_SURFACE, falling back to TUI/dialog" >&2
     exit 1
 }
 
@@ -71,7 +71,7 @@ done
 
 URL="http://127.0.0.1:${NIDA_GUI_PORT}/"
 if ! nida_fb_serve_browser "$URL" "$SURFACE" "$SRV_PID" "$RUN_DIR/gui-done"; then
-    echo "nida-gui: netsurf-fb ($SURFACE) не стартовал/упал — fallback" >&2
+    echo "nida-gui: netsurf-fb ($SURFACE) did not start or stopped, falling back" >&2
     exit 1
 fi
 NS_PID="${NIDA_FB_LAST_NS_PID:-}"

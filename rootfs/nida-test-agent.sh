@@ -345,7 +345,7 @@ if is_openrc; then
       test -e /etc/runlevels/default/nida-onboard-bootstrap &&
       test -e /etc/runlevels/default/nida-onboard-day2 &&
       usage="$(/opt/nida/nida-onboard 2>&1 || true)" &&
-      grep -q connect <<<"$usage" &&
+      printf "%s\n" "$usage" | grep -q connect &&
       test -f /etc/nida/onboard/skipped
     '
     check "onboard-secrets" lib
@@ -358,7 +358,7 @@ else
       systemctl is-enabled --quiet nida-onboard-bootstrap.service &&
       systemctl is-enabled --quiet nida-onboard-day2.service &&
       usage="$(/opt/nida/nida-onboard 2>&1 || true)" &&
-      grep -q connect <<<"$usage" &&
+      printf "%s\n" "$usage" | grep -q connect &&
       test -f /etc/nida/onboard/skipped
     '
     check "onboard-secrets" lib

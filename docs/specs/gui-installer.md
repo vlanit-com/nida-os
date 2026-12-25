@@ -14,7 +14,11 @@ multi-field формы. Нужен графический primary с обяза�
   `netsurf-fb`. Без JS — валидация на POST.
 - **Реестр:** `installer/screens.yaml` — id / title / enabled / phase
   (`collect|progress|finish`). Навигация GUI по включённым collect;
-  handlers `RENDERERS[id]`.
+  handlers `RENDERERS[id]`. Первый collect-экран — язык (`lang`).
+- **Язык:** дефолт English; Русский на первом экране. Выбор в
+  `install-config.json` (`lang`), на цели `/etc/nida/lang` и locale.
+  Нет выбора → English. Alpine live — тот же шаг в dialog.
+  Спека: `docs/specs/installer-lang.md`.
 - **Шаблоны:** `installer/gui/templates/layout.html` (chrome + brand CSS).
 - **Брендинг:** `installer/branding/<profile>/` (`branding.yaml`,
   `theme.css`, logo); `NIDA_BRANDING` (default `default`).
@@ -36,10 +40,15 @@ multi-field формы. Нужен графический primary с обяза�
   `tests/unit/test-onboard-install.sh`.
 - **Fallback:** `nida-tui` (Cursive), затем `dialog` (переходный).
 - **Контракт:** `/run/nida/install-config.json` + `nida-probe`;
-  stages — `install-run.sh`. Autoinstall YAML без смены схемы.
+  stages — `install-run.sh`. Autoinstall YAML: опциональный ключ `lang`
+  (`en`|`ru`); без ключа — English.
 - **Оборудование:** экран показывает TPM 2.0 (`usable` / причина). Нет TPM
   не блокирует «Далее». Статус пишется в `/etc/nida/tpm.json`. Спека:
   `docs/specs/tpm2-runtime.md`.
+- **Подтверждение:** сводка включает ту же строку TPM 2.0 (готов /
+  нельзя / нет). Зонд тот же `nida-probe hardware`. Нет TPM установку
+  не останавливает. Строки: `cfm.tpm` в `installer/i18n/en.json` и
+  `ru.json`.
 - **Сборка TUI:** `scripts/build-tui.sh` → `installer/bin/nida-tui`.
 
 ## Отклонённые альтернативы

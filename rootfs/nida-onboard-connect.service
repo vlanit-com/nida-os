@@ -8,6 +8,7 @@ ConditionPathExists=!/etc/nida/onboard/state.json
 
 [Service]
 Type=simple
+EnvironmentFile=-/etc/nida/locale.env
 ExecStart=/opt/nida/nida-onboard connect
 StandardOutput=journal+console
 StandardError=journal+console

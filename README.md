@@ -55,8 +55,17 @@ MikoPBX в контейнере + Btrfs со снапшотами + предна
 `installer/branding/<profile>/` (`NIDA_BRANDING`). Fallback — Cursive
 TUI (`nida-tui`), затем `dialog` в фирменной теме
 (`installer/dialogrc`). Общий бэкенд этапов и autoinstall YAML. Kernel
-cmdline: `nida.ui=gui|tui|dialog`. Спеки:
-`docs/specs/gui-installer.md`, галерея `docs/gui-installer.md`,
+cmdline: `nida.ui=gui|tui|dialog`. Первый экран — язык, дефолт English
+(`en`); Русский доступен. Выбор пишется в `install-config.json` (`lang`),
+на устройстве `/etc/nida/lang` и `/etc/default/locale`
+(`en_US.UTF-8` или `ru_RU.UTF-8`). Нет выбора — English. Live Debian
+locale: `en_US.UTF-8` (`scripts/20-live-rootfs.sh`). Alpine live
+UI — dialog, locale `C.UTF-8`; язык мастера тот же выбор. На Alpine
+цель дополнительно получает `/etc/profile.d/nida-lang.sh`. Предвыбор:
+`nida.lang=en|ru`. Проверка: первый экран мастера, `cat /etc/nida/lang`.
+Спеки:
+`docs/specs/gui-installer.md`, `docs/specs/installer-lang.md`, галерея
+`docs/gui-installer.md`,
 `docs/specs/1.3.2-installer-ui.md`, `docs/specs/1.3.3-installer-theme.md`.
 
 **Клиент портала.** Debian ISO ставит glibc `/opt/nida/nida-onboard`.
@@ -71,7 +80,8 @@ Alpine ISO ставит musl-бинарь по тому же пути и ссы�
 `sudo nida-onboard enrol --box-name NAME --code XXXX-XXXX-XXXX`.
 NAME копируют с экрана портала вместе с кодом. Проверка:
 `sudo nida-onboard mac`, `cat /etc/nida/onboard/portal-url`. Спека:
-`docs/specs/gui-installer.md`, шаги: `docs/onboard.md`.
+`docs/specs/gui-installer.md`, шаги: `docs/onboard.md`,
+English: `docs/onboard.en.md`.
 
 **Сеть (nftables, ADR-0003).** Политика `input: default drop`; открыто только
 необходимое (файл `/etc/nftables.conf` на устройстве):
@@ -111,8 +121,9 @@ Debian шрифт консоли `CyrSlav-DejaVu30x16`. Alpine: `UniCyr_8x16.psf
 `30-initramfs.sh`. Проверка: `make iso-alpine`, `build/facts.json`,
 `docs/specs/alpine-3.25-iso.md`.
 
-**TPM 2.0.** Установщик на экране оборудования пишет пригодность в
-`/etc/nida/tpm.json` (`present`, `version`, `device`, `usable`, `reason`).
+**TPM 2.0.** Установщик на экране оборудования и в сводке подтверждения
+показывает пригодность; на цель пишет `/etc/nida/tpm.json`
+(`present`, `version`, `device`, `usable`, `reason`).
 Нет TPM 2.0 или есть только TPM 1.2: `usable=false`, установка идёт дальше.
 В Debian golden/live стоят `tpm2-tools` и `tpm-udev`; в Alpine golden
 `tpm2-tools`. Проверка: `nida-probe hardware`, `nida-doctor` (`tpm2-tools`,

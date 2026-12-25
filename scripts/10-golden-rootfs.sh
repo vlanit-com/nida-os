@@ -117,6 +117,10 @@ DISTRO_VERSION="$(sed -n 's/^  version: //p' "$PROJECT_ROOT/config/build.yaml" |
 sed "s/@NIDA_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/etc-motd" > "$BUILD_DIR/motd.rendered"
 install -D -m 0644 "$BUILD_DIR/motd.rendered" \
     "$ROOTFS/etc/motd"
+sed "s/@NIDA_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/etc-motd" > "$BUILD_DIR/motd.en"
+sed "s/@NIDA_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/etc-motd.ru" > "$BUILD_DIR/motd.ru"
+install -D -m 0644 "$BUILD_DIR/motd.en" "$ROOTFS/etc/nida/motd.en"
+install -D -m 0644 "$BUILD_DIR/motd.ru" "$ROOTFS/etc/nida/motd.ru"
 
 # Параметры контейнера АТС (issue #16): установщик читает и пишет в quadlet
 install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-nida-mikopbx-container.conf" \
