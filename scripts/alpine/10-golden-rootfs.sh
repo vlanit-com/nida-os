@@ -40,7 +40,7 @@ apk add --no-cache \
     linux-lts linux-firmware-none mkinitfs \
     grub grub-efi efibootmgr \
     lvm2 btrfs-progs e2fsprogs dosfstools sgdisk util-linux blkid \
-    wireguard-tools nftables iptables tpm2-tools \
+    wireguard-tools nftables iptables tpm2-tools libqrencode-tools \
     podman crun conmon fuse-overlayfs iptables ip6tables \
     openssh-server openssh-client sudo shadow \
     bash curl ca-certificates jq zstd gpgv \
@@ -127,6 +127,11 @@ install -D -m 0755 "$P/rootfs/alpine/nida-onboard-day2.openrc" "$R/etc/init.d/ni
   exit 1
 }
 install -D -m 0755 "$P/onboard/bin/nida-onboard-musl" "$R/opt/nida/nida-onboard"
+if [ -s "$P/config/portal-signing-keys.json" ]; then
+  install -D -m 0644 "$P/config/portal-signing-keys.json" "$R/usr/share/nida/portal-signing-keys.json"
+else
+  echo "WARN: нет config/portal-signing-keys.json: настройки портала не будут приняты" >&2
+fi
 install -d -m 0755 "$R/usr/local/sbin"
 ln -sfn /opt/nida/nida-onboard "$R/usr/local/sbin/nida-onboard"
 install -D -m 0755 "$P/rootfs/alpine/nida-test-agent.openrc" "$R/etc/init.d/nida-test-agent"
