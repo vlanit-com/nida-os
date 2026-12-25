@@ -92,6 +92,8 @@ done
 log "overlays (docker/root)"
 DISTRO_VERSION="$(sed -n 's/^  version: //p' "$PROJECT_ROOT/config/build.yaml" | head -1 | tr -d '"')"
 sed "s/@NIDA_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/alpine/etc-motd" >"$BUILD_DIR/motd.alpine"
+sed "s/@NIDA_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/alpine/etc-motd" >"$BUILD_DIR/motd.alpine.en"
+sed "s/@NIDA_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/alpine/etc-motd.ru" >"$BUILD_DIR/motd.alpine.ru"
 
 # overlay-скрипт файлом — без ломания sh -c '...' вложенными кавычками
 cat >"$BUILD_DIR/alpine-overlay.sh" <<'EOS'
@@ -104,6 +106,8 @@ sed -i "s/1\\.4\\.4/${DISTRO_VERSION}/g" "$R/etc/os-release" "$R/usr/lib/os-rele
 install -D -m 0644 "$P/rootfs/alpine/etc-issue" "$R/etc/issue"
 install -D -m 0644 "$P/rootfs/alpine/etc-issue.net" "$R/etc/issue.net"
 install -D -m 0644 /motd "$R/etc/motd"
+install -D -m 0644 /motd.en "$R/etc/nida/motd.en"
+install -D -m 0644 /motd.ru "$R/etc/nida/motd.ru"
 install -D -m 0644 "$P/rootfs/etc-containers-registries.conf" "$R/etc/containers/registries.conf"
 install -D -m 0644 "$P/rootfs/etc-nida-mikopbx-container.conf" "$R/etc/nida/mikopbx-container.conf"
 install -D -m 0644 "$P/rootfs/etc-nftables.conf" "$R/etc/nftables.conf"
@@ -225,6 +229,8 @@ docker run --rm \
     -v "$ROOTFS:/rootfs" \
     -v "$PROJECT_ROOT:/project:ro" \
     -v "$BUILD_DIR/motd.alpine:/motd:ro" \
+    -v "$BUILD_DIR/motd.alpine.en:/motd.en:ro" \
+    -v "$BUILD_DIR/motd.alpine.ru:/motd.ru:ro" \
     -v "$BUILD_DIR/alpine-overlay.sh:/tmp/alpine-overlay.sh:ro" \
     -e DISTRO_VERSION="$DISTRO_VERSION" \
     "$ALPINE_IMAGE" sh /tmp/alpine-overlay.sh

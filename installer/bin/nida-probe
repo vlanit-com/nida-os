@@ -7,6 +7,9 @@ INSTALLER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck disable=SC1091
 . "$INSTALLER_DIR/lib/common.sh"
 # shellcheck disable=SC1091
+[ -f "$INSTALLER_DIR/lib/lang.sh" ] && . "$INSTALLER_DIR/lib/lang.sh"
+nida_lang_apply "${INSTALL_LANG:-$(nida_lang_default)}"
+# shellcheck disable=SC1091
 . "$INSTALLER_DIR/lib/hardware.sh"
 # shellcheck disable=SC1091
 . "$INSTALLER_DIR/lib/disk.sh"

@@ -140,7 +140,7 @@ send_text() {
     mon_cmd "$vm" "sendkey ret"
 }
 
-# Кадр логина: логотип зелёный. После входа: русский MOTD без квадратов.
+# Кадр логина: логотип зелёный. После входа: MOTD без квадратов.
 check_installed_console() {
     local vm="$1"
     local dir="$TESTDIR/${vm}_shots"
@@ -169,9 +169,9 @@ check_installed_console() {
     fi
     if python3 "$PROJECT_ROOT/scripts/check-console-login.py" \
             "$dir/04-console-motd.png" --mode motd; then
-        pass "$vm: русский MOTD на консоли"
+        pass "$vm: MOTD на консоли"
     else
-        fail "$vm: русский MOTD на консоли не отрисован"
+        fail "$vm: MOTD на консоли не отрисован"
     fi
 }
 
@@ -275,7 +275,7 @@ test_boot() {
     run_qemu "$name" "$TESTDIR/t1.iso" "-"
     # серия кадров: меню GRUB показывается ~5 с с момента старта ВМ
     for t in 3 4 5 6 7 8; do sleep 1; shot "00-grub-t${t}s" "$name"; done
-    if wait_serial "$TESTDIR/${name}_serial.log" "обнаружен autoinstall" 300; then
+    if wait_serial "$TESTDIR/${name}_serial.log" "autoinstall" 300; then
         sleep 10; shot "01-installer-running" "$name"
         pass "T1: UEFI-загрузка live-среды и запуск Nida Installer"
     else

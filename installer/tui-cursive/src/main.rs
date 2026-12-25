@@ -5,12 +5,14 @@ use cursive::views::{
 };
 use cursive::Cursive;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 #[derive(Default, Clone)]
 struct Draft {
+    lang: String,
     disk: String,
     mirror_disk: String,
     iface: String,
@@ -38,11 +40,67 @@ fn installer_dir() -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from("/opt/nida/installer"))
 }
 
-fn portal_hint() -> &'static str {
-    if Path::new("/opt/nida/nida-onboard").is_file() {
-        "Nida Portal https://portal.nida.ae/ . Клиент уже в образе. Пропуск не ждёт код."
+fn normalize_lang(raw: &str) -> String {
+    if raw.trim().to_ascii_lowercase().starts_with("ru") {
+        "ru".into()
     } else {
-        "Nida Portal https://portal.nida.ae/ . Адрес можно заменить."
+        "en".into()
+    }
+}
+
+fn current_lang() -> String {
+    if let Ok(v) = std::env::var("INSTALL_LANG") {
+        return normalize_lang(&v);
+    }
+    if let Ok(v) = std::fs::read_to_string("/run/nida/lang") {
+        return normalize_lang(&v);
+    }
+    "en".into()
+}
+
+fn persist_lang(lang: &str) {
+    let lang = normalize_lang(lang);
+    std::env::set_var("INSTALL_LANG", &lang);
+    let _ = std::fs::create_dir_all("/run/nida");
+    let _ = std::fs::write("/run/nida/lang", format!("{lang}\n"));
+}
+
+fn catalogs() -> &'static (HashMap<String, String>, HashMap<String, String>) {
+    static CATS: OnceLock<(HashMap<String, String>, HashMap<String, String>)> = OnceLock::new();
+    CATS.get_or_init(|| {
+        let load = |name: &str| -> HashMap<String, String> {
+            let path = installer_dir().join("i18n").join(name);
+            std::fs::read_to_string(path)
+                .ok()
+                .and_then(|s| serde_json::from_str(&s).ok())
+                .unwrap_or_default()
+        };
+        (load("en.json"), load("ru.json"))
+    })
+}
+
+fn t(key: &str) -> String {
+    let (en, ru) = catalogs();
+    let cat = if current_lang() == "ru" { ru } else { en };
+    cat.get(key)
+        .cloned()
+        .or_else(|| en.get(key).cloned())
+        .unwrap_or_else(|| key.to_string())
+}
+
+fn tf(key: &str, pairs: &[(&str, &str)]) -> String {
+    let mut s = t(key);
+    for (k, v) in pairs {
+        s = s.replace(&format!("{{{k}}}"), v);
+    }
+    s
+}
+
+fn portal_hint() -> String {
+    if Path::new("/opt/nida/nida-onboard").is_file() {
+        t("portal.tui_client")
+    } else {
+        t("portal.tui")
     }
 }
 
@@ -89,6 +147,7 @@ fn config_path() -> PathBuf {
 
 fn write_config(d: &Draft) {
     let cfg = json!({
+        "lang": if d.lang.is_empty() { "en".into() } else { d.lang.clone() },
         "disk": d.disk,
         "mirror_disk": d.mirror_disk,
         "network": {
@@ -122,6 +181,7 @@ fn write_config(d: &Draft) {
         "confirm": "yes",
         "kernel_args": "",
     });
+    persist_lang(&d.lang);
     std::fs::create_dir_all("/run/nida").ok();
     std::fs::write(config_path(), format!("{cfg}\n")).expect("write config");
 }
@@ -129,10 +189,41 @@ fn write_config(d: &Draft) {
 fn show_error(siv: &mut Cursive, msg: &str) {
     siv.add_layer(
         Dialog::text(msg.to_string())
-            .title("Ошибка")
-            .button("OK", |s| {
+            .title(t("err.generic"))
+            .button(t("btn.ok"), |s| {
                 s.pop_layer();
             }),
+    );
+}
+
+fn screen_lang(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
+    let mut sel = SelectView::<String>::new();
+    sel.add_item("English", "en".into());
+    sel.add_item("Русский", "ru".into());
+    if current_lang() == "ru" {
+        let _ = sel.set_selection(1);
+    } else {
+        let _ = sel.set_selection(0);
+    }
+    let d = draft.clone();
+    siv.add_layer(
+        Dialog::around(
+            LinearLayout::vertical()
+                .child(TextView::new(
+                    "Choose the language for installation and setup.\nВыберите язык установки и настройки.",
+                ))
+                .child(sel.with_name("lang")),
+        )
+        .title("Language / Язык")
+        .button(t("btn.next"), move |s| {
+            let lang = select_value(s, "lang");
+            let lang = if lang.is_empty() { "en".into() } else { lang };
+            persist_lang(&lang);
+            d.lock().unwrap().lang = lang;
+            s.pop_layer();
+            screen_hardware(s, d.clone());
+        })
+        .button(t("btn.exit"), |s| s.quit()),
     );
 }
 
@@ -142,41 +233,49 @@ fn screen_hardware(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
         Err(e) => {
             show_error(siv, &e);
             siv.add_layer(
-                Dialog::text("Не удалось опросить оборудование.")
-                    .button("Выход", |s| s.quit()),
+                Dialog::text(t("hw.probe_fail"))
+                    .button(t("btn.exit"), |s| s.quit()),
             );
             return;
         }
     };
-    let text = format!(
-        "Процессор: {} ({} ядер)\nОЗУ: {} МБ\nИнтерфейсы: {}\nРежим загрузки: {}\nTPM 2.0: {}\n{}",
-        hw["cpu"].as_str().unwrap_or(""),
-        hw["cores"],
-        hw["ram_mb"],
-        hw["interfaces"]
-            .as_array()
-            .map(|a| a
-                .iter()
+    let ifaces = hw["interfaces"]
+        .as_array()
+        .map(|a| {
+            a.iter()
                 .filter_map(|v| v.as_str())
                 .collect::<Vec<_>>()
-                .join(" "))
-            .unwrap_or_default(),
-        hw["boot_mode"].as_str().unwrap_or(""),
-        if hw["tpm_usable"].as_bool().unwrap_or(false) {
-            "можно использовать".to_string()
-        } else {
-            format!(
-                "использовать нельзя ({})",
-                hw["tpm_reason"].as_str().unwrap_or("нет")
-            )
-        },
+                .join(" ")
+        })
+        .unwrap_or_default();
+    let tpm = if hw["tpm_usable"].as_bool().unwrap_or(false) {
+        t("hw.tpm_ok")
+    } else {
+        tf(
+            "hw.tpm_no",
+            &[("reason", hw["tpm_reason"].as_str().unwrap_or(""))],
+        )
+    };
+    let text = format!(
+        "{}\n{}\n{}\n{}\n{}\n{}",
+        tf(
+            "hw.cpu",
+            &[
+                ("cpu", hw["cpu"].as_str().unwrap_or("")),
+                ("cores", &hw["cores"].to_string()),
+            ],
+        ),
+        tf("hw.ram", &[("ram", &hw["ram_mb"].to_string())]),
+        tf("hw.ifaces", &[("ifaces", &ifaces)]),
+        tf("hw.boot", &[("mode", hw["boot_mode"].as_str().unwrap_or(""))]),
+        tpm,
         hw["warnings"].as_str().unwrap_or(""),
     );
     let d = draft.clone();
     siv.add_layer(
         Dialog::around(TextView::new(text))
-            .title("Экран 1. Оборудование")
-            .button("Далее", move |s| {
+            .title(tf("screen_n", &[("n", "2"), ("title", &t("title.hardware"))]))
+            .button(t("btn.next"), move |s| {
                 let boot = match probe("hardware") {
                     Ok(v) => v["boot_mode"].as_str().unwrap_or("").to_string(),
                     Err(e) => {
@@ -185,13 +284,20 @@ fn screen_hardware(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
                     }
                 };
                 if boot != "UEFI" {
-                    show_error(s, "Требуется UEFI.");
+                    show_error(s, &t("hw.need_uefi"));
                     return;
                 }
                 s.pop_layer();
                 screen_disk(s, d.clone());
             })
-            .button("Выход", |s| s.quit()),
+            .button(t("btn.back"), {
+                let d = draft.clone();
+                move |s| {
+                    s.pop_layer();
+                    screen_lang(s, d.clone());
+                }
+            })
+            .button(t("btn.exit"), |s| s.quit()),
     );
 }
 
@@ -220,7 +326,7 @@ fn screen_disk(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
         sel.add_item(label, dev);
     }
     if sel.is_empty() {
-        show_error(siv, "Нет подходящих дисков.");
+        show_error(siv, &t("disk.no_disks"));
         return;
     }
     select_or_first(&mut sel);
@@ -228,18 +334,18 @@ fn screen_disk(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     let draft_back = draft.clone();
     siv.add_layer(
         Dialog::around(sel.with_name("disk").fixed_height(10))
-            .title("Экран 2. Диск")
-            .button("Далее", move |s| {
+            .title(tf("screen_n", &[("n", "3"), ("title", &t("title.disk"))]))
+            .button(t("btn.next"), move |s| {
                 let disk = select_value(s, "disk");
                 if disk.is_empty() {
-                    show_error(s, "Выберите диск.");
+                    show_error(s, &t("disk.need"));
                     return;
                 }
                 draft2.lock().unwrap().disk = disk.clone();
                 s.pop_layer();
                 screen_mirror(s, draft2.clone(), disk);
             })
-            .button("Назад", move |s| {
+            .button(t("btn.back"), move |s| {
                 s.pop_layer();
                 screen_hardware(s, draft_back.clone());
             }),
@@ -266,8 +372,8 @@ fn screen_mirror(siv: &mut Cursive, draft: Arc<Mutex<Draft>>, primary: String) {
         return;
     }
     let mut mode = SelectView::<String>::new();
-    mode.add_item("Один диск", "single".into());
-    mode.add_item("Зеркало RAID1", "raid1".into());
+    mode.add_item(t("disk.single"), "single".into());
+    mode.add_item(t("disk.raid"), "raid1".into());
     select_or_first(&mut mode);
     let draft2 = draft.clone();
     let draft_back = draft.clone();
@@ -275,11 +381,11 @@ fn screen_mirror(siv: &mut Cursive, draft: Arc<Mutex<Draft>>, primary: String) {
     siv.add_layer(
         Dialog::around(
             LinearLayout::vertical()
-                .child(TextView::new(format!("Основной: {primary}")))
+                .child(TextView::new(tf("disk.primary", &[("disk", &primary)])))
                 .child(mode.with_name("mmode")),
         )
-        .title("Режим дисков")
-        .button("Далее", move |s| {
+        .title(t("disk.mode_title"))
+        .button(t("btn.next"), move |s| {
             let m = select_value(s, "mmode");
             let m = if m.is_empty() { "single".into() } else { m };
             s.pop_layer();
@@ -290,7 +396,7 @@ fn screen_mirror(siv: &mut Cursive, draft: Arc<Mutex<Draft>>, primary: String) {
                 screen_network(s, draft2.clone());
             }
         })
-        .button("Назад", move |s| {
+        .button(t("btn.back"), move |s| {
             s.pop_layer();
             screen_disk(s, draft_back.clone());
         }),
@@ -318,23 +424,29 @@ fn screen_mirror_pick(siv: &mut Cursive, draft: Arc<Mutex<Draft>>, primary: Stri
         );
     }
     if sel.is_empty() {
-        show_error(siv, "Нет второго диска для зеркала.");
+        show_error(siv, &t("disk.no_mirror"));
         return;
     }
     select_or_first(&mut sel);
     let draft2 = draft.clone();
+    let draft_back = draft.clone();
+    let primary2 = primary.clone();
     siv.add_layer(
         Dialog::around(sel.with_name("mdisk"))
-            .title("Второй диск зеркала")
-            .button("Далее", move |s| {
+            .title(t("disk.mirror_title"))
+            .button(t("btn.next"), move |s| {
                 let disk = select_value(s, "mdisk");
                 if disk.is_empty() {
-                    show_error(s, "Выберите второй диск.");
+                    show_error(s, &t("disk.need_second"));
                     return;
                 }
                 draft2.lock().unwrap().mirror_disk = disk;
                 s.pop_layer();
                 screen_network(s, draft2.clone());
+            })
+            .button(t("btn.back"), move |s| {
+                s.pop_layer();
+                screen_mirror(s, draft_back.clone(), primary2.clone());
             }),
     );
 }
@@ -358,29 +470,29 @@ fn screen_network(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
         isel.add_item(format!("{name} ({mac})"), name);
     }
     if isel.is_empty() {
-        show_error(
-            siv,
-            "Нет сетевых интерфейсов (nida-probe ifaces). Проверьте NIC.",
-        );
+        show_error(siv, &t("net.no_ifaces"));
         return;
     }
     select_or_first(&mut isel);
     let mut mode = SelectView::<String>::new();
-    mode.add_item("DHCP", "dhcp".into());
-    mode.add_item("Статический IPv4", "static".into());
+    mode.add_item(t("net.dhcp"), "dhcp".into());
+    mode.add_item(t("net.static"), "static".into());
     select_or_first(&mut mode);
+    let addr_lbl = t("net.addr");
+    let gw_lbl = t("net.gw");
+    let dns_lbl = t("net.dns");
     let layout = LinearLayout::vertical()
-        .child(TextView::new("Интерфейс"))
+        .child(TextView::new(t("net.iface")))
         .child(isel.with_name("iface").fixed_height(5))
-        .child(TextView::new("Режим"))
+        .child(TextView::new(t("net.mode")))
         .child(mode.with_name("nmode"))
-        .child(TextView::new("Адрес CIDR / шлюз / DNS (для static)"))
+        .child(TextView::new(t("net.static_hint")))
         .child(
             ListView::new()
-                .child("Адрес:", EditView::new().with_name("addr").fixed_width(28))
-                .child("Шлюз:", EditView::new().with_name("gw").fixed_width(28))
+                .child(&addr_lbl, EditView::new().with_name("addr").fixed_width(28))
+                .child(&gw_lbl, EditView::new().with_name("gw").fixed_width(28))
                 .child(
-                    "DNS:",
+                    &dns_lbl,
                     EditView::new()
                         .content("9.9.9.9")
                         .with_name("dns")
@@ -391,8 +503,8 @@ fn screen_network(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     let draft_back = draft.clone();
     siv.add_layer(
         Dialog::around(layout)
-            .title("Экран 3. Сеть")
-            .button("Далее", move |s| {
+            .title(tf("screen_n", &[("n", "4"), ("title", &t("title.network"))]))
+            .button(t("btn.next"), move |s| {
                 let iface = select_value(s, "iface");
                 let nmode = select_value(s, "nmode");
                 let nmode = if nmode.is_empty() {
@@ -413,11 +525,11 @@ fn screen_network(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
                     .map(|c| (*c).clone())
                     .unwrap_or_else(|| "9.9.9.9".into());
                 if iface.is_empty() {
-                    show_error(s, "Выберите интерфейс.");
+                    show_error(s, &t("net.need_iface"));
                     return;
                 }
                 if nmode == "static" && (addr.is_empty() || gw.is_empty()) {
-                    show_error(s, "Для static укажите адрес и шлюз.");
+                    show_error(s, &t("net.need_static"));
                     return;
                 }
                 {
@@ -431,7 +543,7 @@ fn screen_network(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
                 s.pop_layer();
                 screen_system(s, draft2.clone());
             })
-            .button("Назад", move |s| {
+            .button(t("btn.back"), move |s| {
                 s.pop_layer();
                 screen_disk(s, draft_back.clone());
             }),
@@ -439,6 +551,11 @@ fn screen_network(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
 }
 
 fn screen_system(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
+    let admin_lbl = t("sys.admin");
+    let pass_lbl = t("sys.pass");
+    let tz_lbl = t("sys.tz");
+    let pbx_lbl = t("sys.pbx");
+    let pbxpass_lbl = t("sys.pbx_pass");
     let layout = ListView::new()
         .child(
             "Hostname:",
@@ -448,37 +565,37 @@ fn screen_system(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
                 .fixed_width(24),
         )
         .child(
-            "Админ:",
+            &admin_lbl,
             EditView::new()
                 .content("nida")
                 .with_name("user")
                 .fixed_width(24),
         )
         .child(
-            "Пароль:",
+            &pass_lbl,
             EditView::new().secret().with_name("pass").fixed_width(24),
         )
         .child(
-            "TZ:",
+            &tz_lbl,
             EditView::new()
                 .content("Asia/Dubai")
                 .with_name("tz")
                 .fixed_width(24),
         )
         .child(
-            "АТС имя:",
+            &pbx_lbl,
             EditView::new()
                 .content("Nida-OS")
                 .with_name("pbx")
                 .fixed_width(24),
         )
         .child(
-            "АТС пароль:",
+            &pbxpass_lbl,
             EditView::new().secret().with_name("pbxpass").fixed_width(24),
         );
     let mut ssh = SelectView::<String>::new();
-    ssh.add_item("SSH вкл", "yes".into());
-    ssh.add_item("SSH выкл", "no".into());
+    ssh.add_item(t("sys.ssh_on"), "yes".into());
+    ssh.add_item(t("sys.ssh_off"), "no".into());
     select_or_first(&mut ssh);
     let outer = LinearLayout::vertical()
         .child(layout)
@@ -487,8 +604,8 @@ fn screen_system(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     let draft_back = draft.clone();
     siv.add_layer(
         Dialog::around(outer.scrollable())
-            .title("Экран 4. Система")
-            .button("Далее", move |s| {
+            .title(tf("screen_n", &[("n", "5"), ("title", &t("title.system"))]))
+            .button(t("btn.next"), move |s| {
                 let hostname = get_edit(s, "hostname");
                 let user = get_edit(s, "user");
                 let pass = get_edit(s, "pass");
@@ -504,12 +621,12 @@ fn screen_system(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
                     }
                 };
                 if pass.len() < 8 {
-                    show_error(s, "Пароль короче 8 символов.");
+                    show_error(s, &t("sys.pass_short"));
                     return;
                 }
                 let tz_path = PathBuf::from("/usr/share/zoneinfo").join(&tz);
                 if !tz_path.is_file() {
-                    show_error(s, &format!("Неизвестный часовой пояс: {tz}"));
+                    show_error(s, &tf("sys.tz_unknown", &[("tz", &tz)]));
                     return;
                 }
                 {
@@ -525,7 +642,7 @@ fn screen_system(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
                 s.pop_layer();
                 screen_wireguard(s, draft2.clone());
             })
-            .button("Назад", move |s| {
+            .button(t("btn.back"), move |s| {
                 s.pop_layer();
                 screen_network(s, draft_back.clone());
             }),
@@ -534,34 +651,36 @@ fn screen_system(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
 
 fn screen_wireguard(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     let mut wg = SelectView::<String>::new();
-    wg.add_item("Не включать", "no".into());
-    wg.add_item("Включить после установки", "yes".into());
+    wg.add_item(t("wg.off"), "no".into());
+    wg.add_item(t("wg.on"), "yes".into());
     select_or_first(&mut wg);
+    let wgaddr_lbl = t("wg.addr");
+    let wgport_lbl = t("wg.port");
     let layout = ListView::new()
         .child(
-            "Адрес wg0:",
+            &wgaddr_lbl,
             EditView::new()
                 .content("10.66.66.1/24")
                 .with_name("wgaddr")
                 .fixed_width(24),
         )
         .child(
-            "Порт:",
+            &wgport_lbl,
             EditView::new()
                 .content("51820")
                 .with_name("wgport")
                 .fixed_width(24),
         );
     let outer = LinearLayout::vertical()
-        .child(TextView::new("WireGuard VPN после установки:"))
+        .child(TextView::new(t("wg.after")))
         .child(wg.with_name("wg"))
         .child(layout);
     let draft2 = draft.clone();
     let draft_back = draft.clone();
     siv.add_layer(
         Dialog::around(outer)
-            .title("Экран 5. WireGuard")
-            .button("Далее", move |s| {
+            .title(tf("screen_n", &[("n", "6"), ("title", &t("title.wireguard"))]))
+            .button(t("btn.next"), move |s| {
                 let wgv = {
                     let v = select_value(s, "wg");
                     if v.is_empty() {
@@ -573,7 +692,7 @@ fn screen_wireguard(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
                 let wgaddr = get_edit(s, "wgaddr");
                 let wgport = get_edit(s, "wgport");
                 if wgv == "yes" && !wgport.chars().all(|c| c.is_ascii_digit()) {
-                    show_error(s, "Порт WireGuard — целое число.");
+                    show_error(s, &t("wg.port_bad"));
                     return;
                 }
                 {
@@ -593,7 +712,7 @@ fn screen_wireguard(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
                 s.pop_layer();
                 screen_portal(s, draft2.clone());
             })
-            .button("Назад", move |s| {
+            .button(t("btn.back"), move |s| {
                 s.pop_layer();
                 screen_system(s, draft_back.clone());
             }),
@@ -602,11 +721,12 @@ fn screen_wireguard(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
 
 fn screen_portal(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     let mut skip = SelectView::<String>::new();
-    skip.add_item("Пропустить", "yes".into());
-    skip.add_item("Настроить после установки", "no".into());
+    skip.add_item(t("portal.skip"), "yes".into());
+    skip.add_item(t("portal.later"), "no".into());
     select_or_first(&mut skip);
+    let portal_lbl = t("portal.url");
     let layout = ListView::new().child(
-        "Адрес портала:",
+        &portal_lbl,
         EditView::new()
             .content(portal_url_default())
             .with_name("portalurl")
@@ -622,8 +742,8 @@ fn screen_portal(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     let draft_back = draft.clone();
     siv.add_layer(
         Dialog::around(outer)
-            .title("Экран 6. Портал")
-            .button("Далее", move |s| {
+            .title(tf("screen_n", &[("n", "7"), ("title", &t("title.portal"))]))
+            .button(t("btn.next"), move |s| {
                 let skipv = {
                     let v = select_value(s, "portal_skip");
                     if v.is_empty() { "yes".into() } else { v }
@@ -641,7 +761,7 @@ fn screen_portal(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
                 s.pop_layer();
                 screen_confirm(s, draft2.clone());
             })
-            .button("Назад", move |s| {
+            .button(t("btn.back"), move |s| {
                 s.pop_layer();
                 screen_wireguard(s, draft_back.clone());
             }),
@@ -659,36 +779,65 @@ fn screen_confirm(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     let mirror = if d.mirror_disk.is_empty() {
         String::new()
     } else {
-        format!("Зеркало: {} + {}\n", d.disk, d.mirror_disk)
+        format!("{}\n", tf("cfm.mirror", &[("a", &d.disk), ("b", &d.mirror_disk)]))
     };
     let wg_line = if d.wg == "yes" {
-        format!("вкл ({}, порт {})", d.wg_addr, d.wg_port)
+        tf("cfm.wg_on", &[("addr", &d.wg_addr), ("port", &d.wg_port)])
     } else {
-        "выкл".into()
+        t("cfm.wg_off")
     };
     let portal_line = if d.portal_skip == "no" {
         if d.portal_url.is_empty() {
-            "настроить после установки".into()
+            t("cfm.portal_later")
         } else {
-            format!("настроить после установки ({})", d.portal_url)
+            format!("{} ({})", t("cfm.portal_later"), d.portal_url)
         }
     } else {
-        "пропущено".into()
+        t("cfm.portal_skip")
     };
+    let lang_label = if current_lang() == "ru" {
+        t("lang.ru")
+    } else {
+        t("lang.en")
+    };
+    let hw = probe("hardware").unwrap_or(json!({}));
+    let tpm_status = if hw["tpm_usable"].as_bool().unwrap_or(false) {
+        t("cfm.tpm_ok")
+    } else if hw["tpm_present"].as_bool().unwrap_or(false) {
+        tf(
+            "cfm.tpm_no",
+            &[("reason", hw["tpm_reason"].as_str().unwrap_or(""))],
+        )
+    } else {
+        t("cfm.tpm_none")
+    };
+    let tpm_line = tf("cfm.tpm", &[("tpm", &tpm_status)]);
     let text = format!(
-        "Диск: {}\n{}Сеть: {} ({})\nHostname: {}\nTZ: {}\nАдмин: {}\nSSH: {}\nАТС: {}\nWireGuard: {}\nПортал: {}\n\nВСЕ ДАННЫЕ НА ДИСКЕ БУДУТ УДАЛЕНЫ.",
-        d.disk, mirror, d.net_mode, d.iface, d.hostname, d.timezone, d.admin_user, d.ssh, d.pbx_name, wg_line, portal_line
+        "{}\n{}\n{}\n{}{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n\n{}",
+        tf("cfm.lang", &[("lang", &lang_label)]),
+        tpm_line,
+        tf("cfm.disk", &[("disk", &d.disk)]),
+        mirror,
+        tf("cfm.net", &[("mode", &d.net_mode), ("iface", &d.iface)]),
+        tf("cfm.hostname", &[("hostname", &d.hostname)]),
+        tf("cfm.tz", &[("tz", &d.timezone)]),
+        tf("cfm.admin", &[("user", &d.admin_user)]),
+        tf("cfm.ssh", &[("ssh", &d.ssh)]),
+        tf("cfm.pbx", &[("name", &d.pbx_name)]),
+        tf("cfm.wg", &[("wg", &wg_line)]),
+        tf("cfm.portal", &[("portal", &portal_line)]),
+        t("cfm.wipe"),
     );
     let draft2 = draft.clone();
     let draft_back = draft.clone();
     siv.add_layer(
         Dialog::around(TextView::new(text))
-            .title("Экран 7. Подтверждение")
-            .button("Установить", move |s| {
+            .title(tf("screen_n", &[("n", "8"), ("title", &t("title.confirm"))]))
+            .button(t("btn.install"), move |s| {
                 write_config(&draft2.lock().unwrap());
                 s.quit();
             })
-            .button("Назад", move |s| {
+            .button(t("btn.back"), move |s| {
                 s.pop_layer();
                 screen_portal(s, draft_back.clone());
             }),
@@ -696,7 +845,9 @@ fn screen_confirm(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
 }
 
 fn main() {
+    persist_lang(&current_lang());
     let draft = Arc::new(Mutex::new(Draft {
+        lang: current_lang(),
         net_mode: "dhcp".into(),
         net_dns: "9.9.9.9".into(),
         hostname: "nida-pbx".into(),
@@ -712,8 +863,8 @@ fn main() {
         ..Draft::default()
     }));
     let mut siv = cursive::default();
-    siv.set_window_title("Nida OS — установка");
-    screen_hardware(&mut siv, draft);
+    siv.set_window_title(t("tui.window"));
+    screen_lang(&mut siv, draft);
     siv.run();
     if !config_path().is_file() {
         std::process::exit(1);

@@ -83,28 +83,30 @@ qemu-system-x86_64 \
     -display none -pidfile "$PIDF" -daemonize
 
 sleep 5; shot "01-grub-menu"
-sleep 50; shot "02-hardware"
+sleep 50; shot "02-language"
+sendkeys "ret"; sleep 3
+shot "03-hardware"
 sendkeys "ret"; sleep 3
 
-shot "03-disk-select"
+shot "04-disk-select"
 sendkeys "ret"; sleep 2
-shot "03b-disk-confirm"
+shot "04b-disk-confirm"
 sendkeys "ret"; sleep 2
 
 sendkeys "down"; sleep 0.5
-shot "04-disk-mode"
+shot "05-disk-mode"
 sendkeys "ret"; sleep 2
-shot "04b-mirror-disk2"
+shot "05b-mirror-disk2"
 sendkeys "ret"; sleep 2
-shot "05-mirror-confirm"
+shot "06-mirror-confirm"
 sendkeys "ret"; sleep 2
 
-shot "06-network"
+shot "07-network"
 sendkeys "ret"; sleep 2
 sendkeys "ret"; sleep 2
 
 # dialog: hostname → user → pass → SSH → TZ → PBX name → PBX pass → WG
-shot "07-system-params"
+shot "08-system-params"
 sendkeys "ret"; sleep 1.5                  # hostname
 sendkeys "ret"; sleep 1.5                  # admin user
 sendkeys "p a s s w 0 r d"; sendkeys "ret"; sleep 1.5
@@ -112,29 +114,35 @@ sendkeys "ret"; sleep 1.5                  # SSH вкл
 sendkeys "ret"; sleep 1.5                  # TZ Europe/Moscow
 sendkeys "ret"; sleep 1.5                  # PBX name
 sendkeys "ret"; sleep 2                    # PBX pass empty
-sendkeys "down"; sendkeys "ret"; sleep 1.5 # WG: «Не включать»
+sendkeys "ret"; sleep 1.5                  # WG: включить (пункт 1)
+sendkeys "ret"; sleep 1.5                  # адрес wg0 по умолчанию
+shot "07b-wireguard-port"
+sendkeys "ret"; sleep 1.5                  # listen port 51820
+sendkeys "ret"; sleep 1.5                  # портал: skip
+sendkeys "ret"; sleep 2                    # адрес портала (дефолт)
 
-shot "08-summary"
+shot "09-summary"
 sendkeys "ret"; sleep 4                    # yesno подтверждение
 
-shot "09-gauge-early"
-sleep 40; shot "10-gauge-mid"
+shot "10-gauge-early"
+sleep 40; shot "11-gauge-mid"
 for i in $(seq 1 50); do
     sleep 30
-    if grep -qE 'NIDA_INSTALL_DONE|Установка завершена' "$TESTDIR/serial.log" 2>/dev/null; then
+    if grep -qE 'NIDA_INSTALL_DONE|Installation complete|Установка завершена' "$TESTDIR/serial.log" 2>/dev/null; then
         break
     fi
-    if (( i % 4 == 0 )); then shot "11-gauge-progress" || true; fi
+    if (( i % 4 == 0 )); then shot "12-gauge-progress" || true; fi
 done
 sleep 3
-shot "12-finish" || true
+shot "13-finish" || true
 
 # reboot → firstboot / console setup
-sendkeys "ret"; sleep 5
+sendkeys "ret"; sleep 2                    # закрыть финиш
+sendkeys "ret"; sleep 5                    # подтвердить перезагрузку
 sleep 90
-shot "13-post-reboot-console" || true
+shot "14-post-reboot-console" || true
 sleep 60
-shot "14-setup-running" || true
+shot "15-setup-running" || true
 
 echo "готово: $OUT ($(ls -1 "$OUT"/*.png 2>/dev/null | wc -l) png)"
 ls -1 "$OUT"

@@ -5,7 +5,37 @@ set -Eeuo pipefail
 LOG_TAG="nida-firstboot"
 log() { logger -t "$LOG_TAG" -- "$*" 2>/dev/null || true; echo "[nida-firstboot] $*"; }
 
-log "старт первичной настройки (alpine)"
+nida_setup_lang() {
+    local lang=en
+    if [ -f /etc/nida/lang ]; then
+        lang="$(tr -d '[:space:]' < /etc/nida/lang)"
+    fi
+    case "$lang" in
+        ru|ru_*) echo ru ;;
+        *) echo en ;;
+    esac
+}
+SETUP_LANG="$(nida_setup_lang)"
+if [ -f /etc/nida/locale.env ]; then
+    set -a
+    # shellcheck disable=SC1091
+    . /etc/nida/locale.env
+    set +a
+elif [ "$SETUP_LANG" = "ru" ]; then
+    export LANG=ru_RU.UTF-8 NIDA_ONBOARD_LANG=ru
+else
+    export LANG=en_US.UTF-8 NIDA_ONBOARD_LANG=en
+fi
+
+fb_log() {
+    if [ "$SETUP_LANG" = "ru" ]; then
+        log "$1"
+    else
+        log "$2"
+    fi
+}
+
+fb_log "старт первичной настройки (alpine)" "starting first-boot setup (alpine)"
 
 if [ ! -s /etc/machine-id ]; then
     if command -v dbus-uuidgen >/dev/null 2>&1; then
@@ -37,11 +67,11 @@ fi
 if ! podman image exists "$IMAGE_REF" 2>/dev/null; then
     PAYLOAD="$(find /var/lib/nida/payload /opt/nida/payload -maxdepth 1 -name 'mikopbx-*.tar.zst' 2>/dev/null | head -1)"
     if [ -n "$PAYLOAD" ]; then
-        log "импорт образа MikoPBX из $PAYLOAD"
+        fb_log "импорт образа MikoPBX из $PAYLOAD" "importing MikoPBX image from $PAYLOAD"
         zstd -dc "$PAYLOAD" | podman load
         podman tag "$(podman images --format '{{.Repository}}:{{.Tag}}' | grep mikopbx | head -1)" "$IMAGE_REF" 2>/dev/null || true
     else
-        log "WARN: payload образа не найден"
+        fb_log "WARN: payload образа не найден" "WARN: image payload not found"
     fi
 fi
 
@@ -57,12 +87,24 @@ rc-update add mikopbx default 2>/dev/null || true
 # клиент портала: skip не блокирует загрузку; enrol остаётся ручным
 if [ -x /opt/nida/nida-onboard ]; then
     if [ -f /etc/nida/onboard/skipped ]; then
-        log "клиент портала: настройка пропущена. Позже: sudo nida-onboard unskip && sudo nida-onboard connect"
+        if [ "$SETUP_LANG" = "ru" ]; then
+            log "клиент портала: настройка пропущена. Позже: sudo nida-onboard unskip && sudo nida-onboard connect"
+        else
+            log "portal client: setup skipped. Later: sudo nida-onboard unskip && sudo nida-onboard connect"
+        fi
     elif [ ! -f /etc/nida/onboard/state.json ]; then
-        log "клиент портала установлен. Код на экране: sudo nida-onboard connect. Старый enrol: sudo nida-onboard enrol --box-name NAME --code CODE. Пропуск: sudo nida-onboard skip"
+        if [ "$SETUP_LANG" = "ru" ]; then
+            log "клиент портала установлен. Код на экране: sudo nida-onboard connect. Старый enrol: sudo nida-onboard enrol --box-name NAME --code CODE. Пропуск: sudo nida-onboard skip"
+        else
+            log "portal client installed. Code on screen: sudo nida-onboard connect. Legacy enrol: sudo nida-onboard enrol --box-name NAME --code CODE. Skip: sudo nida-onboard skip"
+        fi
     fi
 fi
 
 mkdir -p /var/lib/nida
 date -Is >/var/lib/nida/firstboot-done
-log "первичная настройка завершена"
+if [ "$SETUP_LANG" = "ru" ]; then
+    log "первичная настройка завершена"
+else
+    log "first-boot setup complete"
+fi

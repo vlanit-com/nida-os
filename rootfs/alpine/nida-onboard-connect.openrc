@@ -24,6 +24,20 @@ start() {
 		return 0
 	fi
 	ebegin "Starting nida-onboard-connect"
+	if [ -f /etc/nida/locale.env ]; then
+		set -a
+		# shellcheck disable=SC1091
+		. /etc/nida/locale.env
+		set +a
+	elif [ -f /etc/nida/lang ]; then
+		case "$(tr -d '[:space:]' < /etc/nida/lang)" in
+			ru|ru_*) export LANG=ru_RU.UTF-8 NIDA_ONBOARD_LANG=ru ;;
+			*) export LANG=en_US.UTF-8 NIDA_ONBOARD_LANG=en ;;
+		esac
+	else
+		export LANG="${LANG:-en_US.UTF-8}"
+		export NIDA_ONBOARD_LANG="${NIDA_ONBOARD_LANG:-en}"
+	fi
 	start-stop-daemon --start --background \
 		--make-pidfile --pidfile "$pidfile" \
 		--exec /opt/nida/nida-onboard -- connect

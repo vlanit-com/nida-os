@@ -18,45 +18,45 @@ create_storage() {
     sys_mib="$(installer_root_mib "$usable")"
 
     log "PV: $(partition_device "$disk_a" 2)"
-    pvcreate -y "$(partition_device "$disk_a" 2)" || die "pvcreate не выполнен"
+    pvcreate -y "$(partition_device "$disk_a" 2)" || die "$(nida_msg die.pvcreate)"
     if [ -n "$disk_b" ]; then
-        log "PV (зеркало): $(partition_device "$disk_b" 2)"
-        pvcreate -y "$(partition_device "$disk_b" 2)" || die "pvcreate (зеркало) не выполнен"
+        log "PV (second disk): $(partition_device "$disk_b" 2)"
+        pvcreate -y "$(partition_device "$disk_b" 2)" || die "$(nida_msg die.pvcreate_mirror)"
         vgcreate -y "$VG_NAME" \
             "$(partition_device "$disk_a" 2)" "$(partition_device "$disk_b" 2)" \
-            || die "vgcreate не выполнен"
+            || die "$(nida_msg die.vgcreate)"
         data_mib="$(lv_data_mib "$(disk_size_bytes "$disk_a")" "$(disk_size_bytes "$disk_b")")"
-        [ "$data_mib" -gt 0 ] || die "зеркало: диски слишком малы для root ${sys_mib}MiB"
-        log "LV: root ${sys_mib}MiB, data ${data_mib}MiB (raid1, мин. диск)"
-        lvcreate -y --type raid1 -m 1 -n root -L "${sys_mib}M" "$VG_NAME" || die "lvcreate root (raid1) не выполнен"
-        lvcreate -y --type raid1 -m 1 -n data -L "${data_mib}M" "$VG_NAME" || die "lvcreate data (raid1) не выполнен"
+        [ "$data_mib" -gt 0 ] || die "$(nida_msg die.raid_small "mib=$sys_mib")"
+        log "LV: root ${sys_mib}MiB, data ${data_mib}MiB (raid1, size of the smaller disk)"
+        lvcreate -y --type raid1 -m 1 -n root -L "${sys_mib}M" "$VG_NAME" || die "$(nida_msg die.lv_root_raid)"
+        lvcreate -y --type raid1 -m 1 -n data -L "${data_mib}M" "$VG_NAME" || die "$(nida_msg die.lv_data_raid)"
         # Initial sync идёт в фоне и догоняет после перезагрузки (bitmap).
         # НЕ ждать завершения: простаивающий массив во время записей
         # установки зависает на fstab/blkid (dm-raid1 idle × btrfs commit,
         # прогоны #12–#14; issue #43). Активный sync перекрывает
         # установку — прогоны #6/#7 стабильно проходили.
-        log "RAID1: initial sync в фоне (resync возобновится после reboot)"
+        log "RAID1: first sync runs in the background (it goes on after the restart)"
     else
-        vgcreate -y "$VG_NAME" "$(partition_device "$disk_a" 2)" || die "vgcreate не выполнен"
-        log "LV: root ${sys_mib}MiB, data - остаток (linear)"
-        lvcreate -y -n root -L "${sys_mib}M" "$VG_NAME" || die "lvcreate root не выполнен"
-        lvcreate -y -n data -l 100%FREE "$VG_NAME" || die "lvcreate data не выполнен"
+        vgcreate -y "$VG_NAME" "$(partition_device "$disk_a" 2)" || die "$(nida_msg die.vgcreate)"
+        log "LV: root ${sys_mib}MiB, data takes the rest (linear)"
+        lvcreate -y -n root -L "${sys_mib}M" "$VG_NAME" || die "$(nida_msg die.lv_root)"
+        lvcreate -y -n data -l 100%FREE "$VG_NAME" || die "$(nida_msg die.lv_data)"
     fi
 
     log "mkfs.vfat $(partition_device "$disk_a" 1) (EFI)"
-    mkfs.vfat -F 32 -n NIDA_EFI "$(partition_device "$disk_a" 1)" || die "mkfs.vfat EFI не выполнен"
+    mkfs.vfat -F 32 -n NIDA_EFI "$(partition_device "$disk_a" 1)" || die "$(nida_msg die.mkfs_efi)"
     if [ -n "$disk_b" ]; then
         # метка ≤11 символов (ограничение mkfs.vfat; «NIDA_EFI_B» молча
         # роняла установщик через set -e — полевой дефект найден стендом)
         log "mkfs.vfat $(partition_device "$disk_b" 1) (EFI-B)"
-        mkfs.vfat -F 32 -n NIDA-ESPB "$(partition_device "$disk_b" 1)" || die "mkfs.vfat EFI-B не выполнен"
+        mkfs.vfat -F 32 -n NIDA-ESPB "$(partition_device "$disk_b" 1)" || die "$(nida_msg die.mkfs_efib)"
     fi
     log "mkfs.btrfs $LV_ROOT (System)"
-    mkfs.btrfs -f -L nida-system "$LV_ROOT" || die "mkfs.btrfs System не выполнен"
+    mkfs.btrfs -f -L nida-system "$LV_ROOT" || die "$(nida_msg die.mkfs_system)"
     log "mkfs.btrfs $LV_DATA (Data)"
-    mkfs.btrfs -f -L nida-data "$LV_DATA" || die "mkfs.btrfs Data не выполнен"
+    mkfs.btrfs -f -L nida-data "$LV_DATA" || die "$(nida_msg die.mkfs_data)"
 
-    log "создание subvolumes"
+    log "creating the subvolumes"
     mount "$LV_ROOT" /mnt
     btrfs subvolume create /mnt/@
     btrfs subvolume create /mnt/@var_log
@@ -80,14 +80,14 @@ deploy_golden() {
     mkdir -p "$SYS_MNT/boot/efi" "$SYS_MNT/var/log" "$SYS_MNT/.snapshots" \
              "$SYS_MNT/var/spool/mikopbx/cf" "$SYS_MNT/var/spool/mikopbx/storage"
 
-    log "развёртывание Golden Image (tar.zst)"
+    log "unpacking the golden image (tar.zst)"
     tar -C "$SYS_MNT" --zstd -xpf "$PAYLOAD/golden.tar.zst"
 
     local sys_uuid data_uuid efi_uuid
     sys_uuid="$(blkid -s UUID -o value "$LV_ROOT")"
     data_uuid="$(blkid -s UUID -o value "$LV_DATA")"
     efi_uuid="$(blkid -s UUID -o value "$efi")"
-    [ -n "$sys_uuid" ] && [ -n "$data_uuid" ] || die "не удалось получить UUID файловых систем"
+    [ -n "$sys_uuid" ] && [ -n "$data_uuid" ] || die "$(nida_msg die.uuid)"
 
     log "fstab (UUID)"
     # ESP-A без nofail: при умершем диске A systemd уходит в emergency
@@ -104,8 +104,8 @@ EOF
 
     # EFI-раздел монтируется для grub-install
     log "mount ESP $efi"
-    mount "$efi" "$SYS_MNT/boot/efi" || die "не удалось смонтировать ESP"
-    log "mount ESP готов"
+    mount "$efi" "$SYS_MNT/boot/efi" || die "$(nida_msg die.mount_esp)"
+    log "ESP mounted"
 }
 
 # Системная конфигурация целевой системы (без chroot там, где возможно)
@@ -115,6 +115,7 @@ configure_target_system() {
 
     echo "$hostname" > "$SYS_MNT/etc/hostname"
     echo "$tz" > "$SYS_MNT/etc/timezone"
+    write_target_lang
     cat > "$SYS_MNT/etc/hosts" <<EOF
 127.0.0.1	localhost
 127.0.1.1	$hostname
@@ -147,7 +148,7 @@ EOF
     # локальный администратор (chroot)
     local encrypted
     encrypted="$(openssl passwd -6 "$admin_pass" 2>/dev/null || openssl passwd -1 "$admin_pass")"
-    log "chroot: создание администратора"
+    log "chroot: creating the administrator"
     if is_alpine_root "$SYS_MNT"; then
         chroot "$SYS_MNT" /bin/sh -c "
             mkdir -p /dev /proc /sys /run
@@ -155,20 +156,20 @@ EOF
             id '$admin_user' >/dev/null 2>&1 || adduser -D -s /bin/ash '$admin_user'
             addgroup '$admin_user' wheel 2>/dev/null || true
             echo '$admin_user:$admin_pass' | chpasswd
-        " || die "не удалось создать администратора (alpine)"
+        " || die "$(nida_msg die.admin_alpine)"
     else
         chroot "$SYS_MNT" /bin/sh -c "
             useradd -m -s /bin/bash '$admin_user' 2>/dev/null || true
             usermod -aG sudo '$admin_user'
             echo '$admin_user:$encrypted' | chpasswd -e
-        " || die "не удалось создать администратора"
+        " || die "$(nida_msg die.admin)"
     fi
 
     # SSH host keys — генерируем ПРИ УСТАНОВКЕ (уникальны на устройстве,
     # в Golden Image их нет): sshd стартует с первой загрузки без падений
     # (issue #17). Drop-in 00-keygen остаётся подстраховкой.
     log "chroot: ssh-keygen -A"
-    chroot "$SYS_MNT" /usr/bin/ssh-keygen -A || die "не удалось сгенерировать SSH host keys"
+    chroot "$SYS_MNT" /usr/bin/ssh-keygen -A || die "$(nida_msg die.ssh_keys)"
 
     log "chroot: enable/disable ssh"
     if is_alpine_root "$SYS_MNT"; then
@@ -185,7 +186,58 @@ EOF
         fi
     fi
     write_target_tpm_status
-    log "chroot: configure_target_system завершён"
+    log "chroot: configure_target_system done"
+}
+
+# Язык установки → цель. Нет INSTALL_LANG → English.
+write_target_lang() {
+    local lang loc
+    lang="$(nida_lang_normalize "${INSTALL_LANG:-en}")"
+    loc="$(nida_locale_for "$lang")"
+    install -d -m 0755 "$SYS_MNT/etc/nida"
+    printf '%s\n' "$lang" > "$SYS_MNT/etc/nida/lang"
+    chmod 644 "$SYS_MNT/etc/nida/lang"
+    cat > "$SYS_MNT/etc/nida/locale.env" <<EOF
+LANG=$loc
+LANGUAGE=${loc%%.*}
+NIDA_ONBOARD_LANG=$lang
+EOF
+    chmod 644 "$SYS_MNT/etc/nida/locale.env"
+    mkdir -p "$SYS_MNT/etc/default"
+    cat > "$SYS_MNT/etc/default/locale" <<EOF
+LANG=$loc
+LANGUAGE=${loc%%.*}
+EOF
+    # Alpine login не читает /etc/default/locale (musl). profile.d
+    # выставляет тот же LANG / NIDA_ONBOARD_LANG, что Debian PAM.
+    if is_alpine_root "$SYS_MNT"; then
+        install -d -m 0755 "$SYS_MNT/etc/profile.d"
+        cat > "$SYS_MNT/etc/profile.d/nida-lang.sh" <<'EOF'
+# Nida OS: язык установки для login-сессий (Alpine).
+if [ -r /etc/nida/locale.env ]; then
+    set -a
+    # shellcheck disable=SC1091
+    . /etc/nida/locale.env
+    set +a
+elif [ -r /etc/nida/lang ]; then
+    case "$(tr -d '[:space:]' < /etc/nida/lang)" in
+        ru|ru_*) export LANG=ru_RU.UTF-8 LANGUAGE=ru_RU NIDA_ONBOARD_LANG=ru ;;
+        *) export LANG=en_US.UTF-8 LANGUAGE=en_US NIDA_ONBOARD_LANG=en ;;
+    esac
+else
+    export LANG="${LANG:-en_US.UTF-8}"
+    export NIDA_ONBOARD_LANG="${NIDA_ONBOARD_LANG:-en}"
+fi
+EOF
+        chmod 644 "$SYS_MNT/etc/profile.d/nida-lang.sh"
+    fi
+    # MOTD на языке установки. Нет файла шаблона - оставляем golden English.
+    if [ "$lang" = ru ] && [ -f "$SYS_MNT/etc/nida/motd.ru" ]; then
+        cp "$SYS_MNT/etc/nida/motd.ru" "$SYS_MNT/etc/motd"
+    elif [ -f "$SYS_MNT/etc/nida/motd.en" ]; then
+        cp "$SYS_MNT/etc/nida/motd.en" "$SYS_MNT/etc/motd"
+    fi
+    log "lang: $lang ($loc)"
 }
 
 # Зонд live-среды пишется на цель: /etc/nida/tpm.json
@@ -196,7 +248,7 @@ write_target_tpm_status() {
         # shellcheck disable=SC1091
         . "$INSTALLER_DIR/lib/hardware.sh"
     fi
-    tpm_status_json > "$dest" || die "не удалось записать $dest"
+    tpm_status_json > "$dest" || die "$(nida_msg die.tpm_write "path=$dest")"
     chmod 644 "$dest"
     log "TPM status: $(tr -d '\n' < "$dest")"
 }
@@ -220,12 +272,12 @@ configure_target_mikopbx() {
             printf 'ID_WWW_GROUP=1001\n'
         } >"$envf"
         chmod 600 "$envf"
-        [ -x "$SYS_MNT/etc/init.d/mikopbx" ] || die "OpenRC mikopbx отсутствует в Golden Image"
+        [ -x "$SYS_MNT/etc/init.d/mikopbx" ] || die "$(nida_msg die.mikopbx_openrc)"
         return 0
     fi
 
     local quadlet="$SYS_MNT/etc/containers/systemd/mikopbx.container"
-    [ -f "$quadlet" ] || die "quadlet-файл отсутствует в Golden Image"
+    [ -f "$quadlet" ] || die "$(nida_msg die.quadlet)"
     # блок NIDA-ENV (идемпотентно, маркеры совместимы с nida-provision).
     # ВАЖНО: блок должен быть в секции [Container] — Quadlet передаёт
     # Environment= в контейнер (--env) только оттуда; из [Service] переменная
@@ -289,8 +341,8 @@ EOF
         fi
         chroot "$SYS_MNT" /bin/sh -c '
             set -e
-            test -x /sbin/btrfs || { echo "нет /sbin/btrfs (btrfs-progs)"; exit 1; }
-            test -x /sbin/lvm || { echo "нет /sbin/lvm (lvm2)"; exit 1; }
+            test -x /sbin/btrfs || { echo "/sbin/btrfs is missing (btrfs-progs)"; exit 1; }
+            test -x /sbin/lvm || { echo "/sbin/lvm is missing (lvm2)"; exit 1; }
             K=$(ls /lib/modules | sort -V | tail -1)
             test -n "$K"
             cat /etc/mkinitfs/mkinitfs.conf
@@ -298,38 +350,38 @@ EOF
             mkinitfs -o /boot/initramfs-lts "$K"
             # verify critical userspace landed in image
             zcat /boot/initramfs-lts | cpio -t 2>/dev/null | grep -q "sbin/btrfs" \
-              || { echo "initramfs без sbin/btrfs"; exit 1; }
+              || { echo "sbin/btrfs is missing in the initramfs"; exit 1; }
             zcat /boot/initramfs-lts | cpio -t 2>/dev/null | grep -q "sbin/lvm" \
-              || { echo "initramfs без sbin/lvm"; exit 1; }
+              || { echo "sbin/lvm is missing in the initramfs"; exit 1; }
             zcat /boot/initramfs-lts | cpio -t 2>/dev/null | grep -q "dm-raid" \
-              || { echo "initramfs без dm-raid"; exit 1; }
+              || { echo "dm-raid is missing in the initramfs"; exit 1; }
             ls -la /boot/initramfs-lts
             ln -sf initramfs-lts "/boot/initramfs-$K" 2>/dev/null || true
             ln -sf vmlinuz-lts "/boot/vmlinuz-$K" 2>/dev/null || true
-        ' || die "сбой mkinitfs"
+        ' || die "$(nida_msg die.mkinitfs)"
     else
         log "update-initramfs (chroot)"
         chroot "$SYS_MNT" /bin/sh -c \
             "export DEBIAN_FRONTEND=noninteractive; update-initramfs -u -k all" \
-            || die "сбой update-initramfs"
+            || die "$(nida_msg die.initramfs)"
     fi
 
     log "grub-install (chroot, ESP-A)"
     chroot "$SYS_MNT" /bin/sh -c \
         "grub-install --target=x86_64-efi --efi-directory=/boot/efi \
             --bootloader-id=NIDA --recheck" \
-        || die "сбой grub-install"
+        || die "$(nida_msg die.grub)"
 
     log "fallback BOOTX64 (chroot)"
     chroot "$SYS_MNT" /bin/sh -c \
         "mkdir -p /boot/efi/EFI/BOOT && \
          cp /boot/efi/EFI/NIDA/grubx64.efi /boot/efi/EFI/BOOT/BOOTX64.efi" \
-        || die "сбой записи fallback BOOTX64"
+        || die "$(nida_msg die.bootx64)"
 
     log "grub-mkconfig (chroot)"
     chroot "$SYS_MNT" /bin/sh -c \
         "grub-mkconfig -o /boot/grub/grub.cfg" \
-        || die "сбой grub-mkconfig"
+        || die "$(nida_msg die.grub_mkconfig)"
 
     if is_alpine_root "$SYS_MNT"; then
         # Alpine initramfs = mdev: LVM даёт /dev/vg0/root, а не всегда
@@ -353,13 +405,13 @@ EOF
         # firmware без неё найдёт fallback BOOTX64.EFI.
         local esp_b
         esp_b="$(partition_device "$disk_b" 1)"
-        log "ESP-B: копирование $esp_b"
+        log "ESP-B: copying $esp_b"
         mkdir -p /mnt/nida-esp-b
-        mount "$esp_b" /mnt/nida-esp-b || die "не удалось смонтировать $esp_b"
+        mount "$esp_b" /mnt/nida-esp-b || die "$(nida_msg die.mount "path=$esp_b")"
         cp -a "$SYS_MNT/boot/efi/." /mnt/nida-esp-b/
         chroot "$SYS_MNT" efibootmgr -c -d "$disk_b" -p 1 \
             -L "NIDA-B" -l '\EFI\NIDA\grubx64.efi' 2>/dev/null \
-            || log "WARN: UEFI-запись для диска B не создана (fallback BOOTX64 всё равно есть)"
+            || log "WARN: no UEFI entry was made for disk B (the fallback BOOTX64 is there)"
         umount /mnt/nida-esp-b
     fi
 }
@@ -372,9 +424,9 @@ mount_chroot_fs() {
         mountpoint -q "$SYS_MNT/$d" 2>/dev/null && continue
         # rbind для sys — сохраняет efivarfs (нужен efibootmgr/grub-install)
         if [ "$d" = "proc" ]; then
-            mount -t proc proc "$SYS_MNT/proc" || die "mount proc для chroot"
+            mount -t proc proc "$SYS_MNT/proc" || die "$(nida_msg die.mount_proc)"
         else
-            mount --rbind "/$d" "$SYS_MNT/$d" || die "mount $d для chroot"
+            mount --rbind "/$d" "$SYS_MNT/$d" || die "$(nida_msg die.mount_chroot "dir=$d")"
         fi
     done
     if ! mountpoint -q "$SYS_MNT/dev/pts" 2>/dev/null; then
@@ -382,17 +434,17 @@ mount_chroot_fs() {
             mount -t devpts devpts "$SYS_MNT/dev/pts" 2>/dev/null || true
     fi
     # mkinitfs требует /dev/null и рабочий /tmp
-    [ -e "$SYS_MNT/dev/null" ] || die "chroot: нет /dev/null после mount"
+    [ -e "$SYS_MNT/dev/null" ] || die "$(nida_msg die.chroot_dev)"
 }
 
 # Импорт образа MikoPBX в rootful Podman целевой системы (офлайн)
 import_mikopbx_image() {
     local target_image="localhost/nida/mikopbx:2026.6.99-amd64"
     mkdir -p "$SYS_MNT/var/lib/nida/payload"
-    log "копирование payload MikoPBX в целевую систему"
+    log "copying the MikoPBX files to the new system"
     cp "$PAYLOAD/mikopbx-2026.6.99-amd64.tar.zst" "$SYS_MNT/var/lib/nida/payload/"
 
-    log "импорт образа MikoPBX в Podman (chroot)"
+    log "importing the MikoPBX image into Podman (chroot)"
     mount_chroot_fs
     chroot "$SYS_MNT" /bin/sh -c "
         if ! podman image exists '$target_image'; then
@@ -401,7 +453,7 @@ import_mikopbx_image() {
             [ -n \"\$src_tag\" ] && podman tag \"\$src_tag\" '$target_image'
         fi
         podman image exists '$target_image'
-    " || die "импорт образа MikoPBX не выполнен"
+    " || die "$(nida_msg die.mikopbx_import)"
 }
 
 unmount_target() {
@@ -411,9 +463,9 @@ unmount_target() {
 # Диагностика после установки (работает и в autoinstall)
 post_install_report() {
     local disk="$1"
-    log "post-install report: разметка $disk"
+    log "post-install report: partitions of $disk"
     lsblk -o NAME,SIZE,FSTYPE,LABEL,UUID "$disk" 2>/dev/null | while read -r line; do log "  $line"; done
-    log "fstab целевой системы:"
+    log "fstab of the new system:"
     sed 's/^/  /' "$SYS_MNT/etc/fstab" 2>/dev/null | while read -r line; do log "$line"; done
-    log "post-install report: конец"
+    log "post-install report: end"
 }

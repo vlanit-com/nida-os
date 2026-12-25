@@ -36,7 +36,8 @@ dialog (VGA 16): фон BLACK, акцент YELLOW (ближайший к зел
 ## Boot (GRUB / Plymouth)
 
 Тёмный фон + `nida-wordmark-on-dark.svg`, акцент зелёный (не золото).
-GRUB: `branding/make-grub-bg.py` + меню «Установить Nida OS …».
+GRUB: `branding/make-grub-bg.py` + меню `Install Nida OS …` (English
+первым; Русский — второй пункт).
 Plymouth тема `nida`: `scripts/install-plymouth-theme.sh`.
 
 ![Plymouth: фирменная заставка](branding/shots/plymouth-splash.png)

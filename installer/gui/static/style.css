@@ -54,7 +54,7 @@ label {
 }
 /* форма: узкая таблица у левого края карточки (не width:100%) */
 table.form {
-  width: 34em;
+  width: 42em;
   max-width: 100%;
   border-collapse: collapse;
   margin: 8px 0 4px;
@@ -68,7 +68,7 @@ table.form td {
   text-align: left;
 }
 table.form td.lbl {
-  width: 11em;
+  width: 18em;
   color: var(--nida-text, #F6F7FA);
   font-weight: 600;
   white-space: nowrap;
@@ -92,6 +92,18 @@ select {
   display: block;
   border-radius: 0;
 }
+.lang-choice { margin: 12px 0 4px; }
+label.choice {
+  display: block;
+  margin: 10px 0;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--nida-input-border, #4a4a4a);
+  background: var(--nida-input-bg, #141414);
+  color: var(--nida-text, #F6F7FA);
+  font-weight: 600;
+}
+label.choice input { margin-right: 10px; }
 .row { margin: 8px 0; }
 .actions {
   margin-top: 22px;

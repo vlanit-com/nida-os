@@ -191,8 +191,11 @@ logind (`/etc/systemd/logind.conf.d/01-nida.conf`, 1.2.4):
 ## UI установщика (1.4.0)
 
 - Реестр экранов: `installer/screens.yaml` (id / title / enabled / phase).
+  Первый collect-экран — язык (дефолт English). Alpine live — dialog,
+  тот же первый шаг; locale live `C.UTF-8`.
   GUI ходит только по `enabled: true` collect; handlers в
   `installer/gui/server.py` (`RENDERERS`).
+  Сводка подтверждения показывает язык, TPM 2.0, диск, сеть и портал.
 - Шаблоны: `installer/gui/templates/layout.html`.
 - Брендинг: `installer/branding/<profile>/` + `NIDA_BRANDING`
   (default `default`).

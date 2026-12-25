@@ -7,6 +7,7 @@
 Экраны: installer/screens.yaml (порядок + enabled).
 Брендинг: installer/branding/<NIDA_BRANDING>/ (default: nida).
 Compat один релиз: VLANIT_BRANDING, если NIDA_BRANDING не задан.
+Язык: первый экран, дефолт English; каталоги installer/i18n/.
 """
 from __future__ import annotations
 
@@ -32,6 +33,7 @@ INSTALLER_DIR = Path(os.environ.get("INSTALLER_DIR", "/opt/nida/installer"))
 STATIC = Path(os.environ.get("NIDA_GUI_STATIC", str(INSTALLER_DIR / "gui" / "static")))
 TEMPLATES = INSTALLER_DIR / "gui" / "templates"
 SCREENS_FILE = INSTALLER_DIR / "screens.yaml"
+I18N_DIR = INSTALLER_DIR / "i18n"
 
 
 def portal_client_in_image() -> bool:
@@ -54,11 +56,12 @@ if not BRAND_DIR.is_dir():
     BRAND_NAME = "nida" if (INSTALLER_DIR / "branding" / "nida").is_dir() else "default"
     BRAND_DIR = INSTALLER_DIR / "branding" / BRAND_NAME
 PROBE = INSTALLER_DIR / "bin" / "nida-probe"
-RUN_DIR = Path("/run/nida")
+RUN_DIR = Path(os.environ.get("NIDA_RUN_DIR", "/run/nida"))
 CONFIG_PATH = RUN_DIR / "install-config.json"
 DONE_FLAG = RUN_DIR / "gui-done"
 PROGRESS_PATH = RUN_DIR / "progress.json"
 FINISH_PATH = RUN_DIR / "finish.txt"
+LANG_PATH = RUN_DIR / "lang"
 MODE = os.environ.get("NIDA_GUI_MODE", "collect")  # collect | progress | finish
 
 # --- registry + branding ---
@@ -68,8 +71,7 @@ def _load_yaml(path: Path) -> dict | list:
     text = path.read_text(encoding="utf-8")
     if yaml is not None:
         return yaml.safe_load(text) or {}
-    # минимальный fallback без PyYAML (только наш простой screens/branding)
-    raise RuntimeError(f"нужен python3-yaml для чтения {path}")
+    raise RuntimeError(f"python3-yaml is needed to read {path}")
 
 
 def load_screens() -> list[dict]:
@@ -92,6 +94,72 @@ SCREENS = load_screens()
 BRAND = load_branding()
 
 
+def normalize_lang(raw: object) -> str:
+    s = str(raw or "").strip().lower()
+    if s.startswith("ru"):
+        return "ru"
+    return "en"
+
+
+def _catalog(lang: str) -> dict:
+    data: dict = {}
+    for code in ("en", lang):
+        path = I18N_DIR / f"{code}.json"
+        try:
+            data.update(json.loads(path.read_text(encoding="utf-8")))
+        except OSError:
+            pass
+    return data
+
+
+def stored_lang() -> str:
+    env = os.environ.get("INSTALL_LANG") or os.environ.get("NIDA_LANG")
+    if env:
+        return normalize_lang(env)
+    try:
+        if LANG_PATH.is_file():
+            return normalize_lang(LANG_PATH.read_text(encoding="utf-8"))
+    except OSError:
+        pass
+    try:
+        if CONFIG_PATH.is_file():
+            cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+            if cfg.get("lang"):
+                return normalize_lang(cfg.get("lang"))
+    except (OSError, json.JSONDecodeError, TypeError):
+        pass
+    cmdline = Path("/proc/cmdline")
+    try:
+        for arg in cmdline.read_text(encoding="utf-8").split():
+            if arg.startswith("nida.lang="):
+                return normalize_lang(arg.split("=", 1)[1])
+    except OSError:
+        pass
+    return "en"
+
+
+def persist_lang(lang: str) -> None:
+    lang = normalize_lang(lang)
+    RUN_DIR.mkdir(parents=True, exist_ok=True)
+    LANG_PATH.write_text(lang + "\n", encoding="utf-8")
+    os.environ["INSTALL_LANG"] = lang
+
+
+def current_lang() -> str:
+    return normalize_lang(state.get("lang") or stored_lang())
+
+
+def t(key: str, **kwargs: object) -> str:
+    cat = _catalog(current_lang())
+    text = str(cat.get(key, key))
+    if kwargs:
+        try:
+            return text.format(**kwargs)
+        except Exception:
+            return text
+    return text
+
+
 def screens_phase(phase: str) -> list[dict]:
     return [s for s in SCREENS if s.get("enabled", True) and s.get("phase") == phase]
 
@@ -102,7 +170,7 @@ def collect_screens() -> list[dict]:
 
 def first_collect_id() -> str:
     cs = collect_screens()
-    return cs[0]["id"] if cs else "hardware"
+    return cs[0]["id"] if cs else "lang"
 
 
 def screen_meta(sid: str) -> dict | None:
@@ -113,16 +181,18 @@ def screen_meta(sid: str) -> dict | None:
 
 
 def screen_title(sid: str) -> str:
+    title = t(f"title.{sid}")
+    if sid == "lang":
+        return "Language / Язык"
     for i, s in enumerate(collect_screens()):
         if s["id"] == sid:
-            return f"Экран {i + 1}. {s.get('title', sid)}"
+            return t("screen_n", n=i + 1, title=title)
     meta = screen_meta(sid)
     if meta:
-        # progress/finish — номер после всех collect
         n = len(collect_screens()) + 1
         if meta.get("phase") == "finish":
             n += 1
-        return f"Экран {n}. {meta.get('title', sid)}"
+        return t("screen_n", n=n, title=title)
     return sid
 
 
@@ -173,7 +243,6 @@ def brand_logo_html() -> str:
     path = BRAND_DIR / logo
     if path.is_file():
         return f'<img class="brand" src="/branding/{html.escape(logo)}" alt="{esc(BRAND.get("product_name", "Nida"))}">'
-    # fallback static
     for name in ("logo.png", "logo.svg"):
         if (STATIC / name).exists():
             return f'<img class="brand" src="/static/{name}" alt="Nida">'
@@ -183,6 +252,7 @@ def brand_logo_html() -> str:
 state: dict = {
     "screen": first_collect_id(),
     "error": "",
+    "lang": stored_lang(),
     "disk": "",
     "mirror_mode": "single",
     "mirror_disk": "",
@@ -214,7 +284,9 @@ def form_row(label: str, control: str) -> str:
 
 
 def probe(kind: str) -> dict:
-    out = subprocess.check_output([str(PROBE), kind], text=True)
+    env = os.environ.copy()
+    env["INSTALL_LANG"] = current_lang()
+    out = subprocess.check_output([str(PROBE), kind], text=True, env=env)
     return json.loads(out)
 
 
@@ -224,6 +296,7 @@ def esc(s: object) -> str:
 
 def page(title: str, body: str, refresh: int | None = None) -> bytes:
     meta = f'<meta http-equiv="refresh" content="{refresh}">' if refresh else ""
+    html_lang = t("html_lang")
     layout_path = TEMPLATES / "layout.html"
     if layout_path.is_file():
         tpl = Template(layout_path.read_text(encoding="utf-8"))
@@ -233,9 +306,10 @@ def page(title: str, body: str, refresh: int | None = None) -> bytes:
             brand_css=brand_css(),
             logo_html=brand_logo_html(),
             body=body,
+            html_lang=esc(html_lang),
         )
     else:
-        doc = f"""<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">{meta}
+        doc = f"""<!DOCTYPE html><html lang="{esc(html_lang)}"><head><meta charset="utf-8">{meta}
 <title>{esc(title)}</title><link rel="stylesheet" href="/static/style.css"></head>
 <body><div class="wrap">{brand_logo_html()}<h1>{esc(title)}</h1>{body}</div></body></html>"""
     return doc.encode("utf-8")
@@ -253,31 +327,94 @@ def hidden_screen(sid: str) -> str:
 
 def nav_buttons(show_back: bool = True) -> str:
     back = (
-        '<button class="secondary" type="submit" name="action" value="back">Назад</button>\n'
+        f'<button class="secondary" type="submit" name="action" value="back">{esc(t("btn.back"))}</button>\n'
         if show_back
         else ""
     )
-    return f'<div class="actions">\n{back}<button type="submit" name="action" value="next">Далее</button>\n</div>'
+    return (
+        f'<div class="actions">\n{back}'
+        f'<button type="submit" name="action" value="next">{esc(t("btn.next"))}</button>\n</div>'
+    )
+
+
+def tpm_reason_text(hw: dict) -> str:
+    raw = str(hw.get("tpm_reason") or "")
+    mapping = {
+        "TPM not detected": "hw.tpm.none",
+        "no TPM found": "hw.tpm.none",
+        "TPM не обнаружен": "hw.tpm.none",
+        "only TPM 1.2 found, TPM 2.0 is required": "hw.tpm.v1",
+        "only TPM 1.2 found, TPM 2.0 is needed": "hw.tpm.v1",
+        "обнаружен только TPM 1.2, нужен TPM 2.0": "hw.tpm.v1",
+        "TPM version is not 2.0": "hw.tpm.unknown",
+        "the TPM does not report version 2.0": "hw.tpm.unknown",
+        "версия TPM не определена как 2.0": "hw.tpm.unknown",
+        "TPM 2.0 is in sysfs, device is not available": "hw.tpm.nodev",
+        "TPM 2.0 is listed in sysfs, but its device does not open": "hw.tpm.nodev",
+        "TPM 2.0 есть в sysfs, устройство недоступно": "hw.tpm.nodev",
+        "TPM 2.0 available": "hw.tpm.ok",
+        "TPM 2.0 is available": "hw.tpm.ok",
+        "TPM 2.0 доступен": "hw.tpm.ok",
+        "TPM 2.0 did not answer tpm2_getcap": "hw.tpm.noresp",
+        "TPM 2.0 не ответил на tpm2_getcap": "hw.tpm.noresp",
+        "TPM 2.0 found via sysfs (tpm2_getcap is not in this environment)": "hw.tpm.sysfs",
+        "TPM 2.0 found in sysfs (tpm2_getcap is missing here)": "hw.tpm.sysfs",
+        "TPM 2.0 найден по sysfs (tpm2_getcap нет в этой среде)": "hw.tpm.sysfs",
+    }
+    key = mapping.get(raw)
+    return t(key) if key else raw
+
+
+def tpm_confirm_line(hw: dict) -> str:
+    if hw.get("tpm_usable"):
+        status = t("cfm.tpm_ok")
+    elif hw.get("tpm_present"):
+        status = t("cfm.tpm_no", reason=tpm_reason_text(hw) or t("hw.tpm.none"))
+    else:
+        status = t("cfm.tpm_none")
+    return t("cfm.tpm", tpm=status)
 
 
 # --- render handlers (id → callable) ---
 
 
+def render_lang() -> bytes:
+    lang = current_lang()
+    en_chk = " checked" if lang != "ru" else ""
+    ru_chk = " checked" if lang == "ru" else ""
+    body = err_box() + f"""
+<form method="post" action="/">
+{hidden_screen("lang")}
+<div class="card">
+<p>{esc(t("lang.prompt"))}</p>
+<p class="muted">English is the default. Choose Русский if you need it.</p>
+<div class="lang-choice">
+<label class="choice"><input type="radio" name="lang" value="en"{en_chk}> {esc(t("lang.en"))}</label>
+<label class="choice"><input type="radio" name="lang" value="ru"{ru_chk}> {esc(t("lang.ru"))}</label>
+</div>
+</div>
+{nav_buttons(show_back=False)}
+</form>
+"""
+    return page(screen_title("lang"), body)
+
+
 def render_hardware() -> bytes:
     hw = probe("hardware")
     warn = hw.get("warnings") or ""
+    tpm = t("hw.tpm_ok") if hw.get("tpm_usable") else t("hw.tpm_no", reason=tpm_reason_text(hw) or t("hw.tpm.none"))
     body = err_box() + f"""
 <div class="card">
-<p>Процессор: {esc(hw.get("cpu"))} ({esc(hw.get("cores"))} ядер)</p>
-<p>ОЗУ: {esc(hw.get("ram_mb"))} МБ</p>
-<p>Интерфейсы: {esc(" ".join(hw.get("interfaces") or []))}</p>
-<p>Режим загрузки: {esc(hw.get("boot_mode"))}</p>
-<p>TPM 2.0: {esc("можно использовать" if hw.get("tpm_usable") else ("использовать нельзя (" + str(hw.get("tpm_reason") or "нет") + ")"))}</p>
-{"<p class='warn'>ПРЕДУПРЕЖДЕНИЯ: " + esc(warn) + "</p>" if warn else ""}
+<p>{esc(t("hw.cpu", cpu=hw.get("cpu"), cores=hw.get("cores")))}</p>
+<p>{esc(t("hw.ram", ram=hw.get("ram_mb")))}</p>
+<p>{esc(t("hw.ifaces", ifaces=" ".join(hw.get("interfaces") or [])))}</p>
+<p>{esc(t("hw.boot", mode=hw.get("boot_mode")))}</p>
+<p>{esc(tpm)}</p>
+{"<p class='warn'>" + esc(t("hw.warn", warn=warn)) + "</p>" if warn else ""}
 </div>
 <form method="post" action="/">
 {hidden_screen("hardware")}
-<div class="actions"><button type="submit" name="action" value="next">Далее</button></div>
+{nav_buttons()}
 </form>
 """
     return page(screen_title("hardware"), body)
@@ -291,7 +428,7 @@ def render_disk() -> bytes:
         sel = " selected" if d["dev"] == state.get("disk") else ""
         label = f'{d["dev"]}  {d["size_gib"]} GiB  {d.get("model","")}  [{d.get("tran","")}]'
         options.append(f'<option value="{esc(d["dev"])}"{sel}>{esc(label)}</option>')
-    mirror_opts = '<option value="">— нет —</option>'
+    mirror_opts = f'<option value="">{esc(t("disk.no_second"))}</option>'
     for d in disks:
         if d["dev"] == state.get("disk"):
             continue
@@ -304,22 +441,23 @@ def render_disk() -> bytes:
                 return f'<img class="disk-scheme" src="/static/{base}.{ext}" alt="{alt}">'
         return ""
 
-    scheme = _img("disk-scheme", "схема диска")
-    mirror_img = _img("mirror-scheme", "зеркало") if len(disks) >= 2 else ""
+    scheme = _img("disk-scheme", t("disk.scheme"))
+    mirror_img = _img("mirror-scheme", t("disk.mirror_alt")) if len(disks) >= 2 else ""
+    empty = f'<option value="">{esc(t("disk.none"))}</option>'
     body = err_box() + f"""
 {scheme}
 {mirror_img}
 <form method="post" action="/">
 {hidden_screen("disk")}
 <table class="form">
-{form_row("Целевой диск", f'<select name="disk">{"".join(options) or "<option value=\'\'>нет дисков</option>"}</select>')}
-{form_row("Режим", '''<select name="mirror_mode">
-<option value="single"''' + (" selected" if state.get("mirror_mode") != "raid1" else "") + '''>Один диск</option>
-<option value="raid1"''' + (" selected" if state.get("mirror_mode") == "raid1" else "") + '''>Зеркало RAID1</option>
+{form_row(t("disk.target"), f'<select name="disk">{"".join(options) or empty}</select>')}
+{form_row(t("disk.mode"), f'''<select name="mirror_mode">
+<option value="single"{" selected" if state.get("mirror_mode") != "raid1" else ""}>{esc(t("disk.single"))}</option>
+<option value="raid1"{" selected" if state.get("mirror_mode") == "raid1" else ""}>{esc(t("disk.raid"))}</option>
 </select>''')}
-{form_row("Второй диск", f'<select name="mirror_disk">{mirror_opts}</select>')}
+{form_row(t("disk.second"), f'<select name="mirror_disk">{mirror_opts}</select>')}
 </table>
-<p class="muted">Целевой диск будет полностью очищен. Второй диск — только для режима RAID1.</p>
+<p class="muted">{esc(t("disk.wipe"))}</p>
 {nav_buttons()}
 </form>
 """
@@ -339,14 +477,14 @@ def render_network() -> bytes:
 <form method="post" action="/">
 {hidden_screen("network")}
 <table class="form">
-{form_row("Интерфейс", f'<select name="iface">{"".join(opts)}</select>')}
-{form_row("Режим", '''<select name="net_mode">
-<option value="dhcp"''' + (" selected" if state.get("net_mode") != "static" else "") + '''>DHCP</option>
-<option value="static"''' + (" selected" if state.get("net_mode") == "static" else "") + '''>Статический IPv4</option>
+{form_row(t("net.iface"), f'<select name="iface">{"".join(opts)}</select>')}
+{form_row(t("net.mode"), f'''<select name="net_mode">
+<option value="dhcp"{" selected" if state.get("net_mode") != "static" else ""}>{esc(t("net.dhcp"))}</option>
+<option value="static"{" selected" if state.get("net_mode") == "static" else ""}>{esc(t("net.static"))}</option>
 </select>''')}
-{form_row("Адрес (CIDR)", f'<input type="text" name="net_addr" value="{esc(state.get("net_addr"))}">')}
-{form_row("Шлюз", f'<input type="text" name="net_gw" value="{esc(state.get("net_gw"))}">')}
-{form_row("DNS", f'<input type="text" name="net_dns" value="{esc(state.get("net_dns") or "9.9.9.9")}">')}
+{form_row(t("net.addr"), f'<input type="text" name="net_addr" value="{esc(state.get("net_addr"))}">')}
+{form_row(t("net.gw"), f'<input type="text" name="net_gw" value="{esc(state.get("net_gw"))}">')}
+{form_row(t("net.dns"), f'<input type="text" name="net_dns" value="{esc(state.get("net_dns") or "9.9.9.9")}">')}
 </table>
 {nav_buttons()}
 </form>
@@ -360,18 +498,18 @@ def render_system() -> bytes:
 {hidden_screen("system")}
 <div class="card">
 <table class="form">
-{form_row("Hostname", f'<input type="text" name="hostname" value="{esc(state.get("hostname"))}">')}
-{form_row("Администратор", f'<input type="text" name="admin_user" value="{esc(state.get("admin_user"))}">')}
-{form_row("Пароль (мин. 8)", '<input type="password" name="admin_pass" value="">')}
-{form_row("SSH", '''<select name="ssh">
-<option value="yes"''' + (" selected" if state.get("ssh") != "no" else "") + '''>Включить</option>
-<option value="no"''' + (" selected" if state.get("ssh") == "no" else "") + '''>Отключить</option>
+{form_row(t("sys.hostname"), f'<input type="text" name="hostname" value="{esc(state.get("hostname"))}">')}
+{form_row(t("sys.admin"), f'<input type="text" name="admin_user" value="{esc(state.get("admin_user"))}">')}
+{form_row(t("sys.pass"), '<input type="password" name="admin_pass" value="">')}
+{form_row(t("sys.ssh"), f'''<select name="ssh">
+<option value="yes"{" selected" if state.get("ssh") != "no" else ""}>{esc(t("sys.ssh_on"))}</option>
+<option value="no"{" selected" if state.get("ssh") == "no" else ""}>{esc(t("sys.ssh_off"))}</option>
 </select>''')}
-{form_row("Часовой пояс", f'<input type="text" name="timezone" value="{esc(state.get("timezone"))}">')}
-{form_row("Имя АТС", f'<input type="text" name="pbx_name" value="{esc(state.get("pbx_name"))}">')}
-{form_row("Пароль веб-АТС", '<input type="password" name="pbx_pass" value="" placeholder="пусто = автоген">')}
+{form_row(t("sys.tz"), f'<input type="text" name="timezone" value="{esc(state.get("timezone"))}">')}
+{form_row(t("sys.pbx"), f'<input type="text" name="pbx_name" value="{esc(state.get("pbx_name"))}">')}
+{form_row(t("sys.pbx_pass"), f'<input type="password" name="pbx_pass" value="" placeholder="{esc(t("sys.pbx_auto"))}">')}
 </table>
-<p class="muted">Часовой пояс — IANA (напр. Asia/Dubai). Пустой пароль веб-АТС = автоген.</p>
+<p class="muted">{esc(t("sys.hint"))}</p>
 </div>
 {nav_buttons()}
 </form>
@@ -385,14 +523,14 @@ def render_wireguard() -> bytes:
 {hidden_screen("wireguard")}
 <div class="card">
 <table class="form">
-{form_row("WireGuard", '''<select name="wg">
-<option value="no"''' + (" selected" if state.get("wg") != "yes" else "") + '''>Не включать</option>
-<option value="yes"''' + (" selected" if state.get("wg") == "yes" else "") + '''>Включить после установки</option>
+{form_row(t("wg.label"), f'''<select name="wg">
+<option value="no"{" selected" if state.get("wg") != "yes" else ""}>{esc(t("wg.off"))}</option>
+<option value="yes"{" selected" if state.get("wg") == "yes" else ""}>{esc(t("wg.on"))}</option>
 </select>''')}
-{form_row("Адрес wg0", f'<input type="text" name="wg_addr" value="{esc(state.get("wg_addr") or "10.66.66.1/24")}">')}
-{form_row("Порт", f'<input type="text" name="wg_port" value="{esc(state.get("wg_port") or "51820")}">')}
+{form_row(t("wg.addr"), f'<input type="text" name="wg_addr" value="{esc(state.get("wg_addr") or "10.66.66.1/24")}">')}
+{form_row(t("wg.port"), f'<input type="text" name="wg_port" value="{esc(state.get("wg_port") or "51820")}">')}
 </table>
-<p class="muted">При «Не включать» адрес и порт не применяются. Ключи генерируются при установке.</p>
+<p class="muted">{esc(t("wg.hint"))}</p>
 </div>
 {nav_buttons()}
 </form>
@@ -402,14 +540,8 @@ def render_wireguard() -> bytes:
 
 def portal_hint() -> str:
     if portal_client_in_image():
-        return (
-            "Nida Portal: https://portal.nida.ae/ . Адрес подставлен, можно заменить. "
-            "Клиент уже в образе. При «Пропустить» установка не ждёт код. "
-            "Enrol после загрузки: sudo nida-onboard enrol --box-name NAME --code CODE."
-        )
-    return (
-        "Nida Portal: https://portal.nida.ae/ . Адрес подставлен, можно заменить."
-    )
+        return t("portal.hint_client")
+    return t("portal.hint")
 
 
 def render_portal() -> bytes:
@@ -419,13 +551,13 @@ def render_portal() -> bytes:
 {hidden_screen("portal")}
 <div class="card">
 <table class="form">
-{form_row("Портал", '''<select name="portal_skip">
-<option value="yes"''' + (" selected" if skip else "") + '''>Пропустить</option>
-<option value="no"''' + (" selected" if not skip else "") + '''>Настроить после установки</option>
+{form_row(t("portal.label"), f'''<select name="portal_skip">
+<option value="yes"{" selected" if skip else ""}>{esc(t("portal.skip"))}</option>
+<option value="no"{" selected" if not skip else ""}>{esc(t("portal.later"))}</option>
 </select>''')}
-{form_row("Адрес портала", f'<input type="text" name="portal_url" value="{esc(state.get("portal_url") or portal_url_default())}" placeholder="{esc(portal_url_default())}">')}
+{form_row(t("portal.url"), f'<input type="text" name="portal_url" value="{esc(state.get("portal_url") or portal_url_default())}" placeholder="{esc(portal_url_default())}">')}
 </table>
-<p class="muted">{portal_hint()}</p>
+<p class="muted">{esc(portal_hint())}</p>
 </div>
 {nav_buttons()}
 </form>
@@ -436,35 +568,39 @@ def render_portal() -> bytes:
 def render_confirm() -> bytes:
     mirror = ""
     if state.get("mirror_mode") == "raid1" and state.get("mirror_disk"):
-        mirror = f"Зеркало: RAID1 ({state['disk']} + {state['mirror_disk']})"
-    wg_line = "выкл"
+        mirror = t("cfm.mirror", a=state["disk"], b=state["mirror_disk"])
+    wg_line = t("cfm.wg_off")
     if state.get("wg") == "yes":
-        wg_line = f"вкл ({state.get('wg_addr')}, порт {state.get('wg_port')})"
-    portal_line = "пропущено"
+        wg_line = t("cfm.wg_on", addr=state.get("wg_addr"), port=state.get("wg_port"))
+    portal_line = t("cfm.portal_skip")
     if state.get("portal_skip") == "no":
-        portal_line = "настроить после установки"
+        portal_line = t("cfm.portal_later")
         if state.get("portal_url"):
             portal_line = f"{portal_line} ({state.get('portal_url')})"
+    lang_label = t("lang.ru") if current_lang() == "ru" else t("lang.en")
+    tpm_line = tpm_confirm_line(probe("hardware"))
     body = err_box() + f"""
 <div class="card">
-<pre style="white-space:pre-wrap;font-family:inherit">Целевой диск: {esc(state.get("disk"))}
+<pre style="white-space:pre-wrap;font-family:inherit">{esc(t("cfm.lang", lang=lang_label))}
+{esc(tpm_line)}
+{esc(t("cfm.disk", disk=state.get("disk")))}
 {esc(mirror)}
-Сеть: {esc(state.get("net_mode"))} ({esc(state.get("iface"))})
-Hostname: {esc(state.get("hostname"))}
-Часовой пояс: {esc(state.get("timezone"))}
-Админ: {esc(state.get("admin_user"))}
-SSH: {esc(state.get("ssh"))}
-Имя АТС: {esc(state.get("pbx_name"))}
-WireGuard: {esc(wg_line)}
-Портал: {esc(portal_line)}
+{esc(t("cfm.net", mode=state.get("net_mode"), iface=state.get("iface")))}
+{esc(t("cfm.hostname", hostname=state.get("hostname")))}
+{esc(t("cfm.tz", tz=state.get("timezone")))}
+{esc(t("cfm.admin", user=state.get("admin_user")))}
+{esc(t("cfm.ssh", ssh=state.get("ssh")))}
+{esc(t("cfm.pbx", name=state.get("pbx_name")))}
+{esc(t("cfm.wg", wg=wg_line))}
+{esc(t("cfm.portal", portal=portal_line))}
 
-ВСЕ ДАННЫЕ НА ДИСКЕ БУДУТ УДАЛЕНЫ.</pre>
+{esc(t("cfm.wipe"))}</pre>
 </div>
 <form method="post" action="/">
 {hidden_screen("confirm")}
 <div class="actions">
-<button class="secondary" type="submit" name="action" value="back">Назад</button>
-<button type="submit" name="action" value="next">Начать установку</button>
+<button class="secondary" type="submit" name="action" value="back">{esc(t("btn.back"))}</button>
+<button type="submit" name="action" value="next">{esc(t("btn.start"))}</button>
 </div>
 </form>
 """
@@ -472,7 +608,7 @@ WireGuard: {esc(wg_line)}
 
 
 def render_progress() -> bytes:
-    pct, text = 0, "Подготовка..."
+    pct, text = 0, t("prog.prep")
     if PROGRESS_PATH.exists():
         try:
             data = json.loads(PROGRESS_PATH.read_text(encoding="utf-8"))
@@ -487,7 +623,7 @@ def render_progress() -> bytes:
     body = f"""
 <p class="muted">{esc(text)} — {width}%</p>
 <div class="bar"><span style="width:{width}%"></span></div>
-<p class="muted">Страница обновляется автоматически.</p>
+<p class="muted">{esc(t("prog.refresh"))}</p>
 """
     return page(screen_title("progress"), body, refresh=2)
 
@@ -500,13 +636,14 @@ def render_finish() -> bytes:
 <div class="card"><pre style="white-space:pre-wrap;font-family:inherit">{esc(text)}</pre></div>
 <form method="post" action="/">
 {hidden_screen("finish")}
-<div class="actions"><button type="submit" name="action" value="reboot">Перезагрузить</button></div>
+<div class="actions"><button type="submit" name="action" value="reboot">{esc(t("btn.reboot"))}</button></div>
 </form>
 """
     return page(screen_title("finish"), body)
 
 
 RENDERERS = {
+    "lang": render_lang,
     "hardware": render_hardware,
     "disk": render_disk,
     "network": render_network,
@@ -520,8 +657,9 @@ RENDERERS = {
 
 
 def render_step() -> bytes:
+    if MODE in ("progress", "finish"):
+        state["lang"] = stored_lang()
     sid = state.get("screen") or first_collect_id()
-    # если экран выключен — прыгнуть на ближайший enabled collect
     meta = screen_meta(sid)
     if meta and not meta.get("enabled", True) and meta.get("phase") == "collect":
         nxt = next_collect_id(sid) or first_collect_id()
@@ -536,7 +674,9 @@ def render_step() -> bytes:
 
 def save_config_and_done() -> None:
     RUN_DIR.mkdir(parents=True, exist_ok=True)
+    persist_lang(current_lang())
     cfg = {
+        "lang": current_lang(),
         "disk": state["disk"],
         "mirror_disk": state["mirror_disk"] if state.get("mirror_mode") == "raid1" else "",
         "network": {
@@ -592,10 +732,17 @@ def validate_and_advance(form: dict) -> None:
         DONE_FLAG.write_text("reboot\n", encoding="utf-8")
         return
 
+    if sid == "lang":
+        chosen = normalize_lang((form.get("lang") or ["en"])[0])
+        state["lang"] = chosen
+        persist_lang(chosen)
+        go_next(sid)
+        return
+
     if sid == "hardware":
         hw = probe("hardware")
         if hw.get("boot_mode") != "UEFI":
-            state["error"] = "Требуется UEFI."
+            state["error"] = t("hw.need_uefi")
             return
         go_next(sid)
         return
@@ -605,10 +752,10 @@ def validate_and_advance(form: dict) -> None:
         state["mirror_mode"] = (form.get("mirror_mode") or ["single"])[0]
         state["mirror_disk"] = (form.get("mirror_disk") or [""])[0]
         if not state["disk"]:
-            state["error"] = "Выберите диск."
+            state["error"] = t("disk.need")
             return
         if state["mirror_mode"] == "raid1" and not state["mirror_disk"]:
-            state["error"] = "Для RAID1 укажите второй диск."
+            state["error"] = t("disk.need_mirror")
             return
         if state["mirror_mode"] != "raid1":
             state["mirror_disk"] = ""
@@ -622,10 +769,10 @@ def validate_and_advance(form: dict) -> None:
         state["net_gw"] = (form.get("net_gw") or [""])[0]
         state["net_dns"] = (form.get("net_dns") or ["9.9.9.9"])[0]
         if not state["iface"]:
-            state["error"] = "Выберите интерфейс."
+            state["error"] = t("net.need_iface")
             return
         if state["net_mode"] == "static" and (not state["net_addr"] or not state["net_gw"]):
-            state["error"] = "Для static укажите адрес и шлюз."
+            state["error"] = t("net.need_static")
             return
         go_next(sid)
         return
@@ -641,11 +788,11 @@ def validate_and_advance(form: dict) -> None:
         state["pbx_name"] = (form.get("pbx_name") or ["Nida-OS"])[0]
         state["pbx_pass"] = (form.get("pbx_pass") or [""])[0]
         if len(state["admin_pass"]) < 8:
-            state["error"] = "Пароль короче 8 символов."
+            state["error"] = t("sys.pass_short")
             return
         tz_path = Path("/usr/share/zoneinfo") / state["timezone"]
         if not tz_path.is_file():
-            state["error"] = f"Неизвестный часовой пояс: {state['timezone']}"
+            state["error"] = t("sys.tz_unknown", tz=state["timezone"])
             return
         go_next(sid)
         return
@@ -655,7 +802,7 @@ def validate_and_advance(form: dict) -> None:
         state["wg_addr"] = (form.get("wg_addr") or ["10.66.66.1/24"])[0].strip() or "10.66.66.1/24"
         state["wg_port"] = (form.get("wg_port") or ["51820"])[0].strip() or "51820"
         if state["wg"] == "yes" and not state["wg_port"].isdigit():
-            state["error"] = "Порт WireGuard — целое число."
+            state["error"] = t("wg.port_bad")
             return
         go_next(sid)
         return
@@ -754,12 +901,14 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> int:
     RUN_DIR.mkdir(parents=True, exist_ok=True)
+    persist_lang(stored_lang())
+    state["lang"] = stored_lang()
     if MODE == "collect" and DONE_FLAG.exists():
         DONE_FLAG.unlink()
     httpd = ThreadingHTTPServer((HOST, PORT), Handler)
     print(
         f"[gui] http://{HOST}:{PORT}/ mode={MODE} brand={BRAND_NAME} "
-        f"screens={[s['id'] for s in collect_screens()]}",
+        f"lang={state['lang']} screens={[s['id'] for s in collect_screens()]}",
         flush=True,
     )
 

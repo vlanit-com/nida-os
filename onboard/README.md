@@ -66,7 +66,8 @@ leave enrol for first boot: `sudo nida-onboard mac`, then
 `sudo nida-onboard enrol --box-name NAME --code XXXX-XXXX-XXXX`.
 Successful enrol clears the skip marker.
 Alpine ISO ships a musl build of the same client, not the Debian glibc
-binary. Operator steps with screenshots: [`docs/onboard.md`](../docs/onboard.md).
+binary. Operator steps with screenshots: [`docs/onboard.md`](../docs/onboard.md)
+(English: [`docs/onboard.en.md`](../docs/onboard.en.md)).
 
 
 State lives in `/etc/nida/onboard/` (`state.json`, 0600; override with

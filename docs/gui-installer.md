@@ -23,78 +23,94 @@ SHOT_OUT="$PWD/docs/gui-installer/shots" bash scripts/shot-gui-html.sh
 
 Брендинг: `NIDA_BRANDING=<profile>` → `installer/branding/<profile>/`.
 Экраны: `installer/screens.yaml` (`enabled: false` — пропуск шага).
+Язык: первый экран, дефолт English; каталоги `installer/i18n/`.
 
 ---
 
-## Экран 1 — оборудование
+## Экран 1 — язык
+
+На экране сразу два пункта: English и Русский. По умолчанию English.
+Дальше мастер и первичная настройка идут на выбранном языке.
+
+![Экран 1. Language](gui-installer/shots/01-language.png)
+
+## Экран 2 — оборудование
 
 CPU/ОЗУ/интерфейсы/UEFI и статус TPM 2.0. Без UEFI мастер не пускает дальше. Нет TPM 2.0 установку не останавливает.
 
-![Экран 1. Проверка оборудования](gui-installer/shots/01-hardware.png)
+![Экран 2. Hardware check](gui-installer/shots/02-hardware.png)
 
-## Экран 2 — диск
+## Экран 3 — диск
 
 Схема разметки (ESP / System LVM / Data). Диск будет очищен.
 
-![Экран 2. Выбор диска](gui-installer/shots/02-disk.png)
+![Экран 3. Disk](gui-installer/shots/03-disk.png)
 
 ### Зеркало RAID1
 
 Режим «Зеркало» + второй диск; схема двух дисков.
 
-![Экран 2. RAID1](gui-installer/shots/02b-disk-raid.png)
+![Экран 3. RAID1](gui-installer/shots/03b-disk-raid.png)
 
-## Экран 3 — сеть
+## Экран 4 — сеть
 
 Интерфейс, DHCP или static (адрес/шлюз/DNS на одной странице).
 
-![Экран 3. Сеть](gui-installer/shots/03-network.png)
+![Экран 4. Network](gui-installer/shots/04-network.png)
 
-## Экран 4 — система и MikoPBX
+## Экран 5 — система и MikoPBX
 
 Hostname, админ, пароль, SSH, TZ, имя/пароль АТС. Без WireGuard
 (отдельный шаг). Валидация на сервере (NetSurf без JS).
 
-![Экран 4. Система и MikoPBX](gui-installer/shots/04-system.png)
+![Экран 5. System and MikoPBX](gui-installer/shots/05-system.png)
 
-## Экран 5 — WireGuard
+## Экран 6 — WireGuard
 
 Включить после установки или нет; адрес wg0 и порт (при «нет» —
 игнорируются).
 
-![Экран 5. WireGuard](gui-installer/shots/05-wireguard.png)
+![Экран 6. WireGuard](gui-installer/shots/06-wireguard.png)
 
-## Экран 6 — Nida Portal
+## Экран 7 — Nida Portal
 
 На Debian ISO и Alpine ISO клиент уже в образе, экран это пишет.
-По умолчанию «Пропустить»: установка не ждёт
-код Nida Portal. «Настроить после установки» оставляет enrol на первую
-загрузку. После установки команда `sudo nida-onboard`; рабочий enrol:
+По умолчанию «Skip»: установка не ждёт код Nida Portal.
+«Set up after the installation» оставляет enrol на первую загрузку.
+На Русском те же пункты: «Пропустить» и «Настроить после установки».
+Кадр mock-probe снят без `/opt/nida/nida-onboard` и показывает подсказку
+адреса. На ISO клиент уже в образе, и экран пишет, что Skip не ждёт код.
+После установки команда `sudo nida-onboard`; рабочий enrol:
 `sudo nida-onboard enrol --box-name NAME --code XXXX-XXXX-XXXX`, где
 NAME копируют с экрана портала вместе с кодом. В поле адреса уже стоит
 `https://portal.nida.ae/`; адрес можно заменить.
-Дальше на устройстве: [`onboard.md`](onboard.md).
+Дальше на устройстве: [`onboard.md`](onboard.md),
+English: [`onboard.en.md`](onboard.en.md).
 
-![Экран 6. Портал](gui-installer/shots/06-portal.png)
+![Экран 7. Portal](gui-installer/shots/07-portal.png)
 
-## Экран 7 — подтверждение
+## Экран 8 — подтверждение
 
-Сводка перед деструктивными этапами (в т.ч. состояние WG и портала).
+Сводка перед деструктивными этапами (в т.ч. состояние TPM 2.0, WG и портала).
+English: `TPM 2.0: ready to use` / `TPM 2.0: cannot be used (…)` /
+`TPM 2.0: none (the installation goes on without it)`.
+Русский: `TPM 2.0: можно использовать` / `TPM 2.0: использовать нельзя (…)` /
+`TPM 2.0: нет (установку не останавливает)`.
 
-![Экран 7. Подтверждение](gui-installer/shots/07-confirm.png)
+![Экран 8. Confirm](gui-installer/shots/08-confirm.png)
 
-## Экран 8 — прогресс
+## Экран 9 — прогресс
 
 Percent + статус + ETA; meta-refresh без JS.
 
-![Экран 8. Установка](gui-installer/shots/08-progress.png)
+![Экран 9. Installing](gui-installer/shots/09-progress.png)
 
-## Экран 9 — завершение
+## Экран 10 — завершение
 
 IP, URL веб-админки, опционально сген. пароль / WG pubkey / RAID,
 статус клиента портала.
 
-![Экран 9. Завершение](gui-installer/shots/09-finish.png)
+![Экран 10. Installation complete](gui-installer/shots/10-finish.png)
 
 ---
 
@@ -114,8 +130,9 @@ IP, URL веб-админки, опционально сген. пароль / W
 ## Связанные файлы
 
 - `installer/screens.yaml` — реестр экранов (порядок / enabled)
+- `installer/i18n/{en,ru}.json` — строки мастера
 - `installer/branding/<profile>/` — branding.yaml, theme.css, logo
 - `installer/gui/` — HTTP, templates, static
 - `installer/bin/nida-probe` — JSON для UI
-- `installer/lib/{config-json,install-run,ui-select}.sh`
+- `installer/lib/{config-json,install-run,ui-select,lang}.sh`
 - `installer/tui-cursive/` — Cursive; сборка `scripts/build-tui.sh`

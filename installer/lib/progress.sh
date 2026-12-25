@@ -38,7 +38,7 @@ progress_begin() {
     fifo="$(mktemp -u)"
     mkfifo "$fifo"
     command dialog --backtitle "$DIALOG_BACKTITLE" --title "$title" \
-        --gauge "Подготовка..." 12 74 0 < "$fifo" &
+        --gauge "$(nida_msg prog.prep 2>/dev/null || echo Preparing...)" 12 74 0 < "$fifo" &
     PROGRESS_GAUGE_PID=$!
     # дескриптор держит fifo открытым; читатель (gauge) не получает EOF,
     # пока мы сами не закроем (progress_end/progress_abort)
@@ -46,7 +46,7 @@ progress_begin() {
     rm -f "$fifo"
     PROGRESS_START="$(date +%s)"
     progress_init_calibration
-    log "прогресс-установки: gauge открыт"
+    log "installation progress: gauge opened"
 }
 
 # progress_stage <pct 0..100> <статус>
@@ -75,20 +75,26 @@ progress_stage() {
         if (corr < 0.25) corr=0.25
         if (corr > 4) corr=4
         remaining=int((total-done)*corr)
-        if (remaining < 60) printf " · осталось <1 мин"
-        else printf " · осталось ~%d мин", int((remaining+30)/60)
+        print remaining
     }')"
+    if [ -n "$eta" ]; then
+        if [ "$eta" -lt 60 ] 2>/dev/null; then
+            eta="$(nida_msg prog.eta_lt1 2>/dev/null || echo " · less than 1 min left")"
+        else
+            eta="$(nida_msg prog.eta_min "n=$(( (eta + 30) / 60 ))" 2>/dev/null || echo " · about $(( (eta + 30) / 60 )) min left")"
+        fi
+    fi
     # fd 9 открыт только пока жив gauge. В autoinstall и json UI его нет:
     # иначе bash пишет «Неправильный дескриптор файла» на консоль.
     if [ -n "${PROGRESS_GAUGE_PID:-}" ]; then
         printf '%s\nXXX\n%s%s\nXXX\n' "$pct" "$text" "$eta" >&9 2>/dev/null || true
     fi
-    log "прогресс: $pct% $text$eta"
+    log "progress: $pct% $text$eta"
 }
 
 # progress_end — 100%, закрыть gauge и дождаться его завершения
 progress_end() {
-    progress_stage 100 "Готово"
+    progress_stage 100 "$(nida_msg prog.done 2>/dev/null || echo Done)"
     exec 9>&- 2>/dev/null || true
     wait "$PROGRESS_GAUGE_PID" 2>/dev/null || true
     PROGRESS_GAUGE_PID=""
@@ -112,6 +118,6 @@ run_stage() {
     else
         # stdin — /dev/null: tty0 занят gauge-диалогом, чтение из него
         # зависло бы навсегда (интерактив-регрессия 1.3.2)
-        { "$@" >> "$LOG_FILE" 2>&1; } </dev/null || { progress_abort; die "сбой этапа: $text"; }
+        { "$@" >> "$LOG_FILE" 2>&1; } </dev/null || { progress_abort; die "$(nida_msg die.stage "text=$text")"; }
     fi
 }

@@ -1,7 +1,7 @@
 # Профиль брендинга GUI — Nida OS (тёмная палитра, wordmark-on-dark).
 # Переключение: NIDA_BRANDING=nida (compat: VLANIT_BRANDING один релиз).
 product_name: "Nida OS"
-installer_heading: "установка"
+installer_heading: "setup"
 # logo.png генерируется при сборке из branding/nida/logo/nida-wordmark-on-dark.svg
 logo: logo.png
 colors:

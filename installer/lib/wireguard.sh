@@ -8,13 +8,13 @@ configure_target_wireguard() {
     shift 2
     local peers_file="${1:-}"   # опциональный файл с [Peer]-блоками (autoinstall)
 
-    log "WireGuard: генерация ключей и wg0.conf"
+    log "WireGuard: making the keys and wg0.conf"
     chroot "$SYS_MNT" /bin/sh -c "
         mkdir -p /etc/wireguard && chmod 700 /etc/wireguard
         umask 077
         wg genkey > /etc/wireguard/privatekey
         wg pubkey < /etc/wireguard/privatekey > /etc/wireguard/publickey
-    " || die "WireGuard: генерация ключей не удалась"
+    " || die "$(nida_msg die.wg_keys)"
 
     local priv
     priv="$(cat "$SYS_MNT/$WG_CONF_DIR/privatekey")"
@@ -48,7 +48,7 @@ EOF
             ln -sf wg-quick "$SYS_MNT/etc/init.d/wg-quick.wg0"
             chroot "$SYS_MNT" rc-update del wg-quick default 2>/dev/null || true
             chroot "$SYS_MNT" rc-update add wg-quick.wg0 default || \
-                die "WireGuard: rc-update wg-quick.wg0"
+                die "$(nida_msg die.wg_openrc)"
         else
             mkdir -p "$SYS_MNT/etc/local.d"
             cat >"$SYS_MNT/etc/local.d/wg0.start" <<'EOF'
@@ -60,9 +60,9 @@ EOF
         fi
     else
         chroot "$SYS_MNT" systemctl enable wg-quick@wg0.service || \
-            die "WireGuard: не удалось включить wg-quick@wg0"
+            die "$(nida_msg die.wg_systemd)"
     fi
-    log "WireGuard: wg0 ($address, порт $listen_port) настроен"
+    log "WireGuard: wg0 ($address, port $listen_port) is set up"
 }
 
 wireguard_pubkey() {

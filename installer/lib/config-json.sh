@@ -44,6 +44,7 @@ data = {
     },
     "confirm": "yes",
     "kernel_args": os.environ.get("KERNEL_ARGS", ""),
+    "lang": os.environ.get("INSTALL_LANG", "en") or "en",
 }
 with open(path, "w", encoding="utf-8") as f:
     json.dump(data, f, ensure_ascii=False, indent=2)
@@ -54,7 +55,7 @@ PY
 # config_json_load <path> — выставить TARGET_DISK, NET_*, … из JSON
 config_json_load() {
     local path="${1:-$CONFIG_JSON_DEFAULT}"
-    [ -f "$path" ] || die "нет конфига: $path"
+    [ -f "$path" ] || die "$(nida_msg die.noconfig "path=$path")"
     eval "$(python3 - "$path" <<'PY'
 import json, shlex, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -93,6 +94,8 @@ exp("PBX_NAME", pbx.get("name", "Nida-OS") or "Nida-OS")
 exp("PBX_ADMIN_LOGIN", pbx.get("web_admin_login", "admin") or "admin")
 exp("PBX_ADMIN_PASS", pbx.get("web_admin_password", "") or "")
 exp("KERNEL_ARGS", d.get("kernel_args", "") or "")
+lang = str(d.get("lang", "en") or "en").lower()
+exp("INSTALL_LANG", "ru" if lang.startswith("ru") else "en")
 confirm = str(d.get("confirm", "")).lower()
 if confirm not in ("yes", "true", "1"):
     sys.stderr.write("config-json: confirm must be yes\n")
