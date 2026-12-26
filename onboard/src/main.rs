@@ -5,6 +5,7 @@ mod bootstrap;
 mod connect;
 mod contracts;
 mod day2;
+mod disk;
 mod enrol;
 mod flow;
 mod mac;
@@ -15,19 +16,21 @@ mod transport;
 mod ui;
 mod wgkey;
 
+use connect::Screen;
 use day2::{
-    wait_until_ready, Day2Poller, Ed25519Verifier, FileDay2Applier, PollError, PollOutcome,
-    FIRST_PULL_DELAY, RETRY_DELAY,
+    load_pinned_keys, wait_until_ready, Day2Poller, Ed25519Verifier, FileDay2Applier, PollError,
+    PollOutcome, FIRST_PULL_DELAY, IMAGE_KEYS_FILE, RETRY_DELAY,
 };
 use enrol::{BoundBoxName, EnrolForm};
 use mac::{claim_mac, nic_choice_needed, parse_nic_choice, up_claimable, NicSource, SystemNicSource};
 use std::io::{self, IsTerminal, Write};
 use state::{clear_skip, default_state_dir, write_skip, OnboardState};
 use tpm::SystemTpm;
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Duration;
 use transport::{Sleeper, UreqTransport};
+
+const CONNECT_RETRY: Duration = Duration::from_secs(15);
 
 struct RealSleeper;
 impl Sleeper for RealSleeper {
@@ -154,17 +157,7 @@ fn resolve_iface(args: &[String], source: &dyn NicSource) -> Result<Option<Strin
 }
 
 fn pinned_keys(dir: &std::path::Path) -> Ed25519Verifier {
-    let mut keys_b64 = BTreeMap::new();
-    if let Ok(raw) = std::fs::read_to_string(dir.join("portal-signing-keys.json")) {
-        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
-            if let Some(obj) = v.as_object() {
-                keys_b64 = obj.iter()
-                    .filter_map(|(k, val)| val.as_str().map(|s| (k.clone(), s.to_string())))
-                    .collect();
-            }
-        }
-    }
-    Ed25519Verifier { keys_b64 }
+    load_pinned_keys(&[PathBuf::from(IMAGE_KEYS_FILE), dir.join("portal-signing-keys.json")])
 }
 
 fn poll_loop(
@@ -251,14 +244,26 @@ fn run() -> Result<(), String> {
         "connect" => {
             let portal = portal::resolve_portal_url(arg(&args, "--portal-url").as_deref(), &dir);
             let transport = UreqTransport::new(Duration::from_secs(30));
-            let mut exec = bootstrap::SystemStepExecutor {
-                state_dir: dir.clone(),
-                wg_private_b64: None,
-            };
-            connect::connect_and_tunnel(
-                &mut state, &dir, &transport, &portal, &connect::facts_from_system(),
-                &connect::ConsoleScreen, &sleeper, &mut exec, &tpm,
-            )?;
+            let screen = connect::ConsoleScreen::default();
+            let facts = connect::facts_from_system();
+            loop {
+                let mut exec = bootstrap::SystemStepExecutor {
+                    state_dir: dir.clone(),
+                    wg_private_b64: None,
+                };
+                match connect::connect_and_tunnel(
+                    &mut state, &dir, &transport, &portal, &facts, &screen, &sleeper, &mut exec, &tpm,
+                ) {
+                    Ok(()) => break,
+                    // The service of the first boot: one fault must not leave the screen without a code until a reboot.
+                    Err(e) if has(&args, "--loop") => {
+                        screen.notice(&format!("This edge cannot connect yet: {e}. It tries again by itself."));
+                        sleeper.sleep(CONNECT_RETRY);
+                        state = OnboardState::load_with_tpm(&dir, Some(&tpm));
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
             clear_skip(&dir);
             Ok(())
         }

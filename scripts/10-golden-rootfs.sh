@@ -28,6 +28,7 @@ iproute2 iputils-ping ethtool pciutils usbutils smartmontools nvme-cli dmidecode
 iptables nftables
 wireguard-tools
 tpm2-tools tpm-udev
+qrencode
 logrotate
 unattended-upgrades fail2ban
 plymouth plymouth-themes
@@ -238,7 +239,16 @@ install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-onboard-bootstrap.service" \
     "$ROOTFS/etc/systemd/system/nida-onboard-bootstrap.service"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-onboard-day2.service" \
     "$ROOTFS/etc/systemd/system/nida-onboard-day2.service"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/wg-quick@wg-box.service.d/10-nida.conf" \
+    "$ROOTFS/etc/systemd/system/wg-quick@wg-box.service.d/10-nida.conf"
 install -d -m 0700 "$ROOTFS/etc/nida/onboard"
+# публичный ключ подписи портала: без него day-2 отклоняет каждый документ
+if [ -s "$PROJECT_ROOT/config/portal-signing-keys.json" ]; then
+    install -D -m 0644 "$PROJECT_ROOT/config/portal-signing-keys.json" \
+        "$ROOTFS/usr/share/nida/portal-signing-keys.json"
+else
+    echo "WARN: нет config/portal-signing-keys.json: настройки портала не будут приняты" >&2
+fi
 
 # first-boot служба
 install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-firstboot.service" \

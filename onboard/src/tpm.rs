@@ -191,15 +191,12 @@ pub fn sealed_path(dir: &Path, name: &str) -> PathBuf {
 }
 
 pub fn write_sealed(dir: &Path, name: &str, blob: &[u8]) -> Result<(), String> {
-    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let path = sealed_path(dir, name);
-    std::fs::write(&path, blob).map_err(|e| format!("write {}: {e}", path.display()))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
-    }
-    Ok(())
+    crate::disk::write_durable(&sealed_path(dir, name), blob)
+}
+
+/// An empty file is what a power cut left of a write: the secret was never kept.
+pub fn is_sealed(dir: &Path, name: &str) -> bool {
+    std::fs::metadata(sealed_path(dir, name)).map(|m| m.is_file() && m.len() > 0).unwrap_or(false)
 }
 
 pub fn read_sealed(dir: &Path, name: &str) -> Result<Vec<u8>, String> {

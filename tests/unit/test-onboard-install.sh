@@ -68,4 +68,18 @@ grep -q 'nida-onboard-musl' "$ROOT/scripts/alpine/build.sh"
 ! grep -q 'в Alpine ISO нет nida-onboard' "$ROOT/installer/lib/install-run.sh"
 ! grep -q 'Alpine ISO не ставится' "$ROOT/installer/gui/server.py"
 ! grep -q 'Alpine ISO не ставится' "$ROOT/installer/nida-installer"
+# служба первой загрузки повторяет после сбоя, туннель поднимается после ребута
+grep -q 'nida-onboard connect --loop' "$ROOT/rootfs/nida-onboard-connect.service"
+grep -q '^Restart=on-failure' "$ROOT/rootfs/nida-onboard-connect.service"
+grep -q -- '-- connect --loop' "$ROOT/rootfs/alpine/nida-onboard-connect.openrc"
+grep -q '^Restart=on-failure' "$ROOT/rootfs/wg-quick@wg-box.service.d/10-nida.conf"
+if grep -q '^After=nida-onboard-bootstrap' "$ROOT/rootfs/wg-quick@wg-box.service.d/10-nida.conf"; then
+    echo "FAIL: bootstrap ждёт wg-quick, а wg-quick ждёт bootstrap" >&2; exit 1
+fi
+grep -q '^TimeoutStartSec=' "$ROOT/rootfs/wg-quick@wg-box.service.d/10-nida.conf"
+grep -q 'wg-quick@wg-box.service.d/10-nida.conf' "$ROOT/scripts/10-golden-rootfs.sh"
+for s in scripts/10-golden-rootfs.sh scripts/alpine/10-golden-rootfs.sh; do
+    grep -q 'usr/share/nida/portal-signing-keys.json' "$ROOT/$s"
+    grep -q 'qrencode' "$ROOT/$s"
+done
 echo "PASS test-onboard-install"

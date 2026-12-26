@@ -100,6 +100,24 @@ pub struct Ed25519Verifier {
     pub keys_b64: BTreeMap<String, String>,
 }
 
+/// The portal's public signing keys on the image. The answer `connected`
+/// carries none, so on the new path this file is the only source.
+pub const IMAGE_KEYS_FILE: &str = "/usr/share/nida/portal-signing-keys.json";
+
+/// The first file that names a key id wins: the image is read before the
+/// state folder, where the old enrol path keeps the keys of its pack.
+pub fn load_pinned_keys(files: &[std::path::PathBuf]) -> Ed25519Verifier {
+    let mut keys_b64 = BTreeMap::new();
+    for f in files {
+        let Ok(raw) = std::fs::read_to_string(f) else { continue };
+        let Ok(map) = serde_json::from_str::<BTreeMap<String, String>>(&raw) else { continue };
+        for (id, key) in map {
+            keys_b64.entry(id).or_insert(key);
+        }
+    }
+    Ed25519Verifier { keys_b64 }
+}
+
 impl SignatureVerifier for Ed25519Verifier {
     fn verify(&self, doc: &SignedDoc) -> Result<(), String> {
         let sig_b64 = doc.sig.as_deref().ok_or("signed doc without sig")?;
@@ -321,7 +339,7 @@ mod tests {
     #[test]
     fn first_pull_immediate_with_have_zero() { // 5.2.8
         assert_eq!(FIRST_PULL_DELAY, Duration::ZERO);
-        let t = FakeTransport::new(vec![Ok(Reply { status: 204, body: String::new() })]);
+        let t = FakeTransport::new(vec![Ok(Reply { status: 204, body: String::new(), retry_after: None })]);
         let a = Recorder { docs: RefCell::new(vec![]), fail: false };
         let mut s = ready_state();
         poller(&t, &a).poll_once(&mut s).unwrap();
@@ -353,7 +371,7 @@ mod tests {
 
     #[test]
     fn up_to_date_204_stays_ready() { // 5.2.10
-        let t = FakeTransport::new(vec![Ok(Reply { status: 204, body: String::new() })]);
+        let t = FakeTransport::new(vec![Ok(Reply { status: 204, body: String::new(), retry_after: None })]);
         let a = Recorder { docs: RefCell::new(vec![]), fail: false };
         let mut s = ready_state();
         s.applied_rev = 5;
@@ -430,6 +448,23 @@ mod tests {
     fn canonical_matches_portal_shape() {
         let v: Value = serde_json::from_str(r#"{"b":1,"a":{"y":[1,true,null],"x":"é"}}"#).unwrap();
         assert_eq!(canonical_json(&v), "{\"a\":{\"x\":\"é\",\"y\":[1,true,null]},\"b\":1}");
+    }
+
+    #[test]
+    fn keys_of_the_image_come_first() {
+        let dir = std::env::temp_dir().join(format!("nida-keys-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (image, own) = (dir.join("image.json"), dir.join("own.json"));
+        std::fs::write(&image, r#"{"k1":"from-image"}"#).unwrap();
+        assert_eq!(load_pinned_keys(&[image.clone(), own.clone()]).keys_b64["k1"], "from-image");
+        std::fs::write(&own, r#"{"k1":"from-pack","k2":"second"}"#).unwrap();
+        let v = load_pinned_keys(&[image.clone(), own.clone()]);
+        assert_eq!(v.keys_b64["k1"], "from-image");
+        assert_eq!(v.keys_b64["k2"], "second");
+        std::fs::write(&image, "not json").unwrap();
+        assert_eq!(load_pinned_keys(&[image, own]).keys_b64["k1"], "from-pack");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

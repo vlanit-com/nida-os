@@ -5,11 +5,15 @@ Wants=network-online.target
 ConditionPathExists=/etc/nida/onboard/wanted
 ConditionPathExists=!/etc/nida/onboard/skipped
 ConditionPathExists=!/etc/nida/onboard/state.json
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
 EnvironmentFile=-/etc/nida/locale.env
-ExecStart=/opt/nida/nida-onboard connect
+# --loop: a fault is tried again in the process; Restart covers crashes.
+ExecStart=/opt/nida/nida-onboard connect --loop
+Restart=on-failure
+RestartSec=15
 StandardOutput=journal+console
 StandardError=journal+console
 
