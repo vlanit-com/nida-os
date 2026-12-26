@@ -1,6 +1,6 @@
 # Nida OS — сборка установочного ISO
 
-.PHONY: all iso iso-alpine image test clean help check
+.PHONY: all iso iso-alpine image test clean help check unit
 
 all: iso
 
@@ -35,6 +35,10 @@ check:
 	@docker info >/dev/null 2>&1 || { echo "ERROR: docker daemon недоступен"; exit 1; }
 	@test -f build/payload/mikopbx.tar.zst || { echo "NOTE: payload MikoPBX отсутствует, будет выполнен scripts/pull-mikopbx.sh"; }
 
+# Unit + cargo test onboard. Без docker/ISO. Тот же набор, что CI pr-check.
+unit:
+	bash scripts/run-unit.sh
+
 clean:
 	rm -rf build/rootfs build/live build/iso-staging build/initramfs
 	rm -f build/*.log dist/*.iso dist/*.sha256
@@ -52,6 +56,7 @@ help:
 	@echo ""
 	@echo "  make iso         — полная сборка Debian ISO (scripts/build.sh)"
 	@echo "  make iso-alpine  — сборка Alpine-трек ISO (scripts/alpine/build.sh)"
+	@echo "  make unit        — tests/unit + cargo test onboard (CI pr-check)"
 	@echo "  make test        — тесты в QEMU/KVM (scripts/test-qemu.sh)"
 	@echo "  make test-alpine — QEMU install для Alpine ISO"
 	@echo "  make clean       — очистка сборочных каталогов (не трогает payload и tools)"

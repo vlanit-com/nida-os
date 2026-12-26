@@ -1,0 +1,39 @@
+# Быстрый гейт на PR и на master: unit + cargo test onboard.
+# ISO собирается отдельно, только по тегу v* (build-iso / build-iso-alpine).
+name: pr-check
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil python3-yaml
+
+      - name: Rust 1.85
+        run: |
+          if command -v rustup >/dev/null; then
+            rustup toolchain install 1.85.0 --profile minimal
+            rustup default 1.85.0
+          else
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+              | sh -s -- -y --default-toolchain 1.85.0 --profile minimal
+          fi
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          rustc --version
+          cargo --version
+
+      - name: Unit + cargo test
+        run: bash scripts/run-unit.sh

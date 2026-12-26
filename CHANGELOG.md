@@ -6,6 +6,9 @@
 
 ## Unreleased
 
+- CI `pr-check`: на pull request и push в `master` гоняет `make unit`
+  (`tests/unit` + `cargo test` onboard). ISO по-прежнему только с тега.
+
 ## 1.4.12 (2026-12-25)
 
 - Клиент `nida-onboard`: HTTPS к порталу. Сборка ureq с feature `tls`
