@@ -3,7 +3,9 @@
 ## Запуск
 
 ```bash
-# unit-тесты (валидация схемы provisioning)
+# unit + cargo test onboard (тот же набор, что CI pr-check)
+make unit
+# точечно:
 bash tests/unit/test-provision-validation.sh
 
 # интеграционные тесты в QEMU/KVM (UEFI, OVMF)

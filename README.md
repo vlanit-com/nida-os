@@ -263,13 +263,15 @@ make clean          # очистка build/{rootfs,live,iso-staging}, dist
 
 ## Правило релизов (CI)
 
-1. Тег и файлы релиза после публикации не меняются.
-2. Каждый релиз собирает CI из запушенных исходников: `git tag vX.Y.Z &&
+1. На pull request и push в `master` CI `pr-check` гоняет `make unit`.
+   Merge — после зелёного `pr-check`. ISO на PR не собирается.
+2. Тег и файлы релиза после публикации не меняются.
+3. Каждый релиз собирает CI из запушенных исходников: `git tag vX.Y.Z &&
    git push origin vX.Y.Z` запускает `build-iso` (Debian ISO, `--verify-tag`)
    и отдельно `build-iso-alpine` (Alpine ISO догружается в тот же релиз,
    без перезаписи уже опубликованных файлов). Ручной запуск —
    `workflow_dispatch`.
-3. Контрольные суммы ISO подписаны GPG-ключом релиза (публичный ключ —
+4. Контрольные суммы ISO подписаны GPG-ключом релиза (публичный ключ —
    `rootfs/etc-nida-release.pub`, приватный — GitHub Secret
    `RELEASE_GPG_PRIVATE_KEY`). Проверка перед записью на USB:
 

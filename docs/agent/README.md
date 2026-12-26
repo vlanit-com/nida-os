@@ -7,8 +7,8 @@ Always-on правила — только корневой `AGENTS.md` (Cursor �
 | Pack | Когда читать |
 |---|---|
 | [installer-gui.md](installer-gui.md) | Работа с `installer/`, экранами, брендингом, UI/wiki установки |
-| [release-ci.md](release-ci.md) | Релиз, теги, CI `build-iso`, CHANGELOG, параллельные ветки |
-| [verification.md](verification.md) | Выбор проверок (unit / ISO / QEMU); Plymouth без железа |
+| [release-ci.md](release-ci.md) | Релиз, теги, CI `pr-check` и `build-iso`, CHANGELOG, параллельные ветки |
+| [verification.md](verification.md) | Выбор проверок (unit / hunt / ISO / QEMU); Plymouth без железа |
 | [openspec.md](openspec.md) | Change/validate/archive; источники требований |
 | [memory.md](memory.md) | Continual-learning / Learned в `AGENTS.md` |
 | [checkpoint.template.md](checkpoint.template.md) | Шаблон передачи состояния между сессиями/агентами |

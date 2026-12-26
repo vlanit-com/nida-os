@@ -8,22 +8,48 @@
 
 | Характер diff | Минимум | Когда больше |
 |---|---|---|
-| Только `docs/`, wiki, `docs/agent/`, `CONTEXT.md`, `AGENTS.md` | Ссылки, орфография смысла; если трогали OpenSpec change — `openspec validate` | ISO/QEMU **не** нужны |
+| Только `docs/`, wiki, `docs/agent/`, `CONTEXT.md`, `AGENTS.md` | Ссылки, орфография смысла; если трогали OpenSpec change — `openspec validate`. CI `pr-check` всё равно бежит | ISO/QEMU **не** нужны |
 | `openspec/config.yaml` / change artifacts | `openspec doctor`; `openspec validate <change>` | — |
-| `installer/**`, `tests/unit/**` (без live/rootfs) | Релевантные `tests/unit/*` (напр. `test-config-json.sh`) | Затронут поток GUI/TUI → переснять скрины; ISO — если нужно подтвердить live-пакеты |
-| `live/`, `rootfs/`, payload, пакеты в образе, Plymouth, сервисы live | Unit где есть + **ISO** (`make iso`) и целевой QEMU-сценарий | Полный `scripts/regress-full.sh` перед релизом / крупным installer change |
+| Любой код / PR | `make unit`; CI `pr-check` зелёный до merge | Гейт ниже, если diff не docs-only |
+| `installer/**`, `tests/unit/**` (без live/rootfs) | `make unit` (точечно — релевантные `tests/unit/*`) | Затронут поток GUI/TUI → переснять скрины; ISO — если нужно подтвердить live-пакеты |
+| `live/`, `rootfs/`, payload, пакеты в образе, Plymouth, сервисы live, `onboard/` в образе | `make unit` + **ISO** (`make iso`) и целевой QEMU-сценарий | Полный `scripts/regress-full.sh` перед релизом / крупным installer change |
 | Бамп версии / тег / release notes | Чеклист [release-ci.md](release-ci.md); CI `build-iso` на теге | Локальный ISO не заменяет публикацию с тега |
 | Зеркало дисков / LVM | Сценарий mirror в QEMU / тест-агент | См. `docs/specs/mirror-two-disk.md`, wiki Mirror-Disk-Replace |
 
 ## Инструменты (как есть)
 
-- `make check` / `make test` — быстрые проверки Makefile.
+- `make unit` / `scripts/run-unit.sh` — все `tests/unit` + `cargo test` в
+  `onboard/`. Тот же набор гоняет CI `pr-check`.
+- `make check` / `make test` — docker-хост и QEMU.
 - `tests/unit/` — точечные unit (disk, doctor, config-json, quadlet, …).
 - `scripts/test-qemu.sh` — QEMU-сценарии (`-smp 2`). После установки
   кадр логина и MOTD: `scripts/check-console-login.py`.
 - `scripts/regress-full.sh` — полный регресс.
 - Тест-агент на устройстве: `rootfs/nida-test-agent.sh` (id: одна фича —
   одна проверка) — единый источник полевых/стендовых id-проверок.
+
+`cargo test` с `FakeTransport` не ловит отсутствие TLS у `ureq`. Живой
+тест `ureq_get_https_portal_has_tls_backend` входит в `make unit`.
+
+## Перед merge (код, не docs-only)
+
+Merge только после зелёного `pr-check`. Дальше, до merge:
+
+1. Охота по **финальному** diff. Охотник — отдельный контекст, не автор
+   патча. Допустимо: второй агент или OhMyBug (`/bughunter:review`).
+   OhMyBug шлёт diff/снимок репо в своё облако; ставить только по слову
+   человека.
+2. Второй агент (другая сессия, не автор) сверяет каждую находку с кодом:
+   `REAL` / `NOT_REAL` / `UNCLEAR`. Чинит только `REAL`.
+3. На каждый `REAL` high/medium: сначала тест, который **падает** на
+   текущем коде, потом фикс.
+4. Снова охота по новому diff. Стоп: нет `REAL`/`UNCLEAR` high/medium.
+   Потолок — 3 круга, дальше человеку. `UNCLEAR` merge не открывает.
+5. ISO / QEMU / живой HTTPS / сверка с порталом — по матрице выше, до
+   тега. Чистый hunt баги не отменяет.
+
+Готово: `pr-check` зелёный, гейт закрыт или diff docs-only, матрица
+для этого diff выполнена.
 
 ## Перед ISO/QEMU
 

@@ -3,6 +3,17 @@
 Читать при бампе версии, тегах, CHANGELOG, правках `.github/workflows/`,
 подписи ISO, слиянии длинных feature-веток.
 
+## CI `pr-check`
+
+- Workflow: `.github/workflows/pr-check.yml`.
+- Триггеры: `pull_request` и push в `master`.
+- Шаги: `python3-pil` + `python3-yaml`, Rust 1.85, `scripts/run-unit.sh`
+  (`tests/unit` + `cargo test` в `onboard/`).
+- ISO на PR **не** собирается. Сборка образа — тег `v*` / `workflow_dispatch`.
+- Merge в `master` — после зелёного `pr-check`. Гейт охоты: [verification.md](verification.md).
+- Push workflow-файлов требует scope `workflow` у токена
+  (`gh auth refresh -s workflow`).
+
 ## CI `build-iso` (с 1.2.6)
 
 - Workflow Debian: `.github/workflows/build-iso.yml`.
@@ -19,8 +30,6 @@
   `rootfs/etc-nida-release.pub`; секрет CI —
   `RELEASE_GPG_PRIVATE_KEY`. Проверка подписи обязательна при выкладке
   ISO из любого источника.
-- Push workflow-файлов требует scope `workflow` у токена
-  (`gh auth refresh -s workflow`).
 - **Guard размера ISO** (после `make iso`): `scripts/check-iso-size.sh`
   против `output.iso_baseline_mib` / `iso_size_margin_pct` в
   `config/build.yaml`. Спека: `docs/specs/iso-size-guard.md`. При

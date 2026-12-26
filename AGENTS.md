@@ -10,7 +10,7 @@
 | Термины | `CONTEXT.md` |
 | Установщик / GUI / UI-доки | `docs/agent/installer-gui.md` |
 | CI / релиз / теги / CHANGELOG | `docs/agent/release-ci.md` |
-| Какие тесты запускать | `docs/agent/verification.md` |
+| Какие тесты запускать, гейт merge | `docs/agent/verification.md` |
 | OpenSpec change / validate | `docs/agent/openspec.md` |
 | Learned / continual-learning | `docs/agent/memory.md` |
 | Пауза / смена агента | `docs/agent/checkpoint.template.md` → `openspec/changes/<id>/checkpoint.md` |
@@ -57,8 +57,8 @@
 
 - Один чат ≈ один эпик (OpenSpec/implement **или** ISO/QEMU **или**
   docs/wiki). Длинный verify — отдельная сессия; состояние — checkpoint.
-- Матрица проверок: `docs/agent/verification.md`. Docs-only → без
-  `make iso`/QEMU.
+- Матрица проверок и гейт merge: `docs/agent/verification.md`. Docs-only → без
+  `make iso`/QEMU. Код: `make unit`, CI `pr-check` до merge.
 
 ## Learned User Preferences
 

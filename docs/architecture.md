@@ -169,6 +169,9 @@ logind (`/etc/systemd/logind.conf.d/01-nida.conf`, 1.2.4):
 
 ## Сборка релизов и цепочка доверия (CI, 1.2.6)
 
+- Workflow `pr-check` (`.github/workflows/pr-check.yml`): `pull_request` и
+  push в `master` → `scripts/run-unit.sh` (`tests/unit` + `cargo test`
+  onboard). ISO на PR не собирается. Спека: `docs/specs/pr-check.md`.
 - Workflow `build-iso` (`.github/workflows/build-iso.yml`): push тега `v*`
   → сборка Debian ISO из исходников тега в build-контейнере → GPG-подпись
   контрольных сумм → публикация релиза (`--verify-tag`). Тег и уже
