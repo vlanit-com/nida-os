@@ -98,14 +98,16 @@ impl ConsoleScreen {
 impl Screen for ConsoleScreen {
     fn waiting(&self, facts: &Facts, shown: &Shown) {
         let words = render_waiting(facts, shown);
-        let full = match qr_text(&shown.link) {
-            Some(qr) => beside(&words, &qr),
+        let (rows, cols) = console_size().unwrap_or((25, 80));
+        self.paint(&match qr_text(&shown.link, "ASCII") {
+            Some(qr) => beside(&words, &full_blocks(&qr), rows, cols),
             None => words.clone(),
-        };
-        self.paint(&full);
+        });
         if self.is_new(&shown.code) {
-            let out = std::io::stdout();
-            println!("{}", if out.is_terminal() { &full } else { &words });
+            // Over ssh a terminal has the half blocks; the edge's own screen may not.
+            let own = std::env::var("TERM").map_or(true, |t| t == "linux");
+            let qr = if own || !std::io::stdout().is_terminal() { None } else { qr_text(&shown.link, "UTF8") };
+            println!("{}", qr.map_or(words.clone(), |qr| beside(&words, &qr, 25, 80)));
         }
     }
     fn line(&self, msg: &str) {
@@ -120,9 +122,9 @@ impl Screen for ConsoleScreen {
 }
 
 /// `link` was compared with the portal's address before it is shown.
-fn qr_text(link: &str) -> Option<String> {
+fn qr_text(link: &str, kind: &str) -> Option<String> {
     let out = std::process::Command::new("qrencode")
-        .args(["-t", "UTF8", "-l", "L", "-m", "2", "-o", "-", link])
+        .args(["-t", kind, "-l", "L", "-m", "2", "-o", "-", link])
         .output()
         .ok()?;
     if !out.status.success() {
@@ -131,13 +133,27 @@ fn qr_text(link: &str) -> Option<String> {
     String::from_utf8(out.stdout).ok().filter(|s| !s.trim().is_empty())
 }
 
-/// Words on the left, the QR beside them: both fit on 80 columns and 25 lines.
-/// A longer address makes a wider QR, which then stands above them: the code stays in view.
-pub fn beside(words: &str, qr: &str) -> String {
+/// The console's font may have no half blocks: they come out as diamonds and no phone reads the QR.
+/// So a module is two full blocks wide and a line high. Light modules shine, the screen is dark.
+fn full_blocks(ascii: &str) -> String {
+    ascii.lines().map(|l| l.chars().map(|c| if c == '#' { ' ' } else { '\u{2588}' }).collect::<String>() + "\n").collect()
+}
+
+/// Lines and columns of the edge's own screen.
+fn console_size() -> Option<(usize, usize)> {
+    let out = std::process::Command::new("stty").args(["-F", "/dev/tty1", "size"]).output().ok()?;
+    let text = String::from_utf8(out.stdout).ok()?;
+    let mut n = text.split_whitespace().filter_map(|s| s.parse().ok());
+    Some((n.next()?, n.next()?)).filter(|(r, c)| *r > 0 && *c > 0)
+}
+
+/// Words on the left, the QR beside them. A screen too small for both shows the words alone:
+/// the code can always be typed, and half a QR is of no use.
+pub fn beside(words: &str, qr: &str, rows: usize, cols: usize) -> String {
     const LEFT: usize = 45;
     let right: Vec<&str> = qr.lines().collect();
-    if right.iter().map(|l| l.chars().count()).max().unwrap_or(0) > 79 - LEFT {
-        return format!("{qr}{words}");
+    if right.iter().map(|l| l.chars().count()).max().unwrap_or(0) + LEFT >= cols || right.len() >= rows {
+        return words.to_string();
     }
     let left: Vec<&str> = words.lines().collect();
     let mut out = String::new();
@@ -1356,16 +1372,22 @@ mod tests {
     }
 
     #[test]
-    fn the_words_and_the_qr_fit_on_the_smallest_screen() {
+    fn the_qr_stands_beside_the_words_or_not_at_all() {
         let long = Facts { model: "M".repeat(80), serial: "S".repeat(80), version: String::new() };
         let shown = Shown { code: "BCDF 2345".into(), link: "https://portal.nida.ae/add?code=BCDF2345".into(), left: 900, every: 5 };
         let words = render_waiting(&long, &shown);
-        let qr = format!("{}\n", "\u{2588}".repeat(33)).repeat(17); // version 3 with a margin of 2
-        let out = beside(&words, &qr);
-        assert!(out.lines().count() <= 25);
-        assert!(out.lines().all(|l| l.chars().count() <= 80), "{out}");
+        let qr = full_blocks(&format!("{}\n", "#".repeat(66)).repeat(33)); // version 3 with a margin of 2
+        let out = beside(&words, &qr, 50, 160);
+        assert_eq!(out.lines().count(), 33);
+        assert!(out.lines().all(|l| l.chars().count() < 160), "{out}");
         assert!(out.contains("BCDF 2345") && out.contains("Open https://portal.nida.ae/add"));
-        let wide = beside(&words, &"\u{2588}".repeat(41));
-        assert!(wide.ends_with(&words)); // a longer address: the words stay in view
+        for (rows, cols) in [(25, 80), (33, 160), (50, 111)] {
+            assert_eq!(beside(&words, &qr, rows, cols), words); // no half QR; the code stays in view
+        }
+    }
+
+    #[test]
+    fn the_qr_needs_no_half_blocks_of_the_font() {
+        assert_eq!(full_blocks("  ##\n##  \n"), "\u{2588}\u{2588}  \n  \u{2588}\u{2588}\n");
     }
 }
