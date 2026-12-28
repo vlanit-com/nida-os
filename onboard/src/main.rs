@@ -18,6 +18,7 @@ mod wgkey;
 
 use connect::Screen;
 use day2::{
+    delay_after, would_leave_the_tunnel, TUNNEL_LINK,
     load_pinned_keys, wait_until_ready, Day2Poller, Ed25519Verifier, FileDay2Applier, PollError,
     PollOutcome, FIRST_PULL_DELAY, IMAGE_KEYS_FILE, RETRY_DELAY,
 };
@@ -179,7 +180,12 @@ fn poll_loop(
     let poller = Day2Poller { transport: &transport, verifier: &verifier, applier: &applier };
     let _ = FIRST_PULL_DELAY; // first pull below runs immediately, no sleep before it
     loop {
-        let delay = match poller.poll_once(state) {
+        let polled = if state.bootstrap_ready() && would_leave_the_tunnel(state, std::path::Path::new(TUNNEL_LINK)) {
+            Err(PollError::Retryable("the tunnel is down, so the portal was not asked".into()))
+        } else {
+            poller.poll_once(state)
+        };
+        let delay = match polled {
             Ok(PollOutcome::Applied { rev }) => {
                 println!("nida-onboard: desired-state rev {rev} applied and reported");
                 PollOutcome::UpToDate.delay(state)
@@ -202,8 +208,9 @@ fn poll_loop(
                 Duration::ZERO
             }
             Err(e) => {
-                eprintln!("nida-onboard: {e}; retry in {}s", e.delay().as_secs());
-                e.delay()
+                let wait = delay_after(&e, state);
+                eprintln!("nida-onboard: {e}; retry in {}s", wait.as_secs());
+                wait
             }
         };
         state.save(dir)?;

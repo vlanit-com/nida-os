@@ -225,6 +225,25 @@ impl std::fmt::Display for PollError {
     }
 }
 
+/// The tunnel's interface, as the kernel names it.
+pub const TUNNEL_LINK: &str = "/sys/class/net/wg-box";
+
+/// The hub is asked over plain http, because the tunnel encrypts. Without the
+/// tunnel the same request would carry the token through the office network.
+pub fn would_leave_the_tunnel(state: &OnboardState, link: &std::path::Path) -> bool {
+    let plain = state.agent_url.as_deref().is_some_and(|u| u.trim().to_ascii_lowercase().starts_with("http://"));
+    plain && !link.exists()
+}
+
+/// A token the portal refuses is not asked again every ten seconds: the edge was
+/// disconnected there, and that lasts until a person connects it again.
+pub fn delay_after(e: &PollError, state: &OnboardState) -> Duration {
+    match e {
+        PollError::Retryable(m) if m.contains("/agent/config HTTP 401") => Duration::from_secs(state.poll_interval_seconds).max(RETRY_DELAY),
+        _ => e.delay(),
+    }
+}
+
 pub struct Day2Poller<'a> {
     pub transport: &'a dyn Transport,
     pub verifier: &'a dyn SignatureVerifier,
@@ -322,6 +341,34 @@ mod tests {
     }
     fn poller<'x>(t: &'x FakeTransport, a: &'x Recorder) -> Day2Poller<'x> {
         Day2Poller { transport: t, verifier: &AcceptAll, applier: a }
+    }
+
+    #[test]
+    fn no_plain_request_without_the_tunnel() {
+        let dir = std::env::temp_dir().join(format!("nida-link-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut s = ready_state();
+        s.agent_url = Some("http://10.96.0.1:8781".into());
+        assert!(would_leave_the_tunnel(&s, &dir.join("wg-box")));
+        assert!(!would_leave_the_tunnel(&s, &dir)); // the link is there
+        s.agent_url = Some("https://agent.example.internal/".into());
+        assert!(!would_leave_the_tunnel(&s, &dir.join("wg-box"))); // encrypted by itself
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_refused_token_waits_the_steady_interval() {
+        let t = FakeTransport::new(vec![
+            Ok(Reply { status: 401, body: String::new(), retry_after: None }),
+            Ok(Reply { status: 500, body: String::new(), retry_after: None }),
+        ]);
+        let a = Recorder { docs: RefCell::new(vec![]), fail: false };
+        let mut s = ready_state();
+        s.poll_interval_seconds = 300;
+        let e = poller(&t, &a).poll_once(&mut s).unwrap_err();
+        assert_eq!(delay_after(&e, &s), Duration::from_secs(300));
+        let e = poller(&t, &a).poll_once(&mut s).unwrap_err();
+        assert_eq!(delay_after(&e, &s), RETRY_DELAY);
     }
 
     #[test]
