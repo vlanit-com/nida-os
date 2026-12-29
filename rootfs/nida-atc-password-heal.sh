@@ -151,23 +151,32 @@ if (str(target.get("primarydns") or "") == want_primary
     sys.exit(10)
 
 nat = data.get("nat") or {}
+usenat = bool(nat.get("usenat"))
+# SaveConfigAction rejects usenat with empty extipaddr+exthostname (HTTP 422);
+# when omitted, MikoPBX itself defaults extipaddr to interface ipaddr.
+ext_ip = str(nat.get("extipaddr") or "") or str(target.get("currentIpaddr") or target.get("ipaddr") or "")
+if usenat and not ext_ip:
+    sys.exit(1)
 payload = {
     "internet_interface": internet_id,
-    "usenat": bool(nat.get("usenat")),
-    "extipaddr": str(nat.get("extipaddr") or ""),
+    "usenat": usenat,
+    "extipaddr": ext_ip,
     "exthostname": str(nat.get("exthostname") or ""),
     "AUTO_UPDATE_EXTERNAL_IP": bool(nat.get("AUTO_UPDATE_EXTERNAL_IP")),
 }
 for iface in interfaces:
     iid = str(iface["id"])
+    # fillEthStructure clears ipaddr/subnet when keys omitted; disabled_<id> deletes interface.
     payload[f"ipaddr_{iid}"] = str(iface.get("ipaddr") or iface.get("currentIpaddr") or "")
     payload[f"subnet_{iid}"] = str(iface.get("subnet") or "24")
     payload[f"dhcp_{iid}"] = bool(iface.get("dhcp"))
-    payload[f"hostname_{iid}"] = str(iface.get("hostname") or "")
-    payload[f"domain_{iid}"] = str(iface.get("domain") or "")
+    if iface.get("gateway"):
+        payload[f"gateway_{iid}"] = str(iface["gateway"])
     if iid == internet_id:
         payload[f"primarydns_{iid}"] = want_primary
         payload[f"secondarydns_{iid}"] = want_secondary
+        payload[f"hostname_{iid}"] = str(iface.get("hostname") or "")
+        payload[f"domain_{iid}"] = str(iface.get("domain") or "")
 
 with open(post_path, "w", encoding="utf-8") as fh:
     json.dump(payload, fh)

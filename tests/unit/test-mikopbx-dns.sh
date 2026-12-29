@@ -261,16 +261,27 @@ data = {
     "result": True,
     "data": {
         "internetInterfaceId": "1",
-        "interfaces": [{
-            "id": "1", "name": "eth0", "interface": "eth0",
-            "ipaddr": "192.168.1.50", "subnet": "24", "gateway": "192.168.1.1",
-            "dhcp": True, "internet": True, "disabled": False,
-            "hostname": "mikopbx", "domain": "example.local",
-            "primarydns": p, "secondarydns": s,
-            "ipv6_mode": "0", "ipv6addr": "", "vlanid": "0",
-        }],
+        "interfaces": [
+            {
+                "id": "1", "name": "eth0", "interface": "eth0",
+                "ipaddr": "192.168.1.50", "currentIpaddr": "192.168.1.50",
+                "subnet": "24", "gateway": "192.168.1.1",
+                "dhcp": True, "internet": True, "disabled": False,
+                "hostname": "mikopbx", "domain": "example.local",
+                "primarydns": p, "secondarydns": s,
+                "ipv6_mode": "0", "ipv6addr": "", "vlanid": "0",
+            },
+            {
+                "id": "3", "name": "wg0", "interface": "wg0",
+                "ipaddr": "10.66.66.1", "currentIpaddr": "10.66.66.1",
+                "subnet": "24", "gateway": "",
+                "dhcp": True, "internet": False, "disabled": False,
+                "hostname": "mikopbx", "domain": "",
+                "primarydns": "", "secondarydns": "",
+            },
+        ],
         "nat": {
-            "usenat": False, "extipaddr": "",
+            "usenat": True, "extipaddr": "",
             "exthostname": "", "AUTO_UPDATE_EXTERNAL_IP": True,
         },
         "staticRoutes": [{"id": "9", "network": "10.0.0.0", "subnet": "255.0.0.0"}],
@@ -300,6 +311,10 @@ assert p["ipaddr_1"] == "192.168.1.50"
 assert p["subnet_1"] == "24"
 assert p["dhcp_1"] is True
 assert "disabled_1" not in p and "staticRoutes" not in p
+assert p["usenat"] is True and p["extipaddr"], "SaveConfigAction требует непустой extipaddr при usenat"
+assert p["ipaddr_3"] == "10.66.66.1" and p["subnet_3"] == "24", "ip/subnet других интерфейсов нельзя стирать"
+assert "primarydns_3" not in p and "secondarydns_3" not in p
+assert "gateway_1" in p and "disabled_3" not in p
 assert not any(k.startswith(("ipv6_mode_", "ipv6addr_", "vlanid_")) for k in p)
 PY
     then
