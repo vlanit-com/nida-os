@@ -316,6 +316,33 @@ elif [ "${npv_vg0:-2}" -lt 2 ]; then
 else
     out "FAIL nida-doctor (детали: $AGENT_LOG)"; fail=$((fail+1))
 fi
+# issue #87: периодический nida-doctor (расписание + один прогон + валидный JSON результата)
+_check_doctor_scheduled() {
+    test -x /usr/local/sbin/nida-doctor-scheduled || return 1
+    if is_openrc; then
+        grep -q "/usr/local/sbin/nida-doctor-scheduled" /etc/crontabs/root || return 1
+        test -e /etc/runlevels/default/crond || return 1
+    else
+        test -f /etc/systemd/system/nida-doctor-scheduled.timer || return 1
+        systemctl is-enabled --quiet nida-doctor-scheduled.timer || return 1
+    fi
+    /usr/local/sbin/nida-doctor-scheduled || return 1
+    for _ in 1 2 3 4 5; do
+        test -s /var/lib/nida/doctor-last.json && break
+        sleep 3
+        /usr/local/sbin/nida-doctor-scheduled || true
+    done
+    python3 - /var/lib/nida/doctor-last.json <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert isinstance(d.get("checked_at"), str) and d["checked_at"]
+assert d.get("status") in ("OK", "WARN", "FAIL")
+assert isinstance(d.get("exit_code"), int)
+assert isinstance(d.get("checks"), list)
+PY
+}
+check "doctor-scheduled" _check_doctor_scheduled
+unset -f _check_doctor_scheduled
 if is_openrc; then
     check "atc-heal-service" sh -c "test -L /etc/runlevels/default/nida-atc-password-heal || test -f /etc/runlevels/default/nida-atc-password-heal"
     check "atc-secret-service" sh -c "test -L /etc/runlevels/default/nida-atc-secret || test -f /etc/runlevels/default/nida-atc-secret"

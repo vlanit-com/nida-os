@@ -47,18 +47,22 @@ nida_locale_for() {
     esac
 }
 
+nida_locale_supported() {
+    python3 -c 'import locale, sys; locale.setlocale(locale.LC_CTYPE, sys.argv[1])' "$1" >/dev/null 2>&1
+}
+
 nida_lang_apply() {
     local lang loc
     lang="$(nida_lang_normalize "${1:-$(nida_lang_default)}")"
     loc="$(nida_locale_for "$lang")"
+    # Alpine/musl без сгенерированной локали: несуществующий LC_ALL ломает UTF-8 в dialog.
+    # Язык интерфейса остаётся INSTALL_LANG, а локаль процесса падает на C.UTF-8.
+    nida_locale_supported "$loc" || loc="C.UTF-8"
     INSTALL_LANG="$lang"
     export INSTALL_LANG
     export LANG="$loc"
     export LANGUAGE="${loc%%.*}"
-    # C.UTF-8 на Alpine live оставляем для ncurses, если уже задан LC_ALL=C.UTF-8
-    if [ "${LC_ALL:-}" != "C.UTF-8" ]; then
-        export LC_ALL="$loc"
-    fi
+    export LC_ALL="$loc"
     if mkdir -p /run/nida 2>/dev/null && [ -w /run/nida ]; then
         printf '%s\n' "$lang" > /run/nida/lang
     fi

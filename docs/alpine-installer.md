@@ -1,9 +1,9 @@
 # Alpine installer — dialog walk (скрины)
 
-Live Alpine: `NIDA_UI=dialog` на `/dev/tty1` (`LANG=C.UTF-8`,
-`setfont UniCyr_8x16`). Locale live остаётся `C.UTF-8` для ncurses;
-язык мастера берётся из выбора (`INSTALL_LANG` / `/run/nida/lang`),
-не из locale. GRUB Alpine: `fbcon=nodefer nida.ui=dialog`
+Live Alpine: `NIDA_UI=dialog` на `/dev/tty1`. Локаль процесса выбирает
+`nida_lang_apply`: `ru_RU.UTF-8`/`en_US.UTF-8` через `musl-locales`, если
+libc их поддерживает, иначе `C.UTF-8`. Язык мастера берётся из выбора
+(`INSTALL_LANG` / `/run/nida/lang`), не из locale. Шрифт VT — `ter-v16n` из пакета `terminus-font` (Terminus с кириллицей), fallback UniCyr. GRUB Alpine: `fbcon=nodefer nida.ui=dialog`
 (через `NIDA_ISO_SUFFIX=-alpine` в docker `50-iso`). Без `fbcon=nodefer`
 deferred fbcon → `setfont` rc=71 → тофу вместо кириллицы. Снять:
 `bash scripts/shot-alpine-installer-walk.sh` → `build/alpine-shots/`
