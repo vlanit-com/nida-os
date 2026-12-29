@@ -1,13 +1,13 @@
 ## 1. WireGuard OpenRC
 
 - [x] 1.1 В `installer/lib/wireguard.sh` для Alpine: симлинк `wg-quick.wg0` и `rc-update add wg-quick.wg0`. Голый `wg-quick` в default не добавлять. `local.d` оставить только если init-скрипта нет
-- [ ] 1.2 Строка в `docs/specs/alpine-dual-track.md`: включение `wg-quick.wg0`, не шаблона
+- [x] 1.2 Строка в `docs/specs/alpine-dual-track.md`: включение `wg-quick.wg0`, не шаблона
 
 ## 2. Initramfs raid1
 
 - [x] 2.1 Feature mkinitfs `raid` (Alpine 3.21) кладёт `dm-raid`
 - [x] 2.2 Тот же список features в `scripts/alpine/10-golden-rootfs.sh` и `installer/lib/deploy.sh`. После `mkinitfs` проверка: в cpio есть `dm-raid`. Доп.: `nida-test-agent` `mirror-degraded-boot` принимает SOURCE `/dev/vg0/*` (Alpine), не только `/dev/mapper/vg0-*`
-- [ ] 2.3 As-built: имя feature и что linear и raid1 делят один initramfs
+- [x] 2.3 As-built: имя feature и что linear и raid1 делят один initramfs
 
 ## 3. OTA и бэкап на OpenRC
 
