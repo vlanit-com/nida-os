@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change field-wizard-network-96. Update Purpose after archive.
+Диагностика установленной системы (`nida-doctor`): выбор языка отчёта по настройке установки (`en`/`ru`), английский каталог проверок и стабильная JSON-схема без ложных SKIP от pipefail/SIGPIPE.
 
 ## Requirements
 
