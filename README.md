@@ -142,9 +142,43 @@ Alpine: группа `wheel` и `/etc/sudoers.d/wheel`.
 передаёт `Environment=` в контейнер только оттуда; кавычкование значений
 с пробелами). Файл quadlet: 0600.
 
+**DNS контейнера АТС (issue #94).** Что: серверы имён АТС берутся из
+`network.dns` мастера (дефолт `9.9.9.9`), невалидный/инъекционный ввод
+заменяется дефолтом `9.9.9.9`. Из списка берутся не более 2 уникальных IPv4
+(первые 1–2 без дублей — ограничение слотов `LanInterfaces` MikoPBX). На
+устройстве хранятся в `/etc/nida/mikopbx-container.conf` (`DNS=` через
+запятую). Контейнер создаётся с теми же строками `DNS=<ip>` в `[Container]`
+quadlet (Debian) или `--dns=` в `podman run` OpenRC `mikopbx` (Alpine).
+Дополнительно загрузочный `nida-atc-password-heal.sh` (после проверки/лечения
+пароля и синхронизации TZ; таймаут unit `TimeoutStartSec=900`) идемпотентно
+записывает этот же список в `LanInterfaces.primarydns`/`secondarydns`
+MikoPBX через REST v3 — иначе
+MikoPBX при каждом старте пересоздаёт `/etc/resolv.conf` со встроенным
+списком `1.1.1.1`, `8.8.8.8`, `77.88.8.8` (штатно там также стоит
+`nameserver 127.0.0.1` его локального dnsmasq, который форвардит на эти
+серверы). Проверка: `podman exec mikopbx cat /etc/resolv.conf` до и после
+ребута, `nida-doctor` (`atc-dns-configured`). Спека:
+`docs/specs/mikopbx-dns.md`.
+
 **Журналы.** systemd-journald: `Storage=persistent`, `/var/log/journal`
 (subvolume `@var_log`), лимит `SystemMaxUse=200M` — журналы переживают перезагрузку.
 Журналы OTA/бэкапа: `/var/log/nida-update.log`, `/var/log/nida-backup.log`.
+Пароль веб-админа АТС в журнал не пишется. Проверка:
+`atc-password-not-in-journal`. Спека: `docs/specs/atc-db-permissions.md`.
+
+**Данные АТС.** Каталоги `/var/spool/mikopbx`, `cf`, `storage` — режим
+`0700`, владелец — `www` контейнера (uid/gid 1011:1011, он же в quadlet
+`ID_WWW_USER/GROUP`). База `mikopbx.db*` без битов group/other; владелец
+и права остальных файлов не меняются. stdout контейнера пишется драйвером
+`k8s-file` в `ctr.log` внутри root-only хранилища Podman (лимит 10 МБ), а не
+в journald — баннер MikoPBX печатает `CloudInstanceId` открытым текстом.
+Проверки: `atc-db-not-public`, `atc-password-not-in-journal`.
+Спека: `docs/specs/atc-db-permissions.md`.
+
+**Архив поддержки.** `sudo nida-debug` пишет `.tar.gz` в `/var/tmp`
+и печатает путь. В архиве нет паролей, приватных ключей WG, токенов и
+sealed-блобов. В облако не отправляется. Проверка: `nida-debug-no-secrets`.
+Спека: `docs/specs/nida-debug.md`.
 
 **Контейнер АТС (quadlet).** `PidsLimit=4096`, `TimeoutStopSec=120`,
 `Restart=always`; сеть host + `NET_ADMIN`; конфигурационный файл — права `0600`
@@ -229,19 +263,20 @@ bash scripts/sign-release.sh   # dist/*.iso.sha256 -> .asc
 # с подписанными контрольными суммами (идея #11, см. ниже «Правило релизов»)
 
 # запись на USB (требует root, ДЕСТРУКТИВНО)
-sudo bash scripts/write-usb.sh dist/Nida-OS-1.4.12-amd64.iso /dev/sdX
+sudo bash scripts/write-usb.sh dist/Nida-OS-1.4.13-amd64.iso /dev/sdX
 # другие способы (dd, GNOME Disks, KDE ISO Image Writer, Rufus, balenaEtcher,
 # macOS dd, Ventoy) — docs/installation.md, раздел «Создание загрузочной флэшки»
 
 make clean          # очистка build/{rootfs,live,iso-staging}, dist
+make clean-old      # после проверки: ISO прошлых версий, текущую оставить
 ```
 
 ## Артефакты
 
 | Путь | Назначение |
 |---|---|
-| `dist/Nida-OS-1.4.12-amd64.iso` | итоговый загрузочный ISO (UEFI) |
-| `dist/Nida-OS-1.4.12-amd64.iso.sha256` | контрольная сумма |
+| `dist/Nida-OS-1.4.13-amd64.iso` | итоговый загрузочный ISO (UEFI) |
+| `dist/Nida-OS-1.4.13-amd64.iso.sha256` | контрольная сумма |
 | `build/payload/mikopbx-*.tar.zst` | экспортированный образ MikoPBX (+sha256) |
 | `build/payload/golden.tar.zst` | Golden Image устанавливаемой системы |
 | `build/logs/` | журналы шагов сборки |

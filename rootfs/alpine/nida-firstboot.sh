@@ -50,12 +50,15 @@ if ! ls /etc/ssh/ssh_host_* >/dev/null 2>&1; then
     rc-service sshd restart 2>/dev/null || rc-service sshd start 2>/dev/null || true
 fi
 
-if ! id nida-www >/dev/null 2>&1; then
-    addgroup -S -g 1001 nida-www 2>/dev/null || true
-    adduser -S -u 1001 -G nida-www -H -h /var/spool/mikopbx -s /sbin/nologin nida-www 2>/dev/null || true
-fi
+# www в образе MikoPBX — uid/gid 1011
 mkdir -p /var/spool/mikopbx/cf /var/spool/mikopbx/storage
-chown -R 1001:1001 /var/spool/mikopbx
+chown -R 1011:1011 /var/spool/mikopbx
+# issue #88: обычный пользователь не читает базу с паролем веб-админа
+if [ -x /opt/nida/nida-lock-atc-data.sh ]; then
+    /opt/nida/nida-lock-atc-data.sh
+else
+    chmod 700 /var/spool/mikopbx /var/spool/mikopbx/cf /var/spool/mikopbx/storage
+fi
 
 IMAGE_REF="localhost/nida/mikopbx:2026.11.1-amd64"
 mkdir -p /etc/conf.d

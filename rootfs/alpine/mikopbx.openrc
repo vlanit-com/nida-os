@@ -1,7 +1,7 @@
 #!/sbin/openrc-run
 # OpenRC service: MikoPBX via rootful Podman (Alpine-трек, без Quadlet).
 # Конфиг: /etc/nida/mikopbx.env (Environment=…) и
-# /etc/nida/mikopbx-container.conf (STOP_TIMEOUT, PIDS_LIMIT).
+# /etc/nida/mikopbx-container.conf (STOP_TIMEOUT, PIDS_LIMIT, DNS).
 
 name="mikopbx"
 description="MikoPBX (Nida OS)"
@@ -35,6 +35,35 @@ _pids_limit() {
     echo "$p"
 }
 
+_valid_ipv4() {
+    printf '%s\n' "$1" | awk -F. '
+        NF != 4 { exit 1 }
+        { for (i = 1; i <= 4; i++) {
+            if ($i !~ /^[0-9]+$/ || $i > 255 || $i ~ /^0[0-9]/) exit 1
+          }
+          exit 0
+        }'
+}
+
+# DNS из /etc/nida/mikopbx-container.conf (CSV) -> до 2 уникальных --dns=<IPv4>.
+# Выводятся только проверенные IPv4-токены (без пробелов/метасимволов).
+_dns_args() {
+    local csv="" d found=0 seen=" "
+    if [ -f "$CONF_FILE" ]; then
+        csv="$(sed -n 's/^DNS=//p' "$CONF_FILE" | head -1)"
+    fi
+    for d in $(printf '%s' "$csv" | tr ',' ' '); do
+        if _valid_ipv4 "$d"; then
+            case "$seen" in *" $d "*) continue ;; esac
+            seen="$seen$d "
+            printf -- '--dns=%s ' "$d"
+            found=$((found + 1))
+            [ "$found" -ge 2 ] && break
+        fi
+    done
+    [ "$found" -gt 0 ] || printf -- '--dns=%s ' "9.9.9.9"
+}
+
 _env_args() {
     if [ -f "$ENV_FILE" ]; then
         while IFS= read -r line || [ -n "$line" ]; do
@@ -47,7 +76,8 @@ _env_args() {
 }
 
 start_pre() {
-    checkpath -d -m 0755 /var/spool/mikopbx/cf /var/spool/mikopbx/storage
+    checkpath -d -m 0700 /var/spool/mikopbx/cf /var/spool/mikopbx/storage
+    [ -x /opt/nida/nida-lock-atc-data.sh ] && /opt/nida/nida-lock-atc-data.sh || true
     checkpath -d -m 0755 /var/lib/nida
     if [ ! -f /var/lib/nida/dockerenv ]; then
         : >/var/lib/nida/dockerenv
@@ -67,6 +97,7 @@ start() {
     podman run -d --name "$CONTAINER_NAME" --replace \
         --cgroup-manager=cgroupfs \
         --network=host \
+        $(_dns_args) \
         --cap-add=NET_ADMIN \
         --pids-limit="$(_pids_limit)" \
         --stop-timeout="$(_stop_timeout)" \
@@ -77,6 +108,7 @@ start() {
         -v /etc/localtime:/etc/localtime:ro \
         $(_env_args) \
         --secret=atc-admin-password,type=env,target=WEB_ADMIN_PASSWORD \
+        --log-driver k8s-file --log-opt max-size=10m \
         "$IMAGE_REF"
     eend $?
 }

@@ -618,7 +618,7 @@ test_mirror() {
         fail "$tag: установка на зеркало не завершена (фаза 1)"
         kill_qemu "${tag}_p1"; return 1
     fi
-    grep -q "зеркало: /dev/vdb" "$log_p" \
+    grep -qE "(mirror: /dev/vdb|зеркало: /dev/vdb)" "$log_p" \
         && pass "$tag: установка на зеркало выполнена" \
         || fail "$tag: в журнале нет подтверждения зеркала"
     kill_qemu "${tag}_p1"
@@ -691,4 +691,10 @@ esac
 
 say "ИТОГ"
 cleanup_runs
-if [ "$FAILED" -eq 0 ]; then echo "ВСЕ ЗАПУЩЕННЫЕ ТЕСТЫ ПРОЙДЕНЫ"; else echo "ЕСТЬ ПРОВАЛЕННЫЕ ТЕСТЫ"; exit 1; fi
+if [ "$FAILED" -eq 0 ]; then
+    echo "ВСЕ ЗАПУЩЕННЫЕ ТЕСТЫ ПРОЙДЕНЫ"
+    CLEAN_KEEP_ISO_NAME="$(basename "$ISO")" bash "$PROJECT_ROOT/scripts/clean-old-versions.sh"
+else
+    echo "ЕСТЬ ПРОВАЛЕННЫЕ ТЕСТЫ"
+    exit 1
+fi

@@ -266,6 +266,8 @@ else
 fi
 check "atc-ssh-port-23" lib
 check "atc-password-nonempty" lib
+check "atc-db-not-public" lib
+check "atc-password-not-in-journal" lib
 check "atc-env-in-container" lib
 check "atc-stop-timeout" lib
 
@@ -350,6 +352,15 @@ if is_openrc; then
     '
     check "onboard-secrets" lib
     check "onboard-tunnel" lib
+    check "nida-debug-no-secrets" sh -c '
+      test -x /usr/local/sbin/nida-debug &&
+      out="$(mktemp /tmp/nida-debug-XXXXXX)" &&
+      /usr/local/sbin/nida-debug --out "$out" >/dev/null &&
+      ! tar -tzf "$out" | grep -E "\\.sealed$|atc-admin-password$|/shadow$" >/dev/null &&
+      ! tar -xOzf "$out" | grep -E "PrivateKey[[:space:]]*=[[:space:]]*[^<[:space:]]" >/dev/null &&
+      { [ ! -s /etc/nida/atc-admin-password ] || ! tar -xOzf "$out" | grep -F -q -- "$(cat /etc/nida/atc-admin-password)"; } &&
+      rm -f "$out"
+    '
 else
     check "onboard-client" sh -c '
       test -x /opt/nida/nida-onboard &&
@@ -363,6 +374,15 @@ else
     '
     check "onboard-secrets" lib
     check "onboard-tunnel" lib
+    check "nida-debug-no-secrets" sh -c '
+      test -x /usr/local/sbin/nida-debug &&
+      out="$(mktemp /tmp/nida-debug-XXXXXX)" &&
+      /usr/local/sbin/nida-debug --out "$out" >/dev/null &&
+      ! tar -tzf "$out" | grep -E "\\.sealed$|atc-admin-password$|/shadow$" >/dev/null &&
+      ! tar -xOzf "$out" | grep -E "PrivateKey[[:space:]]*=[[:space:]]*[^<[:space:]]" >/dev/null &&
+      { [ ! -s /etc/nida/atc-admin-password ] || ! tar -xOzf "$out" | grep -F -q -- "$(cat /etc/nida/atc-admin-password)"; } &&
+      rm -f "$out"
+    '
 fi
 
 # --- перезагрузка и проверка сохранения (Т4: автозапуск после reboot) ---
@@ -393,6 +413,13 @@ if [ -f /var/spool/mikopbx/storage/.nida-reboot-marker ]; then
         podman logs mikopbx 2>/dev/null | grep -q "All services are fully loaded welcome" && break
         sleep 5
     done
+    # DNS мастера в resolv.conf после перезагрузки И после того, как MikoPBX
+    # сам пересоздал файл в DnsConf (после баннера готовности, issue #94).
+    for _ in $(seq 1 12); do
+        check_atc-dns-configured >/dev/null 2>&1 && break
+        sleep 5
+    done
+    check "atc-dns-configured" lib
     PW=""
     [ -s /etc/nida/atc-admin-password ] && PW="$(cat /etc/nida/atc-admin-password)"
     if curl -sk --max-time 10 -X POST https://127.0.0.1/pbxcore/api/v3/auth:login \

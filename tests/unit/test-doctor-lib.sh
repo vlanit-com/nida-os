@@ -318,4 +318,14 @@ usage="$("$WORK/noisy-onboard" 2>&1 || true)"
 grep -q connect <<<"$usage" && ok "onboard-client noisy usage still has connect" \
   || bad "onboard-client noisy usage lost connect"
 
+# 18. atc-dns-configured (issue #94)
+echo "${CHECK_GROUPS[*]}" | grep -q atc-dns-configured \
+  && ok "atc-dns-configured в CHECK_GROUPS" || bad "atc-dns-configured не в группах"
+[ "$(grep -c 'mikopbx:.*atc-dns-configured' "$ROOT/rootfs/lib-checks.sh")" = "2" ] \
+  && ok "atc-dns-configured в обеих mikopbx-группах (Debian/Alpine)" \
+  || bad "atc-dns-configured не в обеих группах"
+for f in desc hint; do
+  [ -n "$("$f"_atc-dns-configured)" ] && ok "atc-dns-configured ${f} непустой" || bad "atc-dns-configured ${f} пустой"
+done
+
 exit $fail

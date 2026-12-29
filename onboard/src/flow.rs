@@ -60,7 +60,7 @@ pub fn enrol_and_bootstrap(
 }
 
 pub(crate) fn ensure_wg_keys(state: &OnboardState, dir: &Path, tpm: &dyn Tpm) -> Result<wgkey::WgKeypair, String> {
-    if tpm::sealed_path(dir, "wg_private").is_file() {
+    if tpm::is_sealed(dir, "wg_private") {
         let blob = tpm::read_sealed(dir, "wg_private")?;
         let plain = tpm.unseal("wg_private", &blob)?;
         let private_b64 = String::from_utf8(plain).map_err(|e| e.to_string())?;
@@ -80,6 +80,9 @@ pub fn load_wg_private(dir: &Path, tpm: &dyn Tpm) -> Result<String, String> {
     let plain = tpm.unseal("wg_private", &blob)?;
     String::from_utf8(plain).map_err(|e| e.to_string())
 }
+
+const RESTORE_TRIES: u32 = 5;
+const RESTORE_RETRY: std::time::Duration = std::time::Duration::from_secs(10);
 
 pub const PACK_CACHE_FILE: &str = "bootstrap-pack.json";
 
@@ -114,12 +117,20 @@ pub fn load_pack_cache(dir: &Path) -> Result<BootstrapPack, String> {
 fn bootstrap_already_ready(
     dir: &Path,
     executor: &mut dyn StepExecutor,
+    sleeper: &dyn Sleeper,
 ) -> Result<(), String> {
-    if let Ok(pack) = load_pack_cache(dir) {
-        // Best-effort: a local restore glitch must not degrade a ready box.
-        let _ = restore_ready_from_pack(&pack, executor);
-    } else {
-        let _ = crate::connect::restore_connect_wg(dir, executor);
+    // Best-effort: a local restore glitch must not degrade a ready box. It is
+    // said and tried again, because nothing else brings the tunnel back.
+    for left in (0..RESTORE_TRIES).rev() {
+        let done = match load_pack_cache(dir) {
+            Ok(pack) => restore_ready_from_pack(&pack, executor),
+            Err(_) => crate::connect::restore_connect_wg(dir, executor),
+        };
+        let Err(e) = done else { break };
+        eprintln!("nida-onboard: the tunnel was not restored: {e}; {left} tries left");
+        if left > 0 {
+            sleeper.sleep(RESTORE_RETRY);
+        }
     }
     Ok(())
 }
@@ -138,7 +149,7 @@ pub fn bootstrap_from_state(
     portal_url: &str,
 ) -> Result<(), String> {
     if state.bootstrap_ready() {
-        return bootstrap_already_ready(dir, executor);
+        return bootstrap_already_ready(dir, executor, sleeper);
     }
     if state.box_token.is_none() {
         state.unseal_secrets(dir, tpm)?;
@@ -214,6 +225,36 @@ mod tests {
         "wireguard":{"interface":"wg-box","config_text":"[Interface]\nAddress = 10.96.0.2/32\n"},
         "agent":{"units_enable":["nida-agent.service"],"config_pull":"/agent/config",
                   "state_push":"/agent/state","poll_interval_seconds":300}}"#;
+
+    #[test]
+    fn a_restore_that_fails_is_tried_again_and_never_fails_the_boot() {
+        let dir = std::env::temp_dir().join(format!("nida-restore-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        persist_pack_cache(&dir, PACK).unwrap();
+        let mut bad = Recorder { fail_at: Some("wireguard"), ..Default::default() };
+        let sleeper = FakeSleeper::default();
+        bootstrap_already_ready(&dir, &mut bad, &sleeper).unwrap();
+        assert_eq!(bad.calls.len(), RESTORE_TRIES as usize);
+        assert_eq!(sleeper.sleeps.borrow().len(), RESTORE_TRIES as usize - 1);
+        let mut good = Recorder::default();
+        bootstrap_already_ready(&dir, &mut good, &FakeSleeper::default()).unwrap();
+        assert_eq!(good.calls, ["wireguard", "agent", "start"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_key_file_a_power_cut_emptied_is_made_again() {
+        let dir = std::env::temp_dir().join(format!("nida-empty-key-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(tpm::sealed_path(&dir, "wg_private"), "").unwrap();
+        let tpm = MockTpm::usable();
+        let a = ensure_wg_keys(&OnboardState::default(), &dir, &tpm).unwrap();
+        let b = ensure_wg_keys(&OnboardState::default(), &dir, &tpm).unwrap();
+        assert_eq!(a.public_b64, b.public_b64); // made once, then kept
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[derive(Default)]
     struct Recorder { calls: Vec<&'static str>, fail_at: Option<&'static str> }
@@ -397,7 +438,7 @@ mod tests {
             FakeTransport::ok_json(200, r#"{"ok":true}"#),
             FakeTransport::ok_json(200, signed),          // first pull, immediate
             FakeTransport::ok_json(200, r#"{"ok":true}"#), // state POST
-            Ok(Reply { status: 204, body: String::new() }), // later poll: nothing new
+            Ok(Reply { status: 204, body: String::new(), retry_after: None }), // later poll: nothing new
         ]);
         let s = FakeSleeper::default();
         let mut exec = Recorder::default();
