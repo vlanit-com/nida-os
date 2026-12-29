@@ -1,11 +1,28 @@
 #!/bin/sh
-# Alpine connect under supervise-daemon. A clean exit is treated as a crash
-# and restarted, so after a successful connect this wrapper stays alive.
-set -eu
+# Alpine connect under supervise-daemon. After a clean (0) exit this wrapper
+# stays alive so supervise-daemon does not restart a finished connect.
+# On non-zero exit it exits with the same code for supervise-daemon to retry.
+# SIGTERM/SIGINT forwards to connect --loop and never leaves an orphan client.
+set -u
 BIN="${NIDA_ONBOARD_BIN:-/opt/nida/nida-onboard}"
-"$BIN" connect --loop
-trap 'exit 0' TERM INT
+child=""
+trap '[ -n "$child" ] && kill -TERM "$child" 2>/dev/null || true; [ -n "$child" ] && wait "$child" 2>/dev/null || true; exit 0' TERM INT
+
+"$BIN" connect --loop &
+child=$!
+wait "$child"
+rc=$?
+child=""
+
+if [ "$rc" -ne 0 ]; then
+    exit "$rc"
+fi
+
+slp=""
+trap '[ -n "$slp" ] && kill "$slp" 2>/dev/null || true; exit 0' TERM INT
 while true; do
     sleep 3600 &
-    wait $!
+    slp=$!
+    wait "$slp" || true
+    slp=""
 done

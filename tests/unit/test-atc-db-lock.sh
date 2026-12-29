@@ -23,7 +23,7 @@ NIDA_MIKOPBX_DATA="$DATA" sh "$LOCK"
 for f in "$DATA/cf/conf/mikopbx.db" "$DATA/cf/conf/mikopbx.db-wal"; do
     mode="$(stat -c %a "$f")"
     case "$mode" in
-        *[2367][0-7]|*[0-7][2367]) echo "FAIL: $f mode $mode"; exit 1 ;;
+        *[4567][0-7]|*[0-7][4567]) echo "FAIL: $f mode $mode"; exit 1 ;;
     esac
 done
 # Чужие для базы файлы не трогаем, владельца не меняем.

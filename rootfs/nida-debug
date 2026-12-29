@@ -16,7 +16,9 @@ usage() {
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --out) OUT="$2"; shift 2 ;;
+        --out)
+            [ $# -ge 2 ] || { echo "nida-debug: --out требует путь" >&2; usage >&2; exit 2; }
+            OUT="$2"; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) echo "nida-debug: неизвестная опция $1" >&2; usage >&2; exit 2 ;;
     esac
@@ -30,30 +32,40 @@ fi
 rpath() { printf '%s%s' "$ROOT" "$1"; }
 
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+TMP_OUT=""
+trap '[ -n "$TMP_OUT" ] && rm -f "$TMP_OUT"; rm -rf "$WORK"' EXIT
 BUNDLE="$WORK/nida-debug"
 mkdir -p "$BUNDLE"
 
 redact_stream() {
     # stdin → stdout: пароли, ключи WG, токены. Пароль только в env, не в argv.
+    # Построчный линейный regex без перекрывающихся квантификаторов (никакого ReDoS).
     NIDA_DEBUG_PW="${ATC_PW:-}" python3 -c '
 import os, re, sys
 pw = os.environ.get("NIDA_DEBUG_PW", "")
-text = sys.stdin.read()
-if pw:
-    text = text.replace(pw, "<redacted>")
-subs = [
-    (re.compile(r"(?i)(PrivateKey\s*=\s*)\S+"), r"\1<redacted>"),
-    (re.compile(r"(?i)(PresharedKey\s*=\s*)\S+"), r"\1<redacted>"),
-    (re.compile(r"(?i)(Bearer\s+)\S+"), r"\1<redacted>"),
-    (re.compile(r"(?i)(authorization\s*[=:]\s*).+"), r"\1<redacted>"),
-    (re.compile(r"(?i)((?:password|passwd|token|secret)\s*[=:]\s*)\S+"), r"\1<redacted>"),
-    (re.compile(r"(?i)(\"(?:password|passwd|token|secret|authorization)\"\s*:\s*\")[^\"]*"), r"\1<redacted>"),
-    (re.compile(r"(?i)(WEB_ADMIN_PASSWORD=)\S+"), r"\1<redacted>"),
-]
-for rx, repl in subs:
-    text = rx.sub(repl, text)
-print(text, end="")
+sq = chr(39)
+quote_chars = ("\"", sq)
+secret_words = ("password", "passwd", "token", "secret", "authorization", "privatekey", "presharedkey")
+key_rx = re.compile("(?i)([\"\\x27]?[A-Za-z0-9_-]{1,64}[\"\\x27]?\\s*[=:]\\s*)(\"[^\"]*\"|\x27[^\x27]*\x27|\\S+)")
+bearer_rx = re.compile("(?i)(\\bBearer\\s+)\\S+")
+
+def redact_match(m):
+    head, val = m.group(1), m.group(2)
+    key = head.split("=")[0].split(":")[0].strip().strip("".join(quote_chars)).lower()
+    if any(w in key for w in secret_words):
+        if val[:1] in quote_chars:
+            return head + val[0] + "<redacted>" + val[0]
+        return head + "<redacted>"
+    return m.group(0)
+
+for line in sys.stdin:
+    if pw and pw in line:
+        line = line.replace(pw, "<redacted>")
+    if "bearer" in line.lower():
+        line = bearer_rx.sub(r"\1<redacted>", line)
+    if "=" in line or ":" in line:
+        line = key_rx.sub(redact_match, line)
+    sys.stdout.write(line)
 '
 }
 
@@ -159,30 +171,34 @@ if [ -z "$OUT" ]; then
     fi
 fi
 mkdir -p "$(dirname "$OUT")"
-tar -C "$WORK" -czf "$OUT" nida-debug
-chmod 600 "$OUT" 2>/dev/null || true
+# mktemp создаёт файл 0600 атомарно — tar не следует симлинку и нет окна 0644.
+TMP_OUT="$(mktemp "$(dirname "$OUT")/.nida-debug.XXXXXX")"
+chmod 600 "$TMP_OUT"
+tar -C "$WORK" -czf "$TMP_OUT" nida-debug
 
-# проверка архива: секрет устройства не должен находиться поиском
+# Проверяем временный архив до публикации. grep без -q вычитывает поток до конца:
+# иначе под pipefail tar получает SIGPIPE (141) и утечка маскируется.
 if [ -n "$ATC_PW" ]; then
-    if tar -xOzf "$OUT" | NIDA_DEBUG_PW="$ATC_PW" python3 -c '
+    if tar -xOzf "$TMP_OUT" | NIDA_DEBUG_PW="$ATC_PW" python3 -c '
 import os, sys
 pw = os.environ.get("NIDA_DEBUG_PW", "")
 sys.exit(0 if pw and pw in sys.stdin.read() else 1)
 '; then
-        rm -f "$OUT"
         echo "nida-debug: отказ: пароль АТС попал в архив" >&2
         exit 1
     fi
 fi
-if tar -tzf "$OUT" | grep -Eq '\.sealed$|atc-admin-password$|/shadow$|wg-.*\.conf$'; then
-    rm -f "$OUT"
+if tar -tzf "$TMP_OUT" | grep -E '\.sealed$|atc-admin-password$|/shadow$|wg-.*\.conf$' >/dev/null; then
     echo "nida-debug: отказ: в архиве запрещённое имя файла" >&2
     exit 1
 fi
-if tar -xOzf "$OUT" | grep -Eq 'PrivateKey[[:space:]]*=[[:space:]]*[^<[:space:]]'; then
-    rm -f "$OUT"
+if tar -xOzf "$TMP_OUT" | grep -E 'PrivateKey[[:space:]]*=[[:space:]]*[^<[:space:]]' >/dev/null; then
     echo "nida-debug: отказ: приватный ключ WG попал в архив" >&2
     exit 1
 fi
+
+mv -f "$TMP_OUT" "$OUT"
+TMP_OUT=""
+chmod 600 "$OUT"
 
 echo "$OUT"

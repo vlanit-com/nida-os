@@ -261,7 +261,17 @@ pub const TUNNEL_LINK: &str = "/sys/class/net/wg-box";
 /// tunnel the same request would carry the token through the office network.
 pub fn would_leave_the_tunnel(state: &OnboardState, link: &std::path::Path) -> bool {
     let plain = state.agent_url.as_deref().is_some_and(|u| u.trim().to_ascii_lowercase().starts_with("http://"));
-    plain && !link.exists()
+    if !plain {
+        return false;
+    }
+    // IFF_UP (0x1): link node may exist while interface is down. Unreadable flags -> do not leak token.
+    let flags = std::fs::read_to_string(link.join("flags"))
+        .ok()
+        .and_then(|s| u32::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok());
+    match flags {
+        Some(f) => f & 0x1 == 0,
+        None => true,
+    }
 }
 
 /// A token the portal refuses is not asked again every ten seconds: the edge was
@@ -378,8 +388,13 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let mut s = ready_state();
         s.agent_url = Some("http://10.96.0.1:8781".into());
-        assert!(would_leave_the_tunnel(&s, &dir.join("wg-box")));
-        assert!(!would_leave_the_tunnel(&s, &dir)); // the link is there
+        let link = dir.join("wg-box");
+        assert!(would_leave_the_tunnel(&s, &link)); // link absent
+        std::fs::create_dir_all(&link).unwrap();
+        std::fs::write(link.join("flags"), "0x1003\n").unwrap();
+        assert!(!would_leave_the_tunnel(&s, &link)); // link exists and is UP (IFF_UP)
+        std::fs::write(link.join("flags"), "0x1002\n").unwrap();
+        assert!(would_leave_the_tunnel(&s, &link)); // link exists but is DOWN
         s.agent_url = Some("https://agent.example.internal/".into());
         assert!(!would_leave_the_tunnel(&s, &dir.join("wg-box"))); // encrypted by itself
         std::fs::remove_dir_all(&dir).unwrap();

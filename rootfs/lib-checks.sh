@@ -440,7 +440,7 @@ check_atc-db-not-public() {
     [ "$(stat -c %a /var/spool/mikopbx/cf)" = "700" ] || return 1
     mode="$(stat -c %a "$db")"
     case "$mode" in
-        *[2367][0-7]|*[0-7][2367]) return 1 ;;
+        *[4567][0-7]|*[0-7][4567]) return 1 ;;
     esac
     if id nobody >/dev/null 2>&1; then
         if command -v runuser >/dev/null 2>&1; then

@@ -356,8 +356,8 @@ if is_openrc; then
       test -x /usr/local/sbin/nida-debug &&
       out="$(mktemp /tmp/nida-debug-XXXXXX.tar.gz)" &&
       /usr/local/sbin/nida-debug --out "$out" >/dev/null &&
-      ! tar -tzf "$out" | grep -Eq "\\.sealed$|atc-admin-password$|/shadow$" &&
-      ! tar -xOzf "$out" | grep -Eq "PrivateKey[[:space:]]*=[[:space:]]*[^<[:space:]]" &&
+      ! tar -tzf "$out" | grep -E "\\.sealed$|atc-admin-password$|/shadow$" >/dev/null &&
+      ! tar -xOzf "$out" | grep -E "PrivateKey[[:space:]]*=[[:space:]]*[^<[:space:]]" >/dev/null &&
       { [ ! -s /etc/nida/atc-admin-password ] || ! tar -xOzf "$out" | grep -F -q -- "$(cat /etc/nida/atc-admin-password)"; } &&
       rm -f "$out"
     '
@@ -378,8 +378,8 @@ else
       test -x /usr/local/sbin/nida-debug &&
       out="$(mktemp /tmp/nida-debug-XXXXXX.tar.gz)" &&
       /usr/local/sbin/nida-debug --out "$out" >/dev/null &&
-      ! tar -tzf "$out" | grep -Eq "\\.sealed$|atc-admin-password$|/shadow$" &&
-      ! tar -xOzf "$out" | grep -Eq "PrivateKey[[:space:]]*=[[:space:]]*[^<[:space:]]" &&
+      ! tar -tzf "$out" | grep -E "\\.sealed$|atc-admin-password$|/shadow$" >/dev/null &&
+      ! tar -xOzf "$out" | grep -E "PrivateKey[[:space:]]*=[[:space:]]*[^<[:space:]]" >/dev/null &&
       { [ ! -s /etc/nida/atc-admin-password ] || ! tar -xOzf "$out" | grep -F -q -- "$(cat /etc/nida/atc-admin-password)"; } &&
       rm -f "$out"
     '

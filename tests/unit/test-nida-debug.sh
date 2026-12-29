@@ -34,6 +34,8 @@ printf 'nida-unit\n' >"$FAKE/etc/hostname"
     echo "Authorization: Bearer $TOKEN"
     echo "{\"token\": \"$TOKEN\"}"
     echo "WEB_ADMIN_PASSWORD=$SECRET_PW"
+    echo '{"box_token": "BOXTOK999-leak"}'
+    echo "{'token': 'SINGLETOK888-leak'}"
 } >"$FAKE/var/log/journal.txt"
 
 OUT="$TMP/bundle.tar.gz"
@@ -47,11 +49,47 @@ printf '%s\n' "$listing" | grep -Eq 'atc-admin-password|\.sealed$|shadow|wg-box.
 }
 
 body="$(tar -xOzf "$OUT")"
-for leak in "$SECRET_PW" "$WG_PRIV" "$TOKEN" "$SEALED"; do
-    printf '%s' "$body" | grep -F -q -- "$leak" && {
-        echo "FAIL: секрет найден в архиве"; exit 1
-    }
+for leak in "$SECRET_PW" "$WG_PRIV" "$TOKEN" "$SEALED" "BOXTOK999-leak" "SINGLETOK888-leak"; do
+    case "$body" in
+        *"$leak"*) echo "FAIL: секрет найден в архиве: $leak"; exit 1 ;;
+    esac
 done
+
+# --out без значения — код 2, а не падение set -u с кодом 1
+rc=0
+NIDA_DEBUG_ROOT="$FAKE" bash "$DBG" --out >/dev/null 2>&1 || rc=$?
+[ "$rc" -eq 2 ] || { echo "FAIL: --out без значения вернул $rc, ожидался 2"; exit 1; }
+
+# Предсозданная символическая ссылка в /var/tmp не должна перезаписывать цель
+VICTIM="$TMP/victim.txt"
+printf 'keep-me\n' >"$VICTIM"
+LINKOUT="$TMP/out-link.tar.gz"
+ln -s "$VICTIM" "$LINKOUT"
+NIDA_DEBUG_ROOT="$FAKE" NIDA_DEBUG_OUT="$LINKOUT" bash "$DBG" --out "$LINKOUT" >/dev/null || true
+[ "$(cat "$VICTIM")" = "keep-me" ] || { echo "FAIL: nida-debug перезаписал цель симлинка"; exit 1; }
+[ ! -L "$LINKOUT" ] || { echo "FAIL: --out остался симлинком"; exit 1; }
+[ "$(stat -c %a "$LINKOUT" 2>/dev/null)" = "600" ] || { echo "FAIL: режим итогового архива не 600"; exit 1; }
+
+# Пост-проверка PrivateKey должна находить ключ на стыке файлов в большом архиве (pipefail/SIGPIPE)
+FAKE2="$TMP/root2"
+mkdir -p "$FAKE2/etc/nida" "$FAKE2/var/log"
+printf '%s' "$SECRET_PW" >"$FAKE2/etc/nida/atc-admin-password"
+python3 - "$FAKE2" <<'PY'
+import os, sys
+root = sys.argv[1]
+chunk = "x" * 1000 + "\n"
+for rel in ("etc/os-release", "etc/hostname", "var/log/journal.txt"):
+    with open(os.path.join(root, rel), "w") as f:
+        f.write("=UnitLeakKey987654\n")
+        for _ in range(1200):
+            f.write(chunk)
+        f.write("\nPrivateKey")
+PY
+OUT2="$TMP/bundle-leak.tar.gz"
+rc=0
+NIDA_DEBUG_ROOT="$FAKE2" NIDA_DEBUG_OUT="$OUT2" bash "$DBG" --out "$OUT2" >/dev/null 2>&1 || rc=$?
+[ "$rc" -ne 0 ] || { echo "FAIL: пост-проверка пропустила PrivateKey в большом архиве"; exit 1; }
+[ ! -e "$OUT2" ] || { echo "FAIL: архив с утечкой остался на диске"; exit 1; }
 
 # команда не должна содержать curl/wget
 grep -Eq '(^|[^[:alnum:]])(curl|wget)[[:space:]]' "$DBG" && {
