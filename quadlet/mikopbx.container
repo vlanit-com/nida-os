@@ -25,8 +25,9 @@ Volume=/etc/localtime:/etc/localtime:ro
 Environment=ID_WWW_USER=1001
 Environment=ID_WWW_GROUP=1001
 Environment=SSH_PORT=23
-# новые файлы контейнера без чтения для group/other (issue #88)
-UMask=0077
+# новые файлы контейнера без чтения для group/other (issue #88).
+# Podman 5.4 Quadlet не знает ключ UMask и тогда не создаёт mikopbx.service.
+PodmanArgs=--umask=0077
 # пароль веб-админа — Podman secret (секьюрити-фидбек): в юните и в
 # podman inspect открытым текстом не хранится. Секрет создаёт firstboot
 # из /etc/nida/atc-admin-password (0600), target=ENV — DockerCloud

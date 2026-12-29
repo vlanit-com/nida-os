@@ -150,7 +150,7 @@ Alpine: группа `wheel` и `/etc/sudoers.d/wheel`.
 
 **Данные АТС.** Каталоги `/var/spool/mikopbx`, `cf`, `storage` — режим
 `0700`, владелец `nida-www` (uid 1001). База `mikopbx.db` без чтения для
-group/other. Контейнер: `UMask=0077`. Закрывает
+group/other. Контейнер: `PodmanArgs=--umask=0077`. Закрывает
 `/opt/nida/nida-lock-atc-data.sh` на firstboot и в heal. Обычный
 пользователь базу не открывает. Проверка: `atc-db-not-public`.
 Спека: `docs/specs/atc-db-permissions.md`.

@@ -18,7 +18,7 @@
 |---|---|---|---|
 | Каталоги данных АТС | `0700`, владелец `nida-www` (uid 1001) | `/var/spool/mikopbx`, `.../cf`, `.../storage` | `stat`; агент `atc-db-not-public` |
 | Файлы базы | без битов group/other | `.../cf/**/mikopbx.db` | `stat`; `runuser -u nobody -- test -r` даёт отказ |
-| umask контейнера | `0077` | quadlet `UMask=0077`; Alpine `podman run --umask 0077` | `grep UMask quadlet/mikopbx.container` |
+| umask контейнера | `0077` | quadlet `PodmanArgs=--umask=0077`; Alpine `podman run --umask 0077` | `grep umask quadlet/mikopbx.container` |
 | Закрытие на каждой загрузке | firstboot + heal каждый виток ожидания | `/opt/nida/nida-lock-atc-data.sh` | unit `test-atc-db-lock.sh` |
 | Журнал | пароль не ищется в journalctl / messages | journald persistent | агент `atc-password-not-in-journal` |
 

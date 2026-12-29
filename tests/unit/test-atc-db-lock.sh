@@ -24,7 +24,11 @@ case "$mode" in
     *[2367][0-7]|*[0-7][2367]) echo "FAIL: db mode $mode"; exit 1 ;;
 esac
 
-grep -q 'UMask=0077' "$ROOT/quadlet/mikopbx.container"
+grep -q 'PodmanArgs=--umask=0077' "$ROOT/quadlet/mikopbx.container"
+if grep -q '^UMask=' "$ROOT/quadlet/mikopbx.container"; then
+    echo "FAIL: Quadlet Podman 5.4 не принимает UMask, mikopbx.service не создаётся"
+    exit 1
+fi
 grep -q 'nida-lock-atc-data' "$ROOT/rootfs/nida-firstboot.sh"
 grep -q 'nida-lock-atc-data' "$ROOT/rootfs/alpine/nida-firstboot.sh"
 grep -q 'nida-lock-atc-data' "$ROOT/rootfs/nida-atc-password-heal.sh"
