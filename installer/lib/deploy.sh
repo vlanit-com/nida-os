@@ -255,9 +255,29 @@ write_target_tpm_status() {
 
 configure_target_mikopbx() {
     local pbx_name="$1" admin_login="$2" admin_pass="$3" tz="${4:-Asia/Dubai}"
+    local dns_raw="${5:-${NET_DNS:-9.9.9.9}}" dns_csv
     install -d -m 0700 "$SYS_MNT/etc/nida"
     printf '%s' "$admin_pass" > "$SYS_MNT/etc/nida/atc-admin-password"
     chmod 600 "$SYS_MNT/etc/nida/atc-admin-password"
+
+    # DNS мастера для контейнера и внутренних настроек АТС (issue #94):
+    # строгие IPv4, любой невалидный токен -> безопасный дефолт 9.9.9.9.
+    dns_csv="$(python3 - "$dns_raw" <<'PYEOF'
+import sys
+sys.path.insert(0, "/opt/nida/provisioning")
+import nida_quadlet
+print(",".join(nida_quadlet.normalize_dns(sys.argv[1])))
+PYEOF
+)" || dns_csv="9.9.9.9"
+    case "$dns_csv" in ''|*[!0-9.,]*) dns_csv="9.9.9.9" ;; esac
+    local container_conf="$SYS_MNT/etc/nida/mikopbx-container.conf"
+    if [ -f "$container_conf" ]; then
+        sed -i '/^DNS=/d' "$container_conf"
+    else
+        printf 'STOP_TIMEOUT=120\nPIDS_LIMIT=8192\n' > "$container_conf"
+    fi
+    printf 'DNS=%s\n' "$dns_csv" >> "$container_conf"
+    chmod 644 "$container_conf"
 
     if is_alpine_root "$SYS_MNT"; then
         # Alpine: env-файл для OpenRC mikopbx (не Quadlet)
@@ -297,12 +317,12 @@ configure_target_mikopbx() {
     case "$pids_limit"   in ''|*[!0-9]*) pids_limit=8192  ;; esac
     sed -i -E "s/^StopTimeout=.*/StopTimeout=$stop_timeout/" "$quadlet"
     sed -i -E "s/^PidsLimit=.*/PidsLimit=$pids_limit/" "$quadlet"
-    python3 - "$quadlet" "$pbx_name" "$admin_login" "$admin_pass" "$tz" <<'PYEOF'
+    python3 - "$quadlet" "$pbx_name" "$admin_login" "$admin_pass" "$tz" "$dns_csv" <<'PYEOF'
 import sys
 sys.path.insert(0, "/opt/nida/provisioning")  # live-среда: общий модуль
 import nida_quadlet
 
-path, name, login, passwd, tz = sys.argv[1:6]
+path, name, login, passwd, tz, dns_csv = sys.argv[1:7]
 # общая реализация блока NIDA-ENV с nida-provision (ponytail #25).
 # Пароль НЕ пишем в quadlet — он уезжает в Podman secret (см. Secret= в
 # шаблоне); firstboot создаёт секрет из /etc/nida/atc-admin-password.
@@ -315,6 +335,8 @@ nida_quadlet.write_env_block(path, [
     ("TZ", tz),
     ("PBX_TIMEZONE", tz),
 ])
+# DNS= пишется вне маркеров NIDA-ENV — повторный write_env_block их не трёт.
+nida_quadlet.write_dns(path, dns_csv.split(","))
 PYEOF
     chmod 600 "$quadlet"
 }

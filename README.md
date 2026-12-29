@@ -155,6 +155,24 @@ Alpine: группа `wheel` и `/etc/sudoers.d/wheel`.
 передаёт `Environment=` в контейнер только оттуда; кавычкование значений
 с пробелами). Файл quadlet: 0600.
 
+**DNS контейнера АТС (issue #94).** Что: серверы имён АТС берутся из
+`network.dns` мастера (дефолт `9.9.9.9`), невалидный/инъекционный ввод
+заменяется дефолтом `9.9.9.9`. Из списка берутся не более 2 уникальных IPv4
+(первые 1–2 без дублей — ограничение слотов `LanInterfaces` MikoPBX). На
+устройстве хранятся в `/etc/nida/mikopbx-container.conf` (`DNS=` через
+запятую). Контейнер создаётся с теми же строками `DNS=<ip>` в `[Container]`
+quadlet (Debian) или `--dns=` в `podman run` OpenRC `mikopbx` (Alpine).
+Дополнительно загрузочный `nida-atc-password-heal.sh` (после проверки/лечения
+пароля и синхронизации TZ; таймаут unit `TimeoutStartSec=900`) идемпотентно
+записывает этот же список в `LanInterfaces.primarydns`/`secondarydns`
+MikoPBX через REST v3 — иначе
+MikoPBX при каждом старте пересоздаёт `/etc/resolv.conf` со встроенным
+списком `1.1.1.1`, `8.8.8.8`, `77.88.8.8` (штатно там также стоит
+`nameserver 127.0.0.1` его локального dnsmasq, который форвардит на эти
+серверы). Проверка: `podman exec mikopbx cat /etc/resolv.conf` до и после
+ребута, `nida-doctor` (`atc-dns-configured`). Спека:
+`docs/specs/mikopbx-dns.md`.
+
 **Журналы.** systemd-journald: `Storage=persistent`, `/var/log/journal`
 (subvolume `@var_log`), лимит `SystemMaxUse=200M` — журналы переживают перезагрузку.
 Журналы OTA/бэкапа: `/var/log/nida-update.log`, `/var/log/nida-backup.log`.

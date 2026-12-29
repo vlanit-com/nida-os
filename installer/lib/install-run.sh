@@ -79,7 +79,7 @@ install_run_stages() {
         [ -z "${MIRROR_DISK:-}" ] || partition_disk "$MIRROR_DISK"
     }
     stage_deploy() { deploy_golden "$TARGET_DISK"; }
-    stage_mikopbx_env() { configure_target_mikopbx "$PBX_NAME" "$PBX_ADMIN_LOGIN" "$PBX_ADMIN_PASS" "$TZ_NAME"; }
+    stage_mikopbx_env() { configure_target_mikopbx "$PBX_NAME" "$PBX_ADMIN_LOGIN" "$PBX_ADMIN_PASS" "$TZ_NAME" "${NET_DNS:-9.9.9.9}"; }
 
     # обёртка: тик JSON + run_stage
     run_stage_ui() {

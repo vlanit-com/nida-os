@@ -413,6 +413,13 @@ if [ -f /var/spool/mikopbx/storage/.nida-reboot-marker ]; then
         podman logs mikopbx 2>/dev/null | grep -q "All services are fully loaded welcome" && break
         sleep 5
     done
+    # DNS мастера в resolv.conf после перезагрузки И после того, как MikoPBX
+    # сам пересоздал файл в DnsConf (после баннера готовности, issue #94).
+    for _ in $(seq 1 12); do
+        check_atc-dns-configured >/dev/null 2>&1 && break
+        sleep 5
+    done
+    check "atc-dns-configured" lib
     PW=""
     [ -s /etc/nida/atc-admin-password ] && PW="$(cat /etc/nida/atc-admin-password)"
     if curl -sk --max-time 10 -X POST https://127.0.0.1/pbxcore/api/v3/auth:login \
