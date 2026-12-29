@@ -23,7 +23,10 @@ print("ifaces_count", len(d["interfaces"]))
 '
 
 # Синтетика: воспроизводим старый баг pipe|heredoc vs env
+# python читает heredoc, не pipe: echo может получить SIGPIPE.
+# pipefail тогда валит тест, хотя JSON пустой список уже напечатан.
 raw=$'ens3|aa:bb\neth0|cc:dd'
+set +o pipefail
 got_bug=$(echo "$raw" | python3 - <<'PY'
 import json, sys
 out = []
@@ -35,6 +38,7 @@ for line in sys.stdin:
 print(json.dumps({"interfaces": out}))
 PY
 )
+set -o pipefail
 echo "$got_bug" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["interfaces"]==[], d'
 
 got_ok=$(IFACES_RAW="$raw" python3 - <<'PY'

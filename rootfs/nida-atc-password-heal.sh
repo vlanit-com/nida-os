@@ -29,19 +29,29 @@ mikopbx_running() {
     esac
 }
 
+LOCK_ATC="/opt/nida/nida-lock-atc-data.sh"
+lock_atc_data() {
+    [ -x "$LOCK_ATC" ] && "$LOCK_ATC" || true
+}
+
 # источник пароля: root-600 файл (Podman secret), НЕ quadlet (секьюрити-фидбек)
 PW_FILE="/etc/nida/atc-admin-password"
 PW=""
 [ -s "$PW_FILE" ] && PW="$(cat "$PW_FILE")"
 if [ -z "$PW" ]; then
     log "пароль веб-админа отсутствует (/etc/nida/atc-admin-password) — нечего лечить, выход"
+    lock_atc_data
     exit 0
 fi
+
+# контейнер создаёт mikopbx.db после старта — закрываем файлы на каждом витке
+lock_atc_data
 
 # ожидание готовности приложения (до 10 минут); стоп контейнера → выход 0
 log "ожидание готовности MikoPBX"
 ready=0
 for i in $(seq 1 120); do
+    lock_atc_data
     if podman logs mikopbx 2>/dev/null | grep -q "All services are fully loaded welcome"; then
         ready=1
         break
@@ -225,6 +235,7 @@ if login_ok; then
     log "пароль веб-админа в порядке"
     rm -f /var/lib/nida/atc-password-broken
     sync_timezone_and_dns
+    lock_atc_data
     exit 0
 fi
 
@@ -263,6 +274,7 @@ for i in 1 2 3; do
             log "самолечение успешно: пароль quadlet применён и проверен"
             rm -f /var/lib/nida/atc-password-broken
             sync_timezone_and_dns
+            lock_atc_data
             exit 0
         fi
         sleep 5

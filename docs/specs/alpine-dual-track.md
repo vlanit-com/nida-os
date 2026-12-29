@@ -35,7 +35,7 @@ Pin образа: `alpine:3.25` (`NIDA_ALPINE_IMAGE`, факт `/etc/alpine-rele
 
 ## 3. Boot / installer
 
-- `mkinitfs` features: `base keymap ata scsi usb virtio lvm btrfs`
+- `mkinitfs` features: `base keymap ata scsi usb virtio lvm btrfs raid` (feature `raid` даёт `dm-raid`; linear и raid1 используют один и тот же initramfs)
 - Golden пересобирает `initramfs-lts` (не stock alpine без `sbin/lvm`)
 - Installer chroot: жёсткий mount `/dev`/`/sys` (efivarfs для grub), verify `sbin/lvm`+`sbin/btrfs` в initrd
 - GRUB: `root=/dev/vg0/root` + `rootflags=subvol=@` (mdev/LVM; не `/dev/mapper` и не UUID→`dm-N`)

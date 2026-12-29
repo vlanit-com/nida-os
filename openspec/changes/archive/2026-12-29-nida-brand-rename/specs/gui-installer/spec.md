@@ -5,7 +5,7 @@
 Визуальный бренд GUI (имя продукта, акцентный цвет, фон, логотип)
 MUST загружаться из профиля брендинга. Активный профиль MUST
 переключаться переменной окружения `NIDA_BRANDING` (compat один релиз:
-`NIDA_BRANDING`, если `NIDA_BRANDING` не задан) без пересборки логики
+`VLANIT_BRANDING`, если `NIDA_BRANDING` не задан) без пересборки логики
 экранов. Смена профиля MUST менять логотип и цвета на всех экранах
 мастера. Профиль по умолчанию MUST давать тёмную палитру Nida
 (`--bg #0a0a0a`, surface `#141414`, text `#F6F7FA`, accent `#6D9B0A` /
@@ -22,8 +22,8 @@ MUST загружаться из профиля брендинга. Активн
 - **WHEN** задан `NIDA_BRANDING=<name>` и каталог профиля существует
 - **THEN** GUI использует логотип и цвета этого профиля
 
-#### Scenario: Compat NIDA_BRANDING
+#### Scenario: Compat VLANIT_BRANDING
 
-- **WHEN** `NIDA_BRANDING` не задан, а `NIDA_BRANDING=<name>` задан и
+- **WHEN** `NIDA_BRANDING` не задан, а `VLANIT_BRANDING=<name>` задан и
   каталог профиля существует
 - **THEN** GUI использует этот профиль

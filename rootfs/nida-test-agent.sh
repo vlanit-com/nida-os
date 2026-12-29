@@ -266,6 +266,8 @@ else
 fi
 check "atc-ssh-port-23" lib
 check "atc-password-nonempty" lib
+check "atc-db-not-public" lib
+check "atc-password-not-in-journal" lib
 check "atc-env-in-container" lib
 check "atc-stop-timeout" lib
 
@@ -350,6 +352,15 @@ if is_openrc; then
     '
     check "onboard-secrets" lib
     check "onboard-tunnel" lib
+    check "nida-debug-no-secrets" sh -c '
+      test -x /usr/local/sbin/nida-debug &&
+      out="$(mktemp /tmp/nida-debug-XXXXXX)" &&
+      /usr/local/sbin/nida-debug --out "$out" >/dev/null &&
+      ! tar -tzf "$out" | grep -E "\\.sealed$|atc-admin-password$|/shadow$" >/dev/null &&
+      ! tar -xOzf "$out" | grep -E "PrivateKey[[:space:]]*=[[:space:]]*[^<[:space:]]" >/dev/null &&
+      { [ ! -s /etc/nida/atc-admin-password ] || ! tar -xOzf "$out" | grep -F -q -- "$(cat /etc/nida/atc-admin-password)"; } &&
+      rm -f "$out"
+    '
 else
     check "onboard-client" sh -c '
       test -x /opt/nida/nida-onboard &&
@@ -363,6 +374,15 @@ else
     '
     check "onboard-secrets" lib
     check "onboard-tunnel" lib
+    check "nida-debug-no-secrets" sh -c '
+      test -x /usr/local/sbin/nida-debug &&
+      out="$(mktemp /tmp/nida-debug-XXXXXX)" &&
+      /usr/local/sbin/nida-debug --out "$out" >/dev/null &&
+      ! tar -tzf "$out" | grep -E "\\.sealed$|atc-admin-password$|/shadow$" >/dev/null &&
+      ! tar -xOzf "$out" | grep -E "PrivateKey[[:space:]]*=[[:space:]]*[^<[:space:]]" >/dev/null &&
+      { [ ! -s /etc/nida/atc-admin-password ] || ! tar -xOzf "$out" | grep -F -q -- "$(cat /etc/nida/atc-admin-password)"; } &&
+      rm -f "$out"
+    '
 fi
 
 # --- перезагрузка и проверка сохранения (Т4: автозапуск после reboot) ---

@@ -6,8 +6,33 @@
 
 ## Unreleased
 
+## 1.4.13 (2026-12-29)
+
 - CI `pr-check`: на pull request и push в `master` гоняет `make unit`
   (`tests/unit` + `cargo test` onboard). ISO по-прежнему только с тега.
+- После успешного `scripts/test-qemu.sh` удаляются ISO прошлых версий
+  из `dist/`. Текущая версия, её суммы и `build/payload` остаются.
+- `nida-onboard connect`: туннель после ребута, `up` после handshake,
+  повтор службы, 401 только при `gone`, 409 и `Retry-After`, QR полными
+  блоками (шрифт консоли без полублоков), запросы хаба по `http://` только
+  при поднятом `wg-box`, повтор после 401 раз в `poll_interval_seconds`,
+  Alpine day-2 `restart`, запись с `fsync`. Issue #89.
+  Ключ подписи портала в образ не положен: нет `config/portal-signing-keys.json`.
+  Привязка к ключу необязательна: без ключа day-2 принимает документ
+  по токену ящика. Жёсткую проверку включает файл
+  `/etc/nida/onboard/portal-key-required`.
+- Пароль веб-админа АТС: каталоги `/var/spool/mikopbx` закрыты режимом
+  `0700`, база `mikopbx.db*` без прав group/other, владелец — `www`
+  контейнера (uid/gid 1011). Лог контейнера идёт через `k8s-file` в
+  root-only `ctr.log` (лимит 10 МБ), а не в journald: баннер MikoPBX
+  печатает `CloudInstanceId` с начальным паролем. Issue #88.
+- Команда `nida-debug`: локальный архив для поддержки без паролей,
+  ключей WG, токенов и sealed-блобов. Пароль не передаётся в argv;
+  из журнала вычищаются `Authorization: Bearer` и JSON `token`.
+- Alpine `nida-onboard-connect`: после успешного connect служба не
+  перезапускается каждые 15 с; код печатается на консоль.
+- Битый файл ключей подписи портала отклоняет day-2, а не принимается
+  как отсутствие ключа.
 - DNS из мастера установки (до 2 уникальных IPv4, дефолт `9.9.9.9`) доходит до
   контейнера MikoPBX (Quadlet `DNS=` на Debian, `--dns=` OpenRC на Alpine) и
   настроек интерфейса самой АТС через REST, поэтому в `/etc/resolv.conf`

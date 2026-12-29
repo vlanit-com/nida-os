@@ -26,9 +26,16 @@ Volume=/var/spool/mikopbx/storage:/storage
 Volume=/var/lib/nida/dockerenv:/.dockerenv:ro
 # часовой пояс АТС = часовой пояс устройства (issue #18)
 Volume=/etc/localtime:/etc/localtime:ro
-Environment=ID_WWW_USER=1001
-Environment=ID_WWW_GROUP=1001
+# Родные uid/gid www в образе MikoPBX — 1011:1011. Значение 1001 меняло
+# только /etc/shadow, php-fpm продолжал работать под 1011 и терял доступ к БД.
+Environment=ID_WWW_USER=1011
+Environment=ID_WWW_GROUP=1011
 Environment=SSH_PORT=23
+# stdout контейнера (баннер с CloudInstanceId = начальный пароль) пишем в
+# ctr.log внутри root-only хранилища Podman, а не в journald (issue #88).
+# umask контейнеру не переопределяем: 0077 делает /var/etc/sentry.conf 0600 root.
+LogDriver=k8s-file
+LogOpt=max-size=10m
 # пароль веб-админа — Podman secret (секьюрити-фидбек): в юните и в
 # podman inspect открытым текстом не хранится. Секрет создаёт firstboot
 # из /etc/nida/atc-admin-password (0600), target=ENV — DockerCloud

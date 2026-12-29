@@ -122,7 +122,13 @@ fstab генерируется по UUID. Монтирование: `compress=zs
   (`network:saveConfig`, best-effort до ~13–14 с). В unit службы задан
   `TimeoutStartSec=900`. Спека: `docs/specs/mikopbx-dns.md`.
 - Volumes: `/var/spool/mikopbx/cf:/cf`, `/var/spool/mikopbx/storage:/storage`
-  (Btrfs subvolumes, владелец `nida-www` uid 1001 → `ID_WWW_USER/GROUP`).
+  (Btrfs subvolumes, владелец `www` контейнера uid/gid 1011:1011 →
+  `ID_WWW_USER/GROUP=1011`). Каталоги `0700`, файлы `mikopbx.db*` без
+  group/other; владелец не переопределяется, `umask` контейнера не меняется.
+  Лог контейнера — `LogDriver=k8s-file` (`LogOpt=max-size=10m`) в root-only
+  `ctr.log` Podman, чтобы баннер с `CloudInstanceId` не попадал в journald
+  (issue #88). Скрипт `/opt/nida/nida-lock-atc-data.sh`.
+  Спека: `docs/specs/atc-db-permissions.md`.
 - Внешние registry отключены (`unqualified-search-registries = []`) —
   образ импортируется из локального payload, интернет не нужен.
 
@@ -148,7 +154,8 @@ fstab генерируется по UUID. Монтирование: `compress=zs
 | Юнит | Назначение |
 |---|---|
 | `nida-firstboot.service` | одноразовая первичная настройка (маркер `/var/lib/nida/firstboot-done`) |
-| `nida-atc-password-heal.service` | каждая загрузка: самолечение пароля АТС после upstream-сброса (1.2.8, issue #10) |
+| `nida-atc-password-heal.service` | каждая загрузка: самолечение пароля АТС после upstream-сброса (1.2.8, issue #10); закрывает права тома АТС (#88) |
+| `nida-debug` | `/usr/local/sbin/nida-debug`: локальный архив поддержки без секретов (`docs/specs/nida-debug.md`) |
 | `mikopbx.service` | quadlet-служба контейнера MikoPBX |
 | `nida-test-agent.service` | только при `NIDA_TEST=1` в cmdline (QEMU-тесты) |
 | `systemd-timesyncd.service` | NTP-синхронизация (1.2.3; FallbackNTP pool.ntp.org) |
