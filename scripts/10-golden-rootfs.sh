@@ -32,6 +32,7 @@ logrotate
 unattended-upgrades fail2ban
 plymouth plymouth-themes
 systemd-timesyncd console-setup
+util-linux coreutils
 "
 
 log "mmdebstrap: Debian 13 (trixie) minimal rootfs"
@@ -145,6 +146,13 @@ install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-doctor-gui" \
     "$ROOTFS/usr/local/sbin/nida-doctor-gui"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/lib-checks.sh" \
     "$ROOTFS/opt/nida/lib/checks.sh"
+# периодический doctor по таймеру (issue #87): каждые 5 минут, только установленная система
+install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-doctor-scheduled.sh" \
+    "$ROOTFS/usr/local/sbin/nida-doctor-scheduled"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-doctor-scheduled.service" \
+    "$ROOTFS/etc/systemd/system/nida-doctor-scheduled.service"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-doctor-scheduled.timer" \
+    "$ROOTFS/etc/systemd/system/nida-doctor-scheduled.timer"
 install -D -m 0644 "$PROJECT_ROOT/installer/lib/netsurf-fb.sh" \
     "$ROOTFS/opt/nida/lib/netsurf-fb.sh"
 # doctor GUI (issue #56): HTTP + netsurf-fb
@@ -277,7 +285,7 @@ for unit in nida-firstboot.service nida-test-agent.service \
             nida-onboard-bootstrap.service nida-onboard-day2.service \
             systemd-networkd.service systemd-resolved.service \
             systemd-timesyncd.service nftables.service \
-            ssh.service fail2ban.service; do
+            ssh.service fail2ban.service nida-doctor-scheduled.timer; do
     chroot "$ROOTFS" systemctl enable "$unit" 2>/dev/null || \
         echo "WARN: не удалось включить $unit"
 done

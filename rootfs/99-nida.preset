@@ -8,3 +8,4 @@ enable nida-onboard-day2.service
 enable ssh.service
 enable systemd-networkd.service
 enable systemd-resolved.service
+enable nida-doctor-scheduled.timer

@@ -1,0 +1,11 @@
+[Unit]
+Description=Nida doctor check every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Persistent=true
+Unit=nida-doctor-scheduled.service
+
+[Install]
+WantedBy=timers.target

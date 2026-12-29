@@ -8,6 +8,11 @@
 
 - CI `pr-check`: на pull request и push в `master` гоняет `make unit`
   (`tests/unit` + `cargo test` onboard). ISO по-прежнему только с тега.
+- Установленная система запускает `nida-doctor --json` каждые 5 минут
+  (systemd timer на Debian, cron на Alpine; #87). Последний результат —
+  `/var/lib/nida/doctor-last.json` с временем проверки; новые `FAIL`/`WARN`
+  и их возврат в `OK` пишутся в журнал по одному разу. Спека:
+  `docs/specs/doctor-scheduled.md`.
 
 ## 1.4.12 (2026-12-25)
 

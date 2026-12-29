@@ -61,7 +61,10 @@ rm -f /live/etc/runlevels/default/nida-firstboot \
       /live/etc/runlevels/default/nida-onboard-connect \
       /live/etc/runlevels/default/nida-onboard-bootstrap \
       /live/etc/runlevels/default/nida-onboard-day2 \
-      /live/etc/runlevels/default/fail2ban
+      /live/etc/runlevels/default/fail2ban \
+      /live/etc/runlevels/default/crond
+# периодический doctor (issue #87) — только на установленной системе, не в live-установщике
+rm -f /live/etc/crontabs/root
 if [ -f /live/etc/inittab ] && ! grep -q ttyS0 /live/etc/inittab; then
   echo "ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100" >>/live/etc/inittab
 fi

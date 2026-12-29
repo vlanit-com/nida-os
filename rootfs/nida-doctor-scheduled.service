@@ -1,0 +1,7 @@
+[Unit]
+Description=Nida scheduled doctor check
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nida-doctor-scheduled
+TimeoutStartSec=240
