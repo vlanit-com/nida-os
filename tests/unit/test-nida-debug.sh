@@ -109,5 +109,11 @@ grep -q 'nida-debug' "$ROOT/scripts/alpine/10-golden-rootfs.sh"
 grep -q 'nida-lock-atc-data.sh' "$ROOT/scripts/10-golden-rootfs.sh"
 grep -q 'nida-lock-atc-data.sh' "$ROOT/scripts/alpine/10-golden-rootfs.sh"
 grep -q 'nida-debug-no-secrets' "$ROOT/rootfs/nida-test-agent.sh"
+# Busybox mktemp требует X в конце шаблона: без суффикса .tar.gz после XXXXXX.
+grep -q 'mktemp /tmp/nida-debug-XXXXXX)' "$ROOT/rootfs/nida-test-agent.sh" \
+    || { echo "FAIL: mktemp шаблон должен заканчиваться на XXXXXX для busybox"; exit 1; }
+! grep -q 'mktemp /tmp/nida-debug-[^ "]*XXXXXX\.' "$ROOT/rootfs/nida-test-agent.sh" \
+    || { echo "FAIL: суффикс после XXXXXX ломает busybox mktemp"; exit 1; }
+
 
 echo "PASS test-nida-debug"

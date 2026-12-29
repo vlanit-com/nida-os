@@ -354,7 +354,7 @@ if is_openrc; then
     check "onboard-tunnel" lib
     check "nida-debug-no-secrets" sh -c '
       test -x /usr/local/sbin/nida-debug &&
-      out="$(mktemp /tmp/nida-debug-XXXXXX.tar.gz)" &&
+      out="$(mktemp /tmp/nida-debug-XXXXXX)" &&
       /usr/local/sbin/nida-debug --out "$out" >/dev/null &&
       ! tar -tzf "$out" | grep -E "\\.sealed$|atc-admin-password$|/shadow$" >/dev/null &&
       ! tar -xOzf "$out" | grep -E "PrivateKey[[:space:]]*=[[:space:]]*[^<[:space:]]" >/dev/null &&
@@ -376,7 +376,7 @@ else
     check "onboard-tunnel" lib
     check "nida-debug-no-secrets" sh -c '
       test -x /usr/local/sbin/nida-debug &&
-      out="$(mktemp /tmp/nida-debug-XXXXXX.tar.gz)" &&
+      out="$(mktemp /tmp/nida-debug-XXXXXX)" &&
       /usr/local/sbin/nida-debug --out "$out" >/dev/null &&
       ! tar -tzf "$out" | grep -E "\\.sealed$|atc-admin-password$|/shadow$" >/dev/null &&
       ! tar -xOzf "$out" | grep -E "PrivateKey[[:space:]]*=[[:space:]]*[^<[:space:]]" >/dev/null &&
