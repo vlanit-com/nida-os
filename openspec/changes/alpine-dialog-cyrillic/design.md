@@ -6,8 +6,9 @@
 - `local.d` оставляет `LC_ALL=C.UTF-8` на старте процесса; `nida_lang_apply`
   перекрывает его выбранной локалью, если `setlocale` проходит. Так неизвестная
   локаль никогда не уходит в `dialog`.
-- `CyrSlav-DejaVu30x16.psf.gz` берётся из `build/rootfs/golden` Debian — пакет
-  console-setup уже собирает этот шрифт, дублировать его в git не нужно.
+- Terminus `ter-v16n.psf.gz` ставится из `font-terminus` в `terminus-font` самого Alpine
+  3.25 — шрифт есть и в чистом CI `make iso-alpine`, не зависит от наличия Debian
+  `build/rootfs/golden`. В PSF есть Unicode-таблица кириллицы (проверено для 3.25).
 
 ## Rejected alternatives
 

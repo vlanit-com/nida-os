@@ -9,4 +9,4 @@ The Alpine live installer SHALL set a console font covering Cyrillic on `tty1` b
 
 #### Scenario: Cyrillic font before dialog start
 - **WHEN** Alpine live starts `nida-installer` on `/dev/tty1`
-- **THEN** a Cyrillic UTF-8 console font (`CyrSlav-DejaVu30x16`, Terminus, or UniCyr fallback) was applied with `setfont` and `kbd_mode -u`
+- **THEN** a Cyrillic UTF-8 console font (Terminus `ter-v16n` or UniCyr fallback) was applied with `setfont` and `kbd_mode -u`

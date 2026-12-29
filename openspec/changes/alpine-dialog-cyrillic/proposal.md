@@ -13,8 +13,8 @@
 ## What Changes
 
 - Golden Alpine ставит `musl-locales` и `terminus-font`.
-- Live Alpine копирует `CyrSlav-DejaVu30x16.psf.gz` из Debian golden и ставит его
-  на `tty1` до запуска мастера с fallback на Terminus/UniCyr.
+- Live Alpine ставит на `tty1` шрифт Terminus `ter-v16n.psf.gz` из пакета
+  `terminus-font` самого Alpine (есть в чистом CI без Debian golden), fallback UniCyr.
 - `nida_lang_apply` проверяет локаль через libc (`setlocale`) и падает на
   `C.UTF-8`, если выбранная локаль недоступна. Язык интерфейса (`INSTALL_LANG`)
   при fallback не меняется.

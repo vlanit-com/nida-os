@@ -175,8 +175,8 @@ else
 fi
 grep -q 'musl-locales' "$ROOT/scripts/alpine/10-golden-rootfs.sh" \
   && ok "Alpine golden includes musl-locales" || bad "Alpine golden musl-locales"
-grep -q 'CyrSlav-DejaVu30x16.psf.gz' "$ROOT/scripts/alpine/20-live-rootfs.sh" \
-  && ok "Alpine live copies CyrSlav font" || bad "Alpine live CyrSlav font"
+grep -q 'ter-v16n.psf.gz' "$ROOT/scripts/alpine/20-live-rootfs.sh" \
+  && ok "Alpine live sets Terminus font" || bad "Alpine live Terminus font"
 
 # Alpine setup: firstboot English без файла; OpenRC connect; profile.d
 grep -q 'starting first-boot setup (alpine)' "$ROOT/rootfs/alpine/nida-firstboot.sh" \
