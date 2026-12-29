@@ -11,6 +11,10 @@ Image=localhost/nida/mikopbx:2026.6.99-amd64
 ContainerName=mikopbx
 HostName=mikopbx
 Network=host
+# DNS контейнера: установщик перезаписывает строки DNS= значением из мастера
+# (дефолт 9.9.9.9). Настройка устройства — /etc/nida/mikopbx-container.conf.
+# Ключ Quadlet именно DNS= (не Dns=), повторяемый для каждого сервера.
+DNS=9.9.9.9
 AddCapability=NET_ADMIN
 Volume=/var/spool/mikopbx/cf:/cf
 Volume=/var/spool/mikopbx/storage:/storage

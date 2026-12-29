@@ -23,7 +23,7 @@ CHECK_GROUPS=(
     "network:networking-active network-address dns-resolve wireguard-active wireguard-handshake"
     "firewall:nft-active nft-policy-drop nft-no-testnet nft-localhost-root-only ports-listening"
     "ssh:ssh-host-keys ssh-service-active security-root-ssh-denied security-fail2ban bin-login-present"
-    "mikopbx:openrc-mikopbx mikopbx-service-active mikopbx-image-version mikopbx-cf-nonempty atc-ssh-port-23 atc-password-nonempty atc-secret-exists atc-env-in-container atc-db-not-public atc-password-not-in-journal mikopbx-webui mikopbx-api-login"
+    "mikopbx:openrc-mikopbx mikopbx-service-active mikopbx-image-version mikopbx-cf-nonempty atc-ssh-port-23 atc-password-nonempty atc-secret-exists atc-env-in-container atc-dns-configured atc-db-not-public atc-password-not-in-journal mikopbx-webui mikopbx-api-login"
     "updates:apk-upgradable pre-update-snapshot mikopbx-image-pin ota-package-present ota-last-result"
     "portal:onboard-client onboard-secrets onboard-tunnel"
 )
@@ -34,7 +34,7 @@ CHECK_GROUPS=(
     "network:networkd-active network-address dns-resolve wireguard-active wireguard-handshake"
     "firewall:nft-active nft-policy-drop nft-no-testnet nft-localhost-root-only ports-listening"
     "ssh:ssh-host-keys ssh-service-active security-root-ssh-denied security-fail2ban bin-login-present"
-    "mikopbx:quadlet-service mikopbx-service-active mikopbx-image-version mikopbx-cf-nonempty atc-ssh-port-23 atc-password-nonempty atc-secret-exists atc-no-plaintext-in-quadlet atc-env-in-container atc-db-not-public atc-password-not-in-journal atc-stop-timeout pids-limit mikopbx-webui mikopbx-api-login"
+    "mikopbx:quadlet-service mikopbx-service-active mikopbx-image-version mikopbx-cf-nonempty atc-ssh-port-23 atc-password-nonempty atc-secret-exists atc-no-plaintext-in-quadlet atc-env-in-container atc-dns-configured atc-db-not-public atc-password-not-in-journal atc-stop-timeout pids-limit mikopbx-webui mikopbx-api-login"
     "logs:journal-persistent journal-last-boot"
     "updates:apt-upgradable pre-update-snapshot mikopbx-image-pin ota-package-present ota-last-result"
     "portal:onboard-client onboard-secrets onboard-tunnel"
@@ -495,6 +495,22 @@ check_pids-limit() {
     podman inspect mikopbx --format '{{.HostConfig.PidsLimit}}' 2>/dev/null | grep -qx "$want"
 }
 hint_pids-limit() { echo "/etc/nida/mikopbx-container.conf + restart"; }
+
+desc_atc-dns-configured() { echo "DNS мастера в /etc/resolv.conf контейнера АТС"; }
+check_atc-dns-configured() {
+    local conf raw want resolv ns ip
+    conf="${NIDA_MIKOPBX_CONTAINER_CONF:-/etc/nida/mikopbx-container.conf}"
+    raw="$(sed -n 's/^DNS=//p' "$conf" 2>/dev/null | head -1)"
+    want="$(printf '%s' "$raw" | tr ',' ' ')"
+    [ -n "${want//[[:space:]]/}" ] || return 2
+    resolv="$(podman exec mikopbx cat /etc/resolv.conf 2>/dev/null)" || return 1
+    ns="$(printf '%s\n' "$resolv" | awk '$1 == "nameserver" {print $2}')"
+    for ip in $want; do
+        printf '%s\n' "$ip" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || return 1
+        printf '%s\n' "$ns" | grep -qxF -- "$ip" || return 1
+    done
+}
+hint_atc-dns-configured() { echo "проверьте DNS= в /etc/nida/mikopbx-container.conf и restart mikopbx"; }
 
 desc_mikopbx-webui() { echo "веб-интерфейс отвечает (HTTPS, внешний адрес)"; }
 check_mikopbx-webui() {
