@@ -176,6 +176,11 @@ mkdir -p "$R/opt/nida/lib"
 ln -sf /usr/local/sbin/nida-snapshot "$R/opt/nida/nida-snapshot" 2>/dev/null || true
 ln -sf /usr/local/sbin/nida-update "$R/opt/nida/nida-update" 2>/dev/null || true
 install -D -m 0755 "$P/rootfs/nida-doctor" "$R/usr/local/sbin/nida-doctor"
+# периодический doctor (issue #87): busybox crond + /etc/crontabs/root раз в 5 минут
+install -D -m 0755 "$P/rootfs/nida-doctor-scheduled.sh" "$R/usr/local/sbin/nida-doctor-scheduled"
+[ -f "$R/etc/init.d/crond" ] || { echo "ОШИБКА: нет /etc/init.d/crond (busybox-openrc)"; exit 1; }
+ln -sf /etc/init.d/crond "$R/etc/runlevels/default/crond"
+install -D -m 0644 "$P/rootfs/alpine/nida-crontab-root" "$R/etc/crontabs/root"
 install -D -m 0755 "$P/rootfs/nida-doctor-gui" "$R/usr/local/sbin/nida-doctor-gui"
 install -D -m 0755 "$P/rootfs/nida-debug" "$R/usr/local/sbin/nida-debug"
 install -D -m 0755 "$P/rootfs/nida-lock-atc-data.sh" "$R/opt/nida/nida-lock-atc-data.sh"
@@ -227,6 +232,9 @@ EOF
 # sanity
 test -f "$R/opt/nida/lib/checks.sh"
 test -x "$R/usr/local/sbin/nida-doctor"
+test -x "$R/usr/local/sbin/nida-doctor-scheduled"
+test -f "$R/etc/crontabs/root" && grep -q nida-doctor-scheduled "$R/etc/crontabs/root"
+test -L "$R/etc/runlevels/default/crond" && test -f "$R/etc/init.d/crond"
 test -x "$R/usr/local/sbin/nida-debug"
 test -x "$R/opt/nida/nida-lock-atc-data.sh"
 test -x "$R/opt/nida/nida-onboard"

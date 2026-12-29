@@ -106,6 +106,16 @@ chain `output`, `oifname "lo" meta skuid != 0 tcp dport { 80, 443 } drop`.
 `curl -sk https://127.0.0.1/pbxcore/api/v3/extensions` без токена не
 даёт 200, от root — 200. Спека: `docs/specs/1.2.8-field-fixes-r2.md`.
 
+**Периодическая диагностика `nida-doctor` (issue #87).** На установленной
+системе `nida-doctor --json` запускается каждые 5 минут: Debian —
+`nida-doctor-scheduled.timer` (`OnUnitActiveSec=5min`), Alpine — busybox
+`crond` (`/etc/crontabs/root`). Последний результат с временем проверки —
+`/var/lib/nida/doctor-last.json` (`checked_at`, `status`, `exit_code`,
+`checks`; режим `0644`). Новые `FAIL`/`WARN` и их возврат в `OK` пишутся в
+журнал (`logger -t nida-doctor` + stdout) по одному разу. На live-установщике
+не запускается. Проверка: `cat /var/lib/nida/doctor-last.json`,
+`journalctl -t nida-doctor`. Спека: `docs/specs/doctor-scheduled.md`.
+
 **SSH и вход.** Host-ключи генерируются drop-in'ом `ssh.service.d/00-keygen.conf`
 (`ssh-keygen -A` до старта sshd; с 1.2.9 — ssh.service стартует без падений,
 firstboot-логика осталась идемпотентной подстраховкой). root по SSH запрещён,
