@@ -7,4 +7,4 @@
 ## 2. Проверка
 
 - [x] 2.1 `tests/unit/test-installer-lang.sh` и `openspec validate alpine-dialog-cyrillic`.
-- [ ] 2.2 Сборка Alpine ISO и проверка dialog с выбранным русским языком в QEMU (после merge, не блокер кода).
+- [x] 2.2 Сборка Alpine ISO и проверка dialog с выбранным русским языком в QEMU (Terminus `ter-v16n` из интеграционного Alpine ISO, screendump кадры языка и русского экрана без тофу).
