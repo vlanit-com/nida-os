@@ -24,7 +24,7 @@ bash scripts/test-qemu.sh all
 (автоустановка на /dev/vda, 64 GiB, DHCP, тест-агент `NIDA_TEST=1`).
 Каждый прогон изолируется в `build/qemu/<timestamp>_<pid>/`.
 После успешного прогона `scripts/clean-old-versions.sh` удаляет из `dist/`
-ISO прошлых версий. Текущая версия и `build/payload` остаются. При FAIL
+ISO прошлых версий. Текущая и проверенная версии и `build/payload` остаются. При FAIL
 старые ISO не трогаются.
 
 Механика: тестовый ISO собирается из `build/iso-staging` с подложенным
