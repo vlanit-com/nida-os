@@ -170,6 +170,10 @@ if [ -z "$OUT" ]; then
         OUT="/var/tmp/nida-debug-$HOST-$STAMP.tar.gz"
     fi
 fi
+if [ -d "$OUT" ]; then
+    echo "nida-debug: --out указывает на каталог: $OUT" >&2
+    exit 2
+fi
 mkdir -p "$(dirname "$OUT")"
 # mktemp создаёт файл 0600 атомарно — tar не следует симлинку и нет окна 0644.
 TMP_OUT="$(mktemp "$(dirname "$OUT")/.nida-debug.XXXXXX")"

@@ -32,7 +32,17 @@ fi
 slp_pid="$(pgrep -P "$pid" sleep 2>/dev/null | head -1 || true)"
 kill "$pid" 2>/dev/null || true
 wait "$pid" 2>/dev/null || true
-if [ -n "$slp_pid" ] && kill -0 "$slp_pid" 2>/dev/null; then
+proc_alive() {
+    [ -n "$1" ] || return 1
+    kill -0 "$1" 2>/dev/null || return 1
+    # Zombie уже убит — только ждёт reaping от PID 1.
+    ! ps -o stat= -p "$1" 2>/dev/null | grep -q '^Z'
+}
+for _ in $(seq 1 30); do
+    proc_alive "$slp_pid" || break
+    sleep 0.05
+done
+if proc_alive "$slp_pid"; then
     echo "FAIL: после остановки wrapper остался фоновый sleep $slp_pid"
     kill -9 "$slp_pid" 2>/dev/null || true
     exit 1
