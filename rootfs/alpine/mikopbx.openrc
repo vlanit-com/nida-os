@@ -78,7 +78,7 @@ start() {
         -v /etc/localtime:/etc/localtime:ro \
         $(_env_args) \
         --secret=atc-admin-password,type=env,target=WEB_ADMIN_PASSWORD \
-        --umask 0077 \
+        --log-driver k8s-file --log-opt max-size=10m \
         "$IMAGE_REF"
     eend $?
 }

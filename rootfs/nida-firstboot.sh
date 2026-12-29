@@ -55,13 +55,9 @@ if ! ls /etc/ssh/ssh_host_* >/dev/null 2>&1; then
     systemctl restart ssh.service 2>/dev/null || systemctl start ssh.service || true
 fi
 
-# пользователь владения данными MikoPBX
-if ! id nida-www >/dev/null 2>&1; then
-    useradd --system --uid 1001 --user-group --home-dir /var/spool/mikopbx \
-        --shell /usr/sbin/nologin nida-www
-fi
+# www в образе MikoPBX — uid/gid 1011 (совпадает с quadlet ID_WWW_USER/GROUP)
 mkdir -p /var/spool/mikopbx/cf /var/spool/mikopbx/storage
-chown -R 1001:1001 /var/spool/mikopbx
+chown -R 1011:1011 /var/spool/mikopbx
 # issue #88: обычный пользователь не читает базу с паролем веб-админа
 if [ -x /opt/nida/nida-lock-atc-data.sh ]; then
     /opt/nida/nida-lock-atc-data.sh

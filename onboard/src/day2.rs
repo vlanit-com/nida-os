@@ -125,8 +125,15 @@ pub const IMAGE_KEYS_FILE: &str = "/usr/share/nida/portal-signing-keys.json";
 pub fn load_pinned_keys(files: &[std::path::PathBuf]) -> Ed25519Verifier {
     let mut keys_b64 = BTreeMap::new();
     for f in files {
-        let Ok(raw) = std::fs::read_to_string(f) else { continue };
-        let Ok(map) = serde_json::from_str::<BTreeMap<String, String>>(&raw) else { continue };
+        if !f.exists() {
+            continue;
+        }
+        let Ok(raw) = std::fs::read_to_string(f) else {
+            return Ed25519Verifier { keys_b64: BTreeMap::new(), require: true };
+        };
+        let Ok(map) = serde_json::from_str::<BTreeMap<String, String>>(&raw) else {
+            return Ed25519Verifier { keys_b64: BTreeMap::new(), require: true };
+        };
         for (id, key) in map {
             keys_b64.entry(id).or_insert(key);
         }
@@ -485,7 +492,21 @@ mod tests {
         assert_eq!(v.keys_b64["k1"], "from-image");
         assert_eq!(v.keys_b64["k2"], "second");
         std::fs::write(&image, "not json").unwrap();
-        assert_eq!(load_pinned_keys(&[image, own]).keys_b64["k1"], "from-pack");
+        let only = dir.join("only.json");
+        std::fs::write(&only, "not json").unwrap();
+        let broken = load_pinned_keys(&[only]);
+        let unsigned = SignedDoc::parse(
+            r#"{"box":"acme01","rev":1,"issued_at":"2026-12-19T00:00:00Z","doc":{"schema":1}}"#,
+        )
+        .unwrap();
+        assert!(
+            broken.verify(&unsigned).is_err(),
+            "corrupt key file must not look like a missing pin"
+        );
+        assert!(
+            load_pinned_keys(&[image, own]).verify(&unsigned).is_err(),
+            "corrupt image key file must not fall through to the pack"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

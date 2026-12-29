@@ -1,21 +1,21 @@
 #!/bin/sh
-# /opt/nida/nida-lock-atc-data.sh — каталоги и файлы MikoPBX без доступа
-# для обычного пользователя (issue #88). База хранит пароль веб-админа.
-# Владелец nida-www (uid 1001) читает свои файлы; остальные не входят в каталог.
+# /opt/nida/nida-lock-atc-data.sh — каталоги и база MikoPBX закрыты для
+# обычного пользователя хоста (issue #88). Владельца и остальные права не
+# меняем: контейнер работает с ними под своим www (uid 1011), а смена
+# владельца на чужой uid ломает php-fpm (HTTP 500 на всех страницах).
 set -eu
 
 BASE="${NIDA_MIKOPBX_DATA:-/var/spool/mikopbx}"
-WWW_UID="${NIDA_WWW_UID:-1001}"
-WWW_GID="${NIDA_WWW_GID:-1001}"
-
 [ -d "$BASE" ] || exit 0
 
-chown -R "$WWW_UID:$WWW_GID" "$BASE" 2>/dev/null || true
-chmod 700 "$BASE"
+chmod go-rwx "$BASE"
 for d in "$BASE/cf" "$BASE/storage"; do
-    [ -d "$d" ] || continue
-    chmod 700 "$d"
+    if [ -d "$d" ]; then
+        chmod go-rwx "$d"
+    fi
 done
 
-# go-rwx: каталог остаётся проходимым для владельца, файл теряет чужое чтение
-find "$BASE" -xdev \( -type d -o -type f \) -exec chmod go-rwx {} +
+# База и её журналы SQLite (WAL/SHM): владелец сохраняется.
+if [ -d "$BASE/cf" ]; then
+    find "$BASE/cf" -xdev -type f -name 'mikopbx.db*' -exec chmod go-rwx {} + 2>/dev/null || true
+fi

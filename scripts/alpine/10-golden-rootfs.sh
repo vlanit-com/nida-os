@@ -120,6 +120,7 @@ install -D -m 0755 "$P/rootfs/alpine/nida-firstboot.openrc" "$R/etc/init.d/nida-
 install -D -m 0755 "$P/rootfs/alpine/nida-atc-secret.openrc" "$R/etc/init.d/nida-atc-secret"
 install -D -m 0755 "$P/rootfs/alpine/nida-atc-password-heal.openrc" "$R/etc/init.d/nida-atc-password-heal"
 install -D -m 0755 "$P/rootfs/alpine/nida-onboard-connect.openrc" "$R/etc/init.d/nida-onboard-connect"
+install -D -m 0755 "$P/rootfs/alpine/nida-onboard-connect-run" "$R/opt/nida/nida-onboard-connect-run"
 install -D -m 0755 "$P/rootfs/alpine/nida-onboard-bootstrap.openrc" "$R/etc/init.d/nida-onboard-bootstrap"
 install -D -m 0755 "$P/rootfs/alpine/nida-onboard-day2.openrc" "$R/etc/init.d/nida-onboard-day2"
 [ -x "$P/onboard/bin/nida-onboard-musl" ] || {
@@ -231,6 +232,7 @@ test -x "$R/opt/nida/nida-lock-atc-data.sh"
 test -x "$R/opt/nida/nida-onboard"
 test "$(readlink "$R/usr/local/sbin/nida-onboard")" = /opt/nida/nida-onboard
 test -x "$R/etc/init.d/nida-onboard-connect"
+test -x "$R/opt/nida/nida-onboard-connect-run"
 test -x "$R/etc/init.d/nida-onboard-bootstrap"
 test -x "$R/etc/init.d/nida-onboard-day2"
 test ! -e "$R/.dockerenv"

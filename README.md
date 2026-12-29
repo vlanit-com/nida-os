@@ -149,10 +149,12 @@ Alpine: группа `wheel` и `/etc/sudoers.d/wheel`.
 `atc-password-not-in-journal`. Спека: `docs/specs/atc-db-permissions.md`.
 
 **Данные АТС.** Каталоги `/var/spool/mikopbx`, `cf`, `storage` — режим
-`0700`, владелец `nida-www` (uid 1001). База `mikopbx.db` без чтения для
-group/other. Контейнер: `PodmanArgs=--umask=0077`. Закрывает
-`/opt/nida/nida-lock-atc-data.sh` на firstboot и в heal. Обычный
-пользователь базу не открывает. Проверка: `atc-db-not-public`.
+`0700`, владелец — `www` контейнера (uid/gid 1011:1011, он же в quadlet
+`ID_WWW_USER/GROUP`). База `mikopbx.db*` без битов group/other; владелец
+и права остальных файлов не меняются. stdout контейнера пишется драйвером
+`k8s-file` в `ctr.log` внутри root-only хранилища Podman (лимит 10 МБ), а не
+в journald — баннер MikoPBX печатает `CloudInstanceId` открытым текстом.
+Проверки: `atc-db-not-public`, `atc-password-not-in-journal`.
 Спека: `docs/specs/atc-db-permissions.md`.
 
 **Архив поддержки.** `sudo nida-debug` пишет `.tar.gz` в `/var/tmp`

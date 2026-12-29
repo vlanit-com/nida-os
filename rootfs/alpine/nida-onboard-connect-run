@@ -1,0 +1,11 @@
+#!/bin/sh
+# Alpine connect under supervise-daemon. A clean exit is treated as a crash
+# and restarted, so after a successful connect this wrapper stays alive.
+set -eu
+BIN="${NIDA_ONBOARD_BIN:-/opt/nida/nida-onboard}"
+"$BIN" connect --loop
+trap 'exit 0' TERM INT
+while true; do
+    sleep 3600 &
+    wait $!
+done

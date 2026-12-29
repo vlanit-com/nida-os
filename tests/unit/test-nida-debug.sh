@@ -31,6 +31,8 @@ printf 'nida-unit\n' >"$FAKE/etc/hostname"
     echo "password=$SECRET_PW"
     echo "PrivateKey = $WG_PRIV"
     echo "token=$TOKEN"
+    echo "Authorization: Bearer $TOKEN"
+    echo "{\"token\": \"$TOKEN\"}"
     echo "WEB_ADMIN_PASSWORD=$SECRET_PW"
 } >"$FAKE/var/log/journal.txt"
 
@@ -54,6 +56,14 @@ done
 # команда не должна содержать curl/wget
 grep -Eq '(^|[^[:alnum:]])(curl|wget)[[:space:]]' "$DBG" && {
     echo "FAIL: nida-debug не должен ходить в сеть"; exit 1
+}
+
+# пароль АТС не должен попадать в argv: cmdline читает любой локальный пользователь
+grep -Eq 'python3 -c .*"\$\{ATC_PW' "$DBG" && {
+    echo "FAIL: пароль АТС передан python через argv"; exit 1
+}
+grep -Eq 'grep -F .*\$ATC_PW' "$DBG" && {
+    echo "FAIL: пароль АТС передан grep через argv"; exit 1
 }
 
 grep -q 'nida-debug' "$ROOT/scripts/10-golden-rootfs.sh"

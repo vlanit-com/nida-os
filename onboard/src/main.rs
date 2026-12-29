@@ -158,7 +158,10 @@ fn resolve_iface(args: &[String], source: &dyn NicSource) -> Result<Option<Strin
 
 fn pinned_keys(dir: &std::path::Path) -> Ed25519Verifier {
     let mut keys = load_pinned_keys(&[PathBuf::from(IMAGE_KEYS_FILE), dir.join("portal-signing-keys.json")]);
-    keys.require = portal_key_required();
+    // Corrupt pin already set require: optional mode must not accept unsigned docs.
+    if !keys.require {
+        keys.require = portal_key_required();
+    }
     if keys.keys_b64.is_empty() && !keys.require {
         eprintln!("nida-onboard: portal signing key is not pinned; day-2 accepts documents without a signature check");
     }

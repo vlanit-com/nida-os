@@ -5,8 +5,8 @@
 
 description="Nida Edge connect: code on screen, then the tunnel"
 pidfile="/run/nida-onboard-connect.pid"
-command="/opt/nida/nida-onboard"
-command_args="connect --loop"
+command="/opt/nida/nida-onboard-connect-run"
+command_args=""
 respawn_delay=15
 respawn_max=0
 
@@ -46,11 +46,14 @@ start() {
 	fi
 	_connect_locale
 	ebegin "Starting nida-onboard-connect"
+	# connect --loop: wrapper stays up after success; stdout on console for serial
 	supervise-daemon nida-onboard-connect --start \
 		--pidfile "$pidfile" \
 		--respawn-delay "$respawn_delay" \
 		--respawn-max "$respawn_max" \
-		/opt/nida/nida-onboard -- connect --loop
+		--stdout /dev/console \
+		--stderr /dev/console \
+		/opt/nida/nida-onboard-connect-run
 	eend $?
 }
 

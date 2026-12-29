@@ -468,7 +468,10 @@ $(journalctl -b -1 --no-pager 2>/dev/null || true)"
     else
         return 2
     fi
-    printf '%s' "$blob" | grep -F -q -- "$pw" && return 1
+    # Без printf|grep -q: под pipefail SIGPIPE на раннем совпадении маскирует результат.
+    case "$blob" in
+        *"$pw"*) return 1 ;;
+    esac
     return 0
 }
 hint_atc-password-not-in-journal() { echo "журнал не должен содержать пароль АТС; journalctl -b | grep -F"; }

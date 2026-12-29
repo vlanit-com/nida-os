@@ -35,24 +35,26 @@ BUNDLE="$WORK/nida-debug"
 mkdir -p "$BUNDLE"
 
 redact_stream() {
-    # stdin → stdout: пароли, ключи WG, токены, длинные sealed-подобные куски
-    python3 -c '
-import re, sys
-pw = sys.argv[1] if len(sys.argv) > 1 else ""
+    # stdin → stdout: пароли, ключи WG, токены. Пароль только в env, не в argv.
+    NIDA_DEBUG_PW="${ATC_PW:-}" python3 -c '
+import os, re, sys
+pw = os.environ.get("NIDA_DEBUG_PW", "")
 text = sys.stdin.read()
 if pw:
     text = text.replace(pw, "<redacted>")
 subs = [
     (re.compile(r"(?i)(PrivateKey\s*=\s*)\S+"), r"\1<redacted>"),
     (re.compile(r"(?i)(PresharedKey\s*=\s*)\S+"), r"\1<redacted>"),
-    (re.compile(r"(?i)((?:password|passwd|token|secret|authorization)\s*[=:]\s*)\S+"), r"\1<redacted>"),
-    (re.compile(r"(?i)(WEB_ADMIN_PASSWORD=)\S+"), r"\1<redacted>"),
     (re.compile(r"(?i)(Bearer\s+)\S+"), r"\1<redacted>"),
+    (re.compile(r"(?i)(authorization\s*[=:]\s*).+"), r"\1<redacted>"),
+    (re.compile(r"(?i)((?:password|passwd|token|secret)\s*[=:]\s*)\S+"), r"\1<redacted>"),
+    (re.compile(r"(?i)(\"(?:password|passwd|token|secret|authorization)\"\s*:\s*\")[^\"]*"), r"\1<redacted>"),
+    (re.compile(r"(?i)(WEB_ADMIN_PASSWORD=)\S+"), r"\1<redacted>"),
 ]
 for rx, repl in subs:
     text = rx.sub(repl, text)
 print(text, end="")
-' "${ATC_PW:-}"
+'
 }
 
 ATC_PW=""
@@ -162,7 +164,11 @@ chmod 600 "$OUT" 2>/dev/null || true
 
 # проверка архива: секрет устройства не должен находиться поиском
 if [ -n "$ATC_PW" ]; then
-    if tar -xOzf "$OUT" | grep -F -q -- "$ATC_PW"; then
+    if tar -xOzf "$OUT" | NIDA_DEBUG_PW="$ATC_PW" python3 -c '
+import os, sys
+pw = os.environ.get("NIDA_DEBUG_PW", "")
+sys.exit(0 if pw and pw in sys.stdin.read() else 1)
+'; then
         rm -f "$OUT"
         echo "nida-debug: отказ: пароль АТС попал в архив" >&2
         exit 1

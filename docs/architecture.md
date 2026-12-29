@@ -113,10 +113,13 @@ fstab генерируется по UUID. Монтирование: `compress=zs
 - `Network=host` (требование MikoPBX для SIP/RTP/fail2ban),
   `AddCapability=NET_ADMIN`.
 - Volumes: `/var/spool/mikopbx/cf:/cf`, `/var/spool/mikopbx/storage:/storage`
-  (Btrfs subvolumes, владелец `nida-www` uid 1001 → `ID_WWW_USER/GROUP`).
-  Каталоги `0700`, umask контейнера `0077`: обычный пользователь хоста
-  базу с паролем веб-админа не читает (issue #88). Скрипт
-  `/opt/nida/nida-lock-atc-data.sh`. Спека: `docs/specs/atc-db-permissions.md`.
+  (Btrfs subvolumes, владелец `www` контейнера uid/gid 1011:1011 →
+  `ID_WWW_USER/GROUP=1011`). Каталоги `0700`, файлы `mikopbx.db*` без
+  group/other; владелец не переопределяется, `umask` контейнера не меняется.
+  Лог контейнера — `LogDriver=k8s-file` (`LogOpt=max-size=10m`) в root-only
+  `ctr.log` Podman, чтобы баннер с `CloudInstanceId` не попадал в journald
+  (issue #88). Скрипт `/opt/nida/nida-lock-atc-data.sh`.
+  Спека: `docs/specs/atc-db-permissions.md`.
 - Внешние registry отключены (`unqualified-search-registries = []`) —
   образ импортируется из локального payload, интернет не нужен.
 
