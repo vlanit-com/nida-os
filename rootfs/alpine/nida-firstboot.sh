@@ -57,7 +57,7 @@ fi
 mkdir -p /var/spool/mikopbx/cf /var/spool/mikopbx/storage
 chown -R 1001:1001 /var/spool/mikopbx
 
-IMAGE_REF="localhost/nida/mikopbx:2026.6.99-amd64"
+IMAGE_REF="localhost/nida/mikopbx:2026.11.1-amd64"
 mkdir -p /etc/conf.d
 if grep -q '^IMAGE_REF=' /etc/conf.d/mikopbx 2>/dev/null; then
     sed -i "s|^IMAGE_REF=.*|IMAGE_REF=$IMAGE_REF|" /etc/conf.d/mikopbx

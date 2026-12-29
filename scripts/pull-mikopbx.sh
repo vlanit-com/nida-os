@@ -6,9 +6,9 @@ set -Eeuo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PAYLOAD="$PROJECT_ROOT/build/payload"
-IMAGE="mikopbx/mikopbx:2026.6.99-amd64"
-DIGEST="sha256:6489e2a72ee6c670383ce7f61e21ad419880193ecad964d93e91596256c1c4b0"
-TAR_NAME="mikopbx-2026.6.99-amd64.tar"
+IMAGE="mikopbx/mikopbx:2026.11.1-amd64"
+DIGEST="sha256:868b61d2cafe6002c9754ff5db2161a1b71fc9b17171f8c29c27cfc974308152"
+TAR_NAME="mikopbx-2026.11.1-amd64.tar"
 
 mkdir -p "$PAYLOAD"
 cd "$PAYLOAD"

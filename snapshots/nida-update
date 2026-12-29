@@ -106,7 +106,7 @@ MANIFEST="$WORK/manifest.json"
 IMG_NAME="$(python3 -c "import json;print(json.load(open('$MANIFEST'))['mikopbx_image'])")"
 IMG_SHA="$(python3 -c "import json;print(json.load(open('$MANIFEST'))['mikopbx_image_sha256'])")"
 MIN_VER="$(python3 -c "import json;print(json.load(open('$MANIFEST'))['target_min_version'])")"
-# mikopbx-2026.6.99-test1-amd64.tar.zst → 2026.6.99-test1-amd64
+# mikopbx-2026.11.1-test1-amd64.tar.zst → 2026.11.1-test1-amd64
 NEW_VER="$(python3 -c "import json,re; n=json.load(open('$MANIFEST'))['mikopbx_image']; m=re.match(r'^mikopbx-(.+)\.tar\.zst\$', n); print(m.group(1) if m else n.split('-')[1])")"
 [ -f "$WORK/$IMG_NAME" ] || die "в пакете нет образа $IMG_NAME"
 
