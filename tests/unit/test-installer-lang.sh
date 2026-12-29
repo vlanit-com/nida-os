@@ -175,6 +175,17 @@ else
 fi
 grep -q 'musl-locales' "$ROOT/scripts/alpine/10-golden-rootfs.sh" \
   && ok "Alpine golden includes musl-locales" || bad "Alpine golden musl-locales"
+# Генерация local.d из heredoc: внешние f/FONT не должны схлопнуть переменные цикла.
+heredoc_out="$TMP/live-local.d"
+(
+  f=outer_f FONT=outer_font
+  eval "$(sed -n '/^cat >\/live\/etc\/local.d\/nida-installer.start <<EOF$/,/^EOF$/p' "$ROOT/scripts/alpine/20-live-rootfs.sh" | sed "s|/live/etc/local.d/nida-installer.start|$TMP/live-local.d|")"
+)
+if grep -q 'for f in ' "$heredoc_out" && grep -q '\[ -f "\$f" \]' "$heredoc_out" && grep -q 'setfont -C /dev/tty1 "\$FONT"' "$heredoc_out"; then
+  ok "local.d heredoc escapes loop vars"
+else
+  bad "local.d heredoc expanded loop vars at build time"
+fi
 grep -q 'ter-v16n.psf.gz' "$ROOT/scripts/alpine/20-live-rootfs.sh" \
   && ok "Alpine live sets Terminus font" || bad "Alpine live Terminus font"
 

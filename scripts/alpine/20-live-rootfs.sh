@@ -87,9 +87,9 @@ if grep -qw nida.live /proc/cmdline 2>/dev/null || grep -qw boot=live /proc/cmdl
   for f in /usr/share/consolefonts/ter-v16n.psf.gz \
            /usr/share/consolefonts/UniCyr_8x16.psf.gz \
            /usr/share/consolefonts/UniCyrExt_8x16.psf.gz; do
-    [ -f "$f" ] && FONT="$f" && break
+    [ -f "\$f" ] && FONT="\$f" && break
   done
-  [ -n "$FONT" ] && setfont -C /dev/tty1 "$FONT" || true
+  [ -n "\$FONT" ] && setfont -C /dev/tty1 "\$FONT" || true
   kbd_mode -u -C /dev/tty1 2>/dev/null || true
   exec >/dev/tty1 2>&1 </dev/tty1
   exec /opt/nida/installer/nida-installer
