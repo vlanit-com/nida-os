@@ -16,6 +16,10 @@ install_validate_preflight() {
     [ "${#ADMIN_PASS}" -ge 8 ] || die "$(nida_msg die.pass_short)"
     [ -f "/usr/share/zoneinfo/$TZ_NAME" ] || die "$(nida_msg die.tz "tz=$TZ_NAME")"
     [ -n "$NET_IFACE" ] || die "$(nida_msg die.no_iface)"
+    if [ "${NET_MODE:-dhcp}" != "dhcp" ]; then
+        local net_err
+        net_err="$(network_validate_static "${NET_ADDR:-}" "${NET_GW:-}" "${NET_DNS:-}")" || die "$net_err"
+    fi
     for d in "$TARGET_DISK" ${MIRROR_DISK:-}; do
         [ -n "$d" ] || continue
         size_bytes="$(disk_size_bytes "$d")"

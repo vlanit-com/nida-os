@@ -227,9 +227,14 @@ $(nida_msg dlg.continue)" 13 70 || exit 1
         1 "$(nida_msg dlg.net_dhcp)" 2 "$(nida_msg dlg.net_static)" --stdout)" || exit 1
     if [ "$c" = "2" ]; then
         NET_MODE="static"
-        NET_ADDR="$(dialog --title "$(nida_msg dlg.net_static)" --inputbox "$(nida_msg dlg.net_addr)" 8 60 --stdout)" || exit 1
-        NET_GW="$(dialog --title "$(nida_msg net.gw)" --inputbox "$(nida_msg dlg.net_gw)" 8 60 --stdout)" || exit 1
-        NET_DNS="$(dialog --title "DNS" --inputbox "$(nida_msg dlg.net_dns)" 8 60 "9.9.9.9" --stdout)" || exit 1
+        local net_err
+        while :; do
+            NET_ADDR="$(dialog --title "$(nida_msg dlg.net_static)" --inputbox "$(nida_msg dlg.net_addr)" 8 64 --stdout)" || exit 1
+            NET_GW="$(dialog --title "$(nida_msg net.gw)" --inputbox "$(nida_msg dlg.net_gw)" 8 64 --stdout)" || exit 1
+            NET_DNS="$(dialog --title "DNS" --inputbox "$(nida_msg dlg.net_dns)" 8 64 "9.9.9.9" --stdout)" || exit 1
+            net_err="$(network_validate_static "$NET_ADDR" "$NET_GW" "$NET_DNS")" && break
+            dialog --msgbox "$net_err" 10 72 || exit 1
+        done
     fi
 
     SYS_HOSTNAME="nida-pbx" ADMIN_USER="nida" ADMIN_PASS="" SSH_ENABLED="yes" TZ_NAME="Asia/Dubai"
@@ -299,6 +304,7 @@ $(nida_msg cfm.mirror "a=$TARGET_DISK" "b=$MIRROR_DISK")"
 $(tpm_confirm_line)
 $(nida_msg cfm.disk "disk=$TARGET_DISK")$mirror_line
 $(nida_msg cfm.net "mode=$NET_MODE" "iface=$NET_IFACE")
+$(network_confirm_details "$NET_MODE" "$NET_ADDR" "$NET_GW" "$NET_DNS")
 $(nida_msg cfm.hostname "hostname=$SYS_HOSTNAME")
 $(nida_msg cfm.tz "tz=$TZ_NAME")
 $(nida_msg cfm.admin "user=$ADMIN_USER")
@@ -313,7 +319,7 @@ $(nida_msg cfm.wipe)"
 $summary"
     dialog --title "$(nida_msg dlg.confirm_title)" --yesno "$summary
 
-$(nida_msg dlg.confirm_start)" 24 72 || exit 1
+$(nida_msg dlg.confirm_start)" 28 76 || exit 1
 
     KERNEL_ARGS=""
     export TARGET_DISK MIRROR_DISK NET_IFACE NET_MODE NET_ADDR NET_GW NET_DNS
@@ -357,10 +363,9 @@ mirror_note=""
 [ -n "${MIRROR_DISK:-}" ] && mirror_note="$(nida_msg log.mirror "disk=$MIRROR_DISK")"
 log "$(nida_msg log.target "disk=$TARGET_DISK" "mirror=$mirror_note")"
 log "$(nida_msg log.net "iface=$NET_IFACE" "mode=$NET_MODE" "ui=$UI_MODE")"
-apply_live_network "$NET_IFACE" "$NET_MODE" "$NET_ADDR" "$NET_GW" "$NET_DNS"
-
 install_ensure_pbx_password
 install_validate_preflight
+apply_live_network "$NET_IFACE" "$NET_MODE" "$NET_ADDR" "$NET_GW" "$NET_DNS"
 case "$UI_MODE" in
     json) export PROGRESS_UI=json ;;
     autoinstall) export PROGRESS_UI=none ;;

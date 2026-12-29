@@ -58,11 +58,18 @@ fn current_lang() -> String {
     "en".into()
 }
 
+fn run_dir() -> PathBuf {
+    std::env::var("NIDA_RUN_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("/run/nida"))
+}
+
 fn persist_lang(lang: &str) {
     let lang = normalize_lang(lang);
     std::env::set_var("INSTALL_LANG", &lang);
-    let _ = std::fs::create_dir_all("/run/nida");
-    let _ = std::fs::write("/run/nida/lang", format!("{lang}\n"));
+    let dir = run_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::write(dir.join("lang"), format!("{lang}\n"));
 }
 
 fn catalogs() -> &'static (HashMap<String, String>, HashMap<String, String>) {
@@ -142,7 +149,61 @@ fn select_or_first(sel: &mut SelectView<String>) {
 }
 
 fn config_path() -> PathBuf {
-    PathBuf::from("/run/nida/install-config.json")
+    run_dir().join("install-config.json")
+}
+
+fn parse_ipv4_cidr(raw: &str) -> Option<(std::net::Ipv4Addr, u32)> {
+    let (ip_s, pfx_s) = raw.split_once('/')?;
+    if pfx_s.contains('/') || pfx_s.is_empty() || !pfx_s.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    if pfx_s.len() > 1 && pfx_s.starts_with('0') {
+        return None;
+    }
+    let ip: std::net::Ipv4Addr = ip_s.parse().ok()?;
+    let pfx: u32 = pfx_s.parse().ok()?;
+    if pfx > 32 {
+        return None;
+    }
+    Some((ip, pfx))
+}
+
+fn validate_static_network(addr: &str, gw: &str, dns: &str) -> Result<(), String> {
+    let (ip, pfx) = parse_ipv4_cidr(addr)
+        .ok_or_else(|| tf("net.addr_cidr", &[("addr", addr)]))?;
+    if !gw.is_empty() {
+        if pfx == 0 {
+            return Err(tf("net.addr_cidr", &[("addr", addr)]));
+        }
+        let gw_ip: std::net::Ipv4Addr = gw
+            .parse()
+            .map_err(|_| tf("net.gw_bad", &[("gw", gw)]))?;
+        let mask: u32 = 0xFFFF_FFFFu32 << (32 - pfx);
+        if (u32::from(ip) & mask) != (u32::from(gw_ip) & mask) {
+            return Err(tf("net.gw_subnet", &[("addr", addr), ("gw", gw)]));
+        }
+    }
+    for d in dns.split_whitespace() {
+        if d.parse::<std::net::Ipv4Addr>().is_err() {
+            return Err(tf("net.dns_bad", &[("dns", dns)]));
+        }
+    }
+    Ok(())
+}
+
+fn confirm_net_details(d: &Draft) -> String {
+    if d.net_mode == "dhcp" {
+        t("cfm.net_dhcp")
+    } else {
+        tf(
+            "cfm.net_static",
+            &[("addr", &d.net_addr), ("gw", &d.net_gw), ("dns", &d.net_dns)],
+        )
+    }
+}
+
+fn keys_hint() -> cursive::views::NamedView<TextView> {
+    TextView::new(t("tui.keys_hint")).with_name("keys_hint")
 }
 
 fn write_config(d: &Draft) {
@@ -196,6 +257,14 @@ fn show_error(siv: &mut Cursive, msg: &str) {
     );
 }
 
+fn lang_next(siv: &mut Cursive, draft: &Arc<Mutex<Draft>>, lang: &str) {
+    let lang = normalize_lang(lang);
+    persist_lang(&lang);
+    draft.lock().unwrap().lang = lang;
+    siv.pop_layer();
+    screen_hardware(siv, draft.clone());
+}
+
 fn screen_lang(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     let mut sel = SelectView::<String>::new();
     sel.add_item("English", "en".into());
@@ -205,23 +274,25 @@ fn screen_lang(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     } else {
         let _ = sel.set_selection(0);
     }
-    let d = draft.clone();
+    let d_enter = draft.clone();
+    let d_btn = draft.clone();
+    sel = sel.on_submit(move |s: &mut Cursive, item: &str| {
+        lang_next(s, &d_enter, item);
+    });
     siv.add_layer(
         Dialog::around(
             LinearLayout::vertical()
                 .child(TextView::new(
                     "Choose the language for installation and setup.\nВыберите язык установки и настройки.",
                 ))
-                .child(sel.with_name("lang")),
+                .child(sel.with_name("lang"))
+                .child(keys_hint()),
         )
         .title("Language / Язык")
         .button(t("btn.next"), move |s| {
             let lang = select_value(s, "lang");
             let lang = if lang.is_empty() { "en".into() } else { lang };
-            persist_lang(&lang);
-            d.lock().unwrap().lang = lang;
-            s.pop_layer();
-            screen_hardware(s, d.clone());
+            lang_next(s, &d_btn, &lang);
         })
         .button(t("btn.exit"), |s| s.quit()),
     );
@@ -273,7 +344,11 @@ fn screen_hardware(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     );
     let d = draft.clone();
     siv.add_layer(
-        Dialog::around(TextView::new(text))
+        Dialog::around(
+                LinearLayout::vertical()
+                    .child(TextView::new(text))
+                    .child(keys_hint()),
+            )
             .title(tf("screen_n", &[("n", "2"), ("title", &t("title.hardware"))]))
             .button(t("btn.next"), move |s| {
                 let boot = match probe("hardware") {
@@ -332,24 +407,36 @@ fn screen_disk(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     select_or_first(&mut sel);
     let draft2 = draft.clone();
     let draft_back = draft.clone();
+    sel = sel.on_submit(move |s: &mut Cursive, _: &str| {
+        disk_next(s, &draft2);
+    });
+    let draft_next = draft.clone();
     siv.add_layer(
-        Dialog::around(sel.with_name("disk").fixed_height(10))
-            .title(tf("screen_n", &[("n", "3"), ("title", &t("title.disk"))]))
+        Dialog::around(
+            LinearLayout::vertical()
+                .child(sel.with_name("disk").fixed_height(10))
+                .child(keys_hint()),
+        )
+        .title(tf("screen_n", &[("n", "3"), ("title", &t("title.disk"))]))
             .button(t("btn.next"), move |s| {
-                let disk = select_value(s, "disk");
-                if disk.is_empty() {
-                    show_error(s, &t("disk.need"));
-                    return;
-                }
-                draft2.lock().unwrap().disk = disk.clone();
-                s.pop_layer();
-                screen_mirror(s, draft2.clone(), disk);
+                disk_next(s, &draft_next);
             })
             .button(t("btn.back"), move |s| {
                 s.pop_layer();
                 screen_hardware(s, draft_back.clone());
             }),
     );
+}
+
+fn disk_next(siv: &mut Cursive, draft: &Arc<Mutex<Draft>>) {
+    let disk = select_value(siv, "disk");
+    if disk.is_empty() {
+        show_error(siv, &t("disk.need"));
+        return;
+    }
+    draft.lock().unwrap().disk = disk.clone();
+    siv.pop_layer();
+    screen_mirror(siv, draft.clone(), disk);
 }
 
 fn screen_mirror(siv: &mut Cursive, draft: Arc<Mutex<Draft>>, primary: String) {
@@ -378,29 +465,39 @@ fn screen_mirror(siv: &mut Cursive, draft: Arc<Mutex<Draft>>, primary: String) {
     let draft2 = draft.clone();
     let draft_back = draft.clone();
     let primary2 = primary.clone();
+    let d_enter = draft.clone();
+    let p_enter = primary.clone();
+    mode = mode.on_submit(move |s: &mut Cursive, _: &str| {
+        mirror_mode_next(s, &d_enter, &p_enter);
+    });
     siv.add_layer(
         Dialog::around(
             LinearLayout::vertical()
                 .child(TextView::new(tf("disk.primary", &[("disk", &primary)])))
-                .child(mode.with_name("mmode")),
+                .child(mode.with_name("mmode"))
+                .child(keys_hint()),
         )
         .title(t("disk.mode_title"))
         .button(t("btn.next"), move |s| {
-            let m = select_value(s, "mmode");
-            let m = if m.is_empty() { "single".into() } else { m };
-            s.pop_layer();
-            if m == "raid1" {
-                screen_mirror_pick(s, draft2.clone(), primary2.clone());
-            } else {
-                draft2.lock().unwrap().mirror_disk.clear();
-                screen_network(s, draft2.clone());
-            }
+            mirror_mode_next(s, &draft2, &primary2);
         })
         .button(t("btn.back"), move |s| {
             s.pop_layer();
             screen_disk(s, draft_back.clone());
         }),
     );
+}
+
+fn mirror_mode_next(siv: &mut Cursive, draft: &Arc<Mutex<Draft>>, primary: &str) {
+    let m = select_value(siv, "mmode");
+    let m = if m.is_empty() { "single".into() } else { m };
+    siv.pop_layer();
+    if m == "raid1" {
+        screen_mirror_pick(siv, draft.clone(), primary.to_string());
+    } else {
+        draft.lock().unwrap().mirror_disk.clear();
+        screen_network(siv, draft.clone());
+    }
 }
 
 fn screen_mirror_pick(siv: &mut Cursive, draft: Arc<Mutex<Draft>>, primary: String) {
@@ -431,24 +528,36 @@ fn screen_mirror_pick(siv: &mut Cursive, draft: Arc<Mutex<Draft>>, primary: Stri
     let draft2 = draft.clone();
     let draft_back = draft.clone();
     let primary2 = primary.clone();
+    let d_enter = draft.clone();
+    sel = sel.on_submit(move |s: &mut Cursive, _: &str| {
+        mirror_pick_next(s, &d_enter);
+    });
     siv.add_layer(
-        Dialog::around(sel.with_name("mdisk"))
-            .title(t("disk.mirror_title"))
+        Dialog::around(
+            LinearLayout::vertical()
+                .child(sel.with_name("mdisk"))
+                .child(keys_hint()),
+        )
+        .title(t("disk.mirror_title"))
             .button(t("btn.next"), move |s| {
-                let disk = select_value(s, "mdisk");
-                if disk.is_empty() {
-                    show_error(s, &t("disk.need_second"));
-                    return;
-                }
-                draft2.lock().unwrap().mirror_disk = disk;
-                s.pop_layer();
-                screen_network(s, draft2.clone());
+                mirror_pick_next(s, &draft2);
             })
             .button(t("btn.back"), move |s| {
                 s.pop_layer();
                 screen_mirror(s, draft_back.clone(), primary2.clone());
             }),
     );
+}
+
+fn mirror_pick_next(siv: &mut Cursive, draft: &Arc<Mutex<Draft>>) {
+    let disk = select_value(siv, "mdisk");
+    if disk.is_empty() {
+        show_error(siv, &t("disk.need_second"));
+        return;
+    }
+    draft.lock().unwrap().mirror_disk = disk;
+    siv.pop_layer();
+    screen_network(siv, draft.clone());
 }
 
 fn screen_network(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
@@ -478,6 +587,12 @@ fn screen_network(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     mode.add_item(t("net.dhcp"), "dhcp".into());
     mode.add_item(t("net.static"), "static".into());
     select_or_first(&mut mode);
+    isel = isel.on_submit(|s: &mut Cursive, _: &str| {
+        let _ = s.focus_name("nmode");
+    });
+    mode = mode.on_submit(|s: &mut Cursive, _: &str| {
+        let _ = s.focus_name("addr");
+    });
     let addr_lbl = t("net.addr");
     let gw_lbl = t("net.gw");
     let dns_lbl = t("net.dns");
@@ -498,7 +613,8 @@ fn screen_network(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
                         .with_name("dns")
                         .fixed_width(28),
                 ),
-        );
+        )
+        .child(keys_hint());
     let draft2 = draft.clone();
     let draft_back = draft.clone();
     siv.add_layer(
@@ -532,6 +648,12 @@ fn screen_network(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
                     show_error(s, &t("net.need_static"));
                     return;
                 }
+                if nmode != "dhcp" {
+                    if let Err(e) = validate_static_network(&addr, &gw, &dns) {
+                        show_error(s, &e);
+                        return;
+                    }
+                }
                 {
                     let mut d = draft2.lock().unwrap();
                     d.iface = iface;
@@ -548,6 +670,40 @@ fn screen_network(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
                 screen_disk(s, draft_back.clone());
             }),
     );
+}
+
+fn system_next(siv: &mut Cursive, draft: &Arc<Mutex<Draft>>) {
+    let hostname = get_edit(siv, "hostname");
+    let user = get_edit(siv, "user");
+    let pass = get_edit(siv, "pass");
+    let tz = get_edit(siv, "tz");
+    let pbx = get_edit(siv, "pbx");
+    let pbxpass = get_edit(siv, "pbxpass");
+    let ssh = {
+        let v = select_value(siv, "ssh");
+        if v.is_empty() { "yes".into() } else { v }
+    };
+    if pass.len() < 8 {
+        show_error(siv, &t("sys.pass_short"));
+        return;
+    }
+    let tz_path = PathBuf::from("/usr/share/zoneinfo").join(&tz);
+    if !tz_path.is_file() {
+        show_error(siv, &tf("sys.tz_unknown", &[("tz", &tz)]));
+        return;
+    }
+    {
+        let mut d = draft.lock().unwrap();
+        d.hostname = hostname;
+        d.admin_user = user;
+        d.admin_pass = pass;
+        d.timezone = tz;
+        d.ssh = ssh;
+        d.pbx_name = pbx;
+        d.pbx_pass = pbxpass;
+    }
+    siv.pop_layer();
+    screen_wireguard(siv, draft.clone());
 }
 
 fn screen_system(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
@@ -597,50 +753,22 @@ fn screen_system(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     ssh.add_item(t("sys.ssh_on"), "yes".into());
     ssh.add_item(t("sys.ssh_off"), "no".into());
     select_or_first(&mut ssh);
+    let d_enter = draft.clone();
+    ssh = ssh.on_submit(move |s: &mut Cursive, _: &str| {
+        system_next(s, &d_enter);
+    });
     let outer = LinearLayout::vertical()
         .child(layout)
-        .child(ssh.with_name("ssh"));
+        .child(TextView::new(format!("{}:", t("sys.ssh"))).with_name("ssh_label"))
+        .child(ssh.with_name("ssh"))
+        .child(keys_hint());
     let draft2 = draft.clone();
     let draft_back = draft.clone();
     siv.add_layer(
         Dialog::around(outer.scrollable())
             .title(tf("screen_n", &[("n", "5"), ("title", &t("title.system"))]))
             .button(t("btn.next"), move |s| {
-                let hostname = get_edit(s, "hostname");
-                let user = get_edit(s, "user");
-                let pass = get_edit(s, "pass");
-                let tz = get_edit(s, "tz");
-                let pbx = get_edit(s, "pbx");
-                let pbxpass = get_edit(s, "pbxpass");
-                let ssh = {
-                    let v = select_value(s, "ssh");
-                    if v.is_empty() {
-                        "yes".into()
-                    } else {
-                        v
-                    }
-                };
-                if pass.len() < 8 {
-                    show_error(s, &t("sys.pass_short"));
-                    return;
-                }
-                let tz_path = PathBuf::from("/usr/share/zoneinfo").join(&tz);
-                if !tz_path.is_file() {
-                    show_error(s, &tf("sys.tz_unknown", &[("tz", &tz)]));
-                    return;
-                }
-                {
-                    let mut d = draft2.lock().unwrap();
-                    d.hostname = hostname;
-                    d.admin_user = user;
-                    d.admin_pass = pass;
-                    d.timezone = tz;
-                    d.ssh = ssh;
-                    d.pbx_name = pbx;
-                    d.pbx_pass = pbxpass;
-                }
-                s.pop_layer();
-                screen_wireguard(s, draft2.clone());
+                system_next(s, &draft2);
             })
             .button(t("btn.back"), move |s| {
                 s.pop_layer();
@@ -654,6 +782,9 @@ fn screen_wireguard(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     wg.add_item(t("wg.off"), "no".into());
     wg.add_item(t("wg.on"), "yes".into());
     select_or_first(&mut wg);
+    wg = wg.on_submit(|s: &mut Cursive, _: &str| {
+        let _ = s.focus_name("wgaddr");
+    });
     let wgaddr_lbl = t("wg.addr");
     let wgport_lbl = t("wg.port");
     let layout = ListView::new()
@@ -674,7 +805,8 @@ fn screen_wireguard(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     let outer = LinearLayout::vertical()
         .child(TextView::new(t("wg.after")))
         .child(wg.with_name("wg"))
-        .child(layout);
+        .child(layout)
+        .child(keys_hint());
     let draft2 = draft.clone();
     let draft_back = draft.clone();
     siv.add_layer(
@@ -724,6 +856,9 @@ fn screen_portal(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     skip.add_item(t("portal.skip"), "yes".into());
     skip.add_item(t("portal.later"), "no".into());
     select_or_first(&mut skip);
+    skip = skip.on_submit(|s: &mut Cursive, _: &str| {
+        let _ = s.focus_name("portalurl");
+    });
     let portal_lbl = t("portal.url");
     let layout = ListView::new().child(
         &portal_lbl,
@@ -737,7 +872,8 @@ fn screen_portal(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
             portal_hint(),
         ))
         .child(skip.with_name("portal_skip"))
-        .child(layout);
+        .child(layout)
+        .child(keys_hint());
     let draft2 = draft.clone();
     let draft_back = draft.clone();
     siv.add_layer(
@@ -813,12 +949,13 @@ fn screen_confirm(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     };
     let tpm_line = tf("cfm.tpm", &[("tpm", &tpm_status)]);
     let text = format!(
-        "{}\n{}\n{}\n{}{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n\n{}",
+        "{}\n{}\n{}\n{}{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n\n{}",
         tf("cfm.lang", &[("lang", &lang_label)]),
         tpm_line,
         tf("cfm.disk", &[("disk", &d.disk)]),
         mirror,
         tf("cfm.net", &[("mode", &d.net_mode), ("iface", &d.iface)]),
+        confirm_net_details(&d),
         tf("cfm.hostname", &[("hostname", &d.hostname)]),
         tf("cfm.tz", &[("tz", &d.timezone)]),
         tf("cfm.admin", &[("user", &d.admin_user)]),
@@ -830,8 +967,11 @@ fn screen_confirm(siv: &mut Cursive, draft: Arc<Mutex<Draft>>) {
     );
     let draft2 = draft.clone();
     let draft_back = draft.clone();
+    let content = LinearLayout::vertical()
+        .child(TextView::new(text).scrollable())
+        .child(keys_hint());
     siv.add_layer(
-        Dialog::around(TextView::new(text))
+        Dialog::around(content)
             .title(tf("screen_n", &[("n", "8"), ("title", &t("title.confirm"))]))
             .button(t("btn.install"), move |s| {
                 write_config(&draft2.lock().unwrap());
@@ -868,5 +1008,130 @@ fn main() {
     siv.run();
     if !config_path().is_file() {
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cursive::event::{Event, Key};
+    use std::sync::OnceLock;
+
+    fn test_installer_dir() -> &'static Path {
+        static DIR: OnceLock<PathBuf> = OnceLock::new();
+        DIR.get_or_init(|| {
+            let base = std::env::temp_dir().join(format!("nida-tui-tests-{}", std::process::id()));
+            let inst = base.join("installer");
+            let bin = inst.join("bin");
+            std::fs::create_dir_all(&bin).unwrap();
+            let probe = bin.join("nida-probe");
+            std::fs::write(
+                &probe,
+                "#!/bin/sh\ncase \"$1\" in\nhardware) echo '{\"cpu\":\"t\",\"cores\":2,\"ram_mb\":2048,\"boot_mode\":\"UEFI\",\"interfaces\":[\"eth0\"],\"warnings\":\"\",\"tpm_usable\":false,\"tpm_present\":false,\"tpm_reason\":\"none\"}' ;;\ndisks) echo '{\"disks\":[{\"dev\":\"/dev/sda\",\"size_gib\":50,\"model\":\"m\",\"tran\":\"sata\"}]}' ;;\nifaces) echo '{\"interfaces\":[{\"name\":\"eth0\",\"mac\":\"00:11:22:33:44:55\"}]}' ;;\nesac\n",
+            )
+            .unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o755)).unwrap();
+            }
+            let repo_installer = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .unwrap()
+                .to_path_buf();
+            std::fs::create_dir_all(inst.join("i18n")).ok();
+            for name in ["en.json", "ru.json"] {
+                let _ = std::fs::copy(repo_installer.join("i18n").join(name), inst.join("i18n").join(name));
+            }
+            std::fs::write(inst.join("portal-url.default"), "https://portal.nida.ae/\n").ok();
+            std::env::set_var("INSTALLER_DIR", &inst);
+            std::env::set_var("NIDA_RUN_DIR", base.join("run"));
+            std::env::set_var("INSTALL_LANG", "en");
+            let _ = std::fs::create_dir_all(base.join("run"));
+            inst
+        })
+    }
+
+    #[test]
+    fn static_network_requires_cidr_prefix() {
+        test_installer_dir();
+        assert!(validate_static_network("10.77.0.13", "10.77.0.1", "9.9.9.9").is_err());
+        assert!(validate_static_network("10.77.0.13/33", "10.77.0.1", "9.9.9.9").is_err());
+        assert!(validate_static_network("10.77.0.13/24", "10.77.0.1", "9.9.9.9").is_ok());
+        assert!(validate_static_network("10.77.0.13/16", "10.77.0.1", "9.9.9.9 1.1.1.1").is_ok());
+        assert!(validate_static_network("10.77.0.13/0", "10.77.0.1", "9.9.9.9").is_err());
+        assert!(validate_static_network("10.77.0.13/24", "192.168.1.1", "9.9.9.9").is_err());
+        assert!(validate_static_network("10.77.0.13/24", "10.77.0", "9.9.9.9").is_err());
+        assert!(validate_static_network("10.77.0.13/24", "10.77.0.1", "bad-dns").is_err());
+        assert!(validate_static_network("10.0.0.1/0", "", "").is_ok());
+    }
+
+    #[test]
+    fn confirm_network_details_show_all_static_fields_and_dhcp() {
+        test_installer_dir();
+        let d = Draft {
+            net_mode: "static".into(),
+            net_addr: "10.77.0.13/16".into(),
+            net_gw: "10.77.0.1".into(),
+            net_dns: "9.9.9.9".into(),
+            ..Draft::default()
+        };
+        let s = confirm_net_details(&d);
+        assert!(s.contains("10.77.0.13/16"), "{s}");
+        assert!(s.contains("10.77.0.1"), "{s}");
+        assert!(s.contains("9.9.9.9"), "{s}");
+        let dhcp = confirm_net_details(&Draft {
+            net_mode: "dhcp".into(),
+            ..Draft::default()
+        });
+        assert!(dhcp.contains("DHCP"), "{dhcp}");
+    }
+
+    #[test]
+    fn system_screen_labels_ssh_selector_and_shows_key_hint() {
+        test_installer_dir();
+        let mut siv = cursive::dummy();
+        let draft = Arc::new(Mutex::new(Draft::default()));
+        screen_system(&mut siv, draft);
+        let ssh_lbl = siv
+            .call_on_name("ssh_label", |v: &mut TextView| v.get_content().source().to_string())
+            .unwrap();
+        assert_eq!(ssh_lbl, "SSH:");
+        assert!(siv.find_name::<SelectView<String>>("ssh").is_some());
+        let hint = siv
+            .call_on_name("keys_hint", |v: &mut TextView| v.get_content().source().to_string())
+            .unwrap();
+        assert_eq!(hint, t("tui.keys_hint"));
+    }
+
+    #[test]
+    fn enter_on_language_list_advances_to_hardware() {
+        test_installer_dir();
+        let mut siv = cursive::dummy();
+        let draft = Arc::new(Mutex::new(Draft::default()));
+        screen_lang(&mut siv, draft.clone());
+        let mut runner = siv.runner();
+        runner.refresh();
+        runner.on_event(Event::Key(Key::Enter));
+        runner.step();
+        assert!(runner.find_name::<SelectView<String>>("lang").is_none());
+        assert_eq!(draft.lock().unwrap().lang, "en");
+    }
+
+    #[test]
+    fn enter_on_disk_list_advances_to_network() {
+        test_installer_dir();
+        let mut siv = cursive::dummy();
+        let draft = Arc::new(Mutex::new(Draft::default()));
+        screen_disk(&mut siv, draft.clone());
+        assert!(siv.find_name::<SelectView<String>>("disk").is_some());
+        let mut runner = siv.runner();
+        runner.refresh();
+        runner.on_event(Event::Key(Key::Enter));
+        runner.step();
+        assert!(runner.find_name::<SelectView<String>>("disk").is_none());
+        assert_eq!(draft.lock().unwrap().disk, "/dev/sda");
+        drop(runner);
+        assert!(siv.find_name::<SelectView<String>>("iface").is_some());
     }
 }

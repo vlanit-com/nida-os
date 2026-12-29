@@ -64,9 +64,22 @@ UI — dialog, locale `C.UTF-8`; язык мастера тот же выбор.
 цель дополнительно получает `/etc/profile.d/nida-lang.sh`. Предвыбор:
 `nida.lang=en|ru`. Проверка: первый экран мастера, `cat /etc/nida/lang`.
 Спеки:
-`docs/specs/gui-installer.md`, `docs/specs/installer-lang.md`, галерея
+`docs/specs/gui-installer.md`, `docs/specs/installer-lang.md`,
+`docs/specs/field-wizard-network-96.md`, галерея
 `docs/gui-installer.md`,
 `docs/specs/1.3.2-installer-ui.md`, `docs/specs/1.3.3-installer-theme.md`.
+
+**Сеть мастера и TUI (issue #96).** Статический IPv4-адрес задаётся только
+с префиксом CIDR (`10.0.0.10/24`, префикс 0–32; при шлюзе 1–32); шлюз — IPv4
+в подсети адреса, DNS — IPv4 через пробел. Проверка на шаге сети и в
+preflight до применения live-сети и разметки диска (включая autoinstall).
+На Alpine `netmask` вычисляется из префикса. Сводка подтверждения показывает
+интерфейс, режим, адрес с префиксом (или DHCP), шлюз и DNS. В Cursive TUI
+Enter в списках выбирает/переходит дальше (на формах — к следующему полю),
+под экранами есть подсказка клавиш, у On/Off на шаге системы есть подпись
+`SSH:`. Экран завершения при непропущенном портале сообщает, что после
+перезагрузки код подключения появится автоматически на экране и консоли.
+Спека: `docs/specs/field-wizard-network-96.md`.
 
 **Клиент портала.** Debian ISO ставит glibc `/opt/nida/nida-onboard`.
 Alpine ISO ставит musl-бинарь по тому же пути и ссылку
@@ -187,7 +200,10 @@ nida-doctor --gui        # HTML + framebuffer на консоли (#56)
 # или: nida-doctor-gui
 ```
 
-Проверки: `/opt/nida/lib/checks.sh` (общий с тест-агентом).  
+Проверки: `/opt/nida/lib/checks.sh` (общий с тест-агентом). Язык `desc`/`hint`
+и итога: `/etc/nida/lang` (`en` → English, `ru` → Русский), переопределение —
+`NIDA_DOCTOR_LANG=en|ru`. Английский каталог — `/opt/nida/lib/checks-en.sh`.
+Спека языка и SIGPIPE-фикса: `docs/specs/field-wizard-network-96.md`.
 Руководство + скрины: [`docs/doctor-gui.md`](docs/doctor-gui.md),  
 OTA GUI: [`docs/update-gui.md`](docs/update-gui.md),  
 после установки: [`docs/installation.md`](docs/installation.md) §5.  

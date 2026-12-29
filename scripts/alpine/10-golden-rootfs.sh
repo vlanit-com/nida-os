@@ -172,6 +172,7 @@ ln -sf /usr/local/sbin/nida-update "$R/opt/nida/nida-update" 2>/dev/null || true
 install -D -m 0755 "$P/rootfs/nida-doctor" "$R/usr/local/sbin/nida-doctor"
 install -D -m 0755 "$P/rootfs/nida-doctor-gui" "$R/usr/local/sbin/nida-doctor-gui"
 install -D -m 0644 "$P/rootfs/lib-checks.sh" "$R/opt/nida/lib/checks.sh"
+install -D -m 0644 "$P/rootfs/lib-checks-en.sh" "$R/opt/nida/lib/checks-en.sh"
 # doctor GUI (#56) + OTA GUI (#58): ассеты как на Debian; runtime netsurf-fb — follow-up
 install -d -m 0755 "$R/opt/nida/doctor/static" "$R/opt/nida/doctor/templates"
 install -D -m 0755 "$P/doctor/gui/server.py" "$R/opt/nida/doctor/server.py"

@@ -145,6 +145,8 @@ install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-doctor-gui" \
     "$ROOTFS/usr/local/sbin/nida-doctor-gui"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/lib-checks.sh" \
     "$ROOTFS/opt/nida/lib/checks.sh"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/lib-checks-en.sh" \
+    "$ROOTFS/opt/nida/lib/checks-en.sh"
 install -D -m 0644 "$PROJECT_ROOT/installer/lib/netsurf-fb.sh" \
     "$ROOTFS/opt/nida/lib/netsurf-fb.sh"
 # doctor GUI (issue #56): HTTP + netsurf-fb

@@ -12,11 +12,47 @@
 # Скрипт read-only: ничего не меняет в системе.
 set -uo pipefail
 
+# Язык отчёта: NIDA_DOCTOR_LANG > /etc/nida/lang > LANG/LC_ALL=ru_* > en.
+doctor_lang_detect() {
+    local v="${NIDA_DOCTOR_LANG:-}" lf="${NIDA_DOCTOR_LANG_FILE:-/etc/nida/lang}"
+    if [ -z "$v" ] && [ -r "$lf" ]; then
+        v="$(tr -d '[:space:]' < "$lf" 2>/dev/null || true)"
+    fi
+    if [ -z "$v" ]; then
+        case "${LC_ALL:-${LANG:-}}" in ru|ru_*) v=ru ;; esac
+    fi
+    case "$v" in ru|ru_*) echo ru ;; *) echo en ;; esac
+}
+DOCTOR_LANG="$(doctor_lang_detect)"
+
 # shellcheck source=../lib/checks.sh
-CHECKS_LIB="/opt/nida/lib/checks.sh"
-[ -f "$CHECKS_LIB" ] || { echo "nida-doctor: не найден $CHECKS_LIB" >&2; exit 1; }
+CHECKS_LIB="${NIDA_DOCTOR_CHECKS_LIB:-/opt/nida/lib/checks.sh}"
+if [ ! -f "$CHECKS_LIB" ]; then
+    echo "nida-doctor: checks library not found: $CHECKS_LIB" >&2
+    exit 1
+fi
 # shellcheck disable=SC1090
 source "$CHECKS_LIB"
+CHECKS_EN="${NIDA_DOCTOR_CHECKS_EN:-$(dirname "$CHECKS_LIB")/checks-en.sh}"
+# shellcheck disable=SC1090
+[ -f "$CHECKS_EN" ] && source "$CHECKS_EN"
+
+doctor_desc() {
+    local n="$1"
+    if [ "$DOCTOR_LANG" = "en" ] && declare -F "desc_en_$n" >/dev/null; then
+        "desc_en_$n"
+    else
+        "desc_$n"
+    fi
+}
+doctor_hint() {
+    local n="$1"
+    if [ "$DOCTOR_LANG" = "en" ] && declare -F "hint_en_$n" >/dev/null; then
+        "hint_en_$n"
+    else
+        "hint_$n"
+    fi
+}
 
 _json_str() { python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$1"; }
 
@@ -59,16 +95,33 @@ report() {
         printf -v JQ_OUT '%s%s' "$JQ_OUT" "$(printf \
             '\n    {"group":%s,"check":%s,"status":%s,"desc":%s,"hint":%s},' \
             "$(_json_str "$group")" "$(_json_str "$name")" "$(_json_str "$st")" \
-            "$(_json_str "$(desc_"$name")")" "$(_json_str "$(hint_"$name")")")"
+            "$(_json_str "$(doctor_desc "$name")")" "$(_json_str "$(doctor_hint "$name")")")"
         return
     fi
     case "$st" in
-        OK)   printf '  \033[32mOK\033[0m   %s — %s\n' "$name" "$(desc_"$name")" ;;
-        FAIL) printf '  \033[31mFAIL\033[0m %s — %s\n' "$name" "$(desc_"$name")"
-              [ "$HINTS" = "1" ] && printf '        └─ исправить: %s\n' "$(hint_"$name")" ;;
-        WARN) printf '  \033[33mWARN\033[0m %s — %s\n' "$name" "$(desc_"$name")"
-              [ "$HINTS" = "1" ] && printf '        └─ см.: %s\n' "$(hint_"$name")" ;;
-        SKIP) printf '  \033[90mSKIP\033[0m %s — %s (не применимо)\n' "$name" "$(desc_"$name")" ;;
+        OK)   printf '  \033[32mOK\033[0m   %s — %s\n' "$name" "$(doctor_desc "$name")" ;;
+        FAIL) printf '  \033[31mFAIL\033[0m %s — %s\n' "$name" "$(doctor_desc "$name")"
+              if [ "$HINTS" = "1" ]; then
+                  if [ "$DOCTOR_LANG" = "en" ]; then
+                      printf '        └─ fix: %s\n' "$(doctor_hint "$name")"
+                  else
+                      printf '        └─ исправить: %s\n' "$(doctor_hint "$name")"
+                  fi
+              fi ;;
+        WARN) printf '  \033[33mWARN\033[0m %s — %s\n' "$name" "$(doctor_desc "$name")"
+              if [ "$HINTS" = "1" ]; then
+                  if [ "$DOCTOR_LANG" = "en" ]; then
+                      printf '        └─ see: %s\n' "$(doctor_hint "$name")"
+                  else
+                      printf '        └─ см.: %s\n' "$(doctor_hint "$name")"
+                  fi
+              fi ;;
+        SKIP)
+              if [ "$DOCTOR_LANG" = "en" ]; then
+                  printf '  \033[90mSKIP\033[0m %s — %s (not applicable)\n' "$name" "$(doctor_desc "$name")"
+              else
+                  printf '  \033[90mSKIP\033[0m %s — %s (не применимо)\n' "$name" "$(doctor_desc "$name")"
+              fi ;;
     esac
 }
 
@@ -93,10 +146,18 @@ if [ "$JSON" = "1" ]; then
     printf '{\n  "host": "%s",\n  "result": "%s",\n  "checks": [%s\n  ]\n}\n' \
         "$(hostname)" "$(_result)" "${JQ_OUT%,}"
 elif [ "$QUIET" != "1" ]; then
-    case "$(_result)" in
-        OK)   printf '\n\033[32mИТОГ: OK\033[0m — все применимые проверки пройдены\n' ;;
-        WARN) printf '\n\033[33mИТОГ: WARN\033[0m — есть предупреждения (не FAIL; --fix-hints)\n' ;;
-        FAIL) printf '\n\033[31mИТОГ: FAIL\033[0m — см. пункты FAIL выше (--fix-hints)\n' ;;
-    esac
+    if [ "$DOCTOR_LANG" = "en" ]; then
+        case "$(_result)" in
+            OK)   printf '\n\033[32mSUMMARY: OK\033[0m — all applicable checks passed\n' ;;
+            WARN) printf '\n\033[33mSUMMARY: WARN\033[0m — warnings present (not FAIL; --fix-hints)\n' ;;
+            FAIL) printf '\n\033[31mSUMMARY: FAIL\033[0m — see FAIL items above (--fix-hints)\n' ;;
+        esac
+    else
+        case "$(_result)" in
+            OK)   printf '\n\033[32mИТОГ: OK\033[0m — все применимые проверки пройдены\n' ;;
+            WARN) printf '\n\033[33mИТОГ: WARN\033[0m — есть предупреждения (не FAIL; --fix-hints)\n' ;;
+            FAIL) printf '\n\033[31mИТОГ: FAIL\033[0m — см. пункты FAIL выше (--fix-hints)\n' ;;
+        esac
+    fi
 fi
 exit $F
