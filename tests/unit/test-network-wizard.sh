@@ -263,6 +263,24 @@ else
     bad "finish text portal skip: $fin_skip"
 fi
 
+# After unmount_target SYS_MNT is an empty mountpoint (no $SYS_MNT/opt/nida/nida-onboard)
+mkdir -p "$WORK/sys-unmounted"
+SYS_MNT="$WORK/sys-unmounted"
+PORTAL_SKIP=no
+fin_en_unmounted="$(install_finish_text)"
+if echo "$fin_en_unmounted" | grep -qi 'code' && echo "$fin_en_unmounted" | grep -qiE 'restart|reboot'; then
+    ok "finish text en portal code note survives target unmount"
+else
+    bad "finish text lost portal_later after target unmount: $fin_en_unmounted"
+fi
+PORTAL_SKIP=yes
+fin_skip_unmounted="$(install_finish_text)"
+if echo "$fin_skip_unmounted" | grep -qi 'skipped'; then
+    ok "finish text portal skip survives target unmount"
+else
+    bad "finish text lost portal_skip after target unmount: $fin_skip_unmounted"
+fi
+
 # TUI static label / Enter hint / SSH label / keys in catalogs
 python3 - "$ROOT/installer/i18n/en.json" "$ROOT/installer/i18n/ru.json" <<'PY'
 import json, sys

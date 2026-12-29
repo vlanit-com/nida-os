@@ -173,14 +173,12 @@ $(nida_msg fin.mirror "a=$TARGET_DISK" "b=$MIRROR_DISK")"
 $(nida_msg fin.pbx_gen "pass=$PBX_ADMIN_PASS")"
     [ -n "${WG_PUBKEY:-}" ] && text="$text
 $(nida_msg fin.wg "addr=$WG_ADDR" "port=$WG_PORT" "key=$WG_PUBKEY")"
-    if [ -x "$SYS_MNT/opt/nida/nida-onboard" ]; then
-        if [ "${PORTAL_SKIP:-yes}" = "no" ]; then
-            text="$text
+    if [ "${PORTAL_SKIP:-yes}" = "no" ]; then
+        text="$text
 $(nida_msg fin.portal_later)"
-        else
-            text="$text
+    else
+        text="$text
 $(nida_msg fin.portal_skip)"
-        fi
     fi
     text="$text
 

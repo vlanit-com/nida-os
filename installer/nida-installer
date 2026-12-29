@@ -423,7 +423,7 @@ if [ "${UI_FRONTEND:-}" = "gui" ]; then
     sync; reboot -f
 fi
 
-dialog --title "$(nida_msg dlg.finish_title)" --msgbox "$finish_text" 16 72 || true
+dialog --title "$(nida_msg dlg.finish_title)" --msgbox "$finish_text" 26 78 || true
 if dialog --title "$(nida_msg fin.reboot_title)" --yesno "$(nida_msg fin.reboot_ask)" 7 50; then
     sync; reboot -f
 fi

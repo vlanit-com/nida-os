@@ -32,7 +32,7 @@
 
 - [x] 5.1 As-built `docs/specs/field-wizard-network-96.md`, README «Системные настройки по умолчанию», `docs/architecture.md`, `CHANGELOG.md` (`## Unreleased`), строка про `checks-en.sh` в `AGENTS.md`
 - [x] 5.2 `bash scripts/run-unit.sh` и `cd installer/tui-cursive && cargo test` зелёные; `openspec validate field-wizard-network-96` зелёный
-- [ ] 5.3 (основной агент, вне этой сессии) ISO + QEMU ручная TUI-установка по сценарию issue #96, ребут, проверка `/префикса`, маршрута, кода портала на tty1 и `nida-doctor` OK/en/ru; TUI-кадры из QEMU
+- [x] 5.3 ISO + QEMU ручная TUI-установка по сценарию issue #96 (`nida.ui=tui`, `-smp 2`): Enter в списках языка/диска/интерфейса/режима работает, без маски `10.77.0.13` popup Error с CIDR-подсказкой, confirm показывает IP `10.0.2.15/24`/шлюз `10.0.2.2`/DNS `9.9.9.9`, подпись `SSH:` и `tui.keys_hint` на кадрах QMP; после ребута `10.0.2.15/24` и `default via 10.0.2.2` на месте, `nida-doctor` `desc` на en (`/etc/nida/lang=en`, `NIDA_DOCTOR_LANG=ru` даёт ru), `nft-policy-drop` OK. Найден и исправлен баг п.5: `install_finish_text` после `unmount_target` проверял `-x $SYS_MNT/opt/nida/nida-onboard` и скрывал `fin.portal_later`/`fin.portal_skip` — RED→GREEN в `test-network-wizard.sh`. На QEMU без TPM служба `nida-onboard-connect` стартует (маркер `wanted`, unit enabled/active), но код на tty1 не рисует по TPM-seal политике (`connect will not store a box token in the clear` в журнале) — вывод кода проверяется на железе с TPM
 
 ## 6. Hunter follow-up (PR #104, 3 low)
 
