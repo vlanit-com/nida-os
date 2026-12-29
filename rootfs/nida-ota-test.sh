@@ -17,13 +17,13 @@ atc_image_has() {
     fi
 }
 atc_image_reverted() {
-    # Alpine: нет IMAGE_REF или явный 2026.6.99-amd64; Debian: Image=…2026.6.99-amd64
+    # Alpine: нет IMAGE_REF или явный 2026.11.1-amd64; Debian: Image=…2026.11.1-amd64
     if atc_image_has 'test1'; then return 1; fi
     if atc_openrc; then
         grep -q '^IMAGE_REF=' /etc/conf.d/mikopbx 2>/dev/null || return 0
-        atc_image_has '2026.6.99-amd64'
+        atc_image_has '2026.11.1-amd64'
     else
-        atc_image_has '2026.6.99-amd64'
+        atc_image_has '2026.11.1-amd64'
     fi
 }
 

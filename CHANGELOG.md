@@ -6,8 +6,11 @@
 
 ## Unreleased
 
-## 1.4.13 (2026-12-29)
+- Пин образа MikoPBX обновлён с `2026.6.99` до `2026.11.1-amd64`
+  (`sha256:868b61d2…`): в образе нет сбоя звука при AES-GCM первым в списке
+  шифров SRTP (issue #95). Обновлены payload, quadlet, OpenRC и OTA-проверки.
 
+## 1.4.13 (2026-12-29)
 - CI `pr-check`: на pull request и push в `master` гоняет `make unit`
   (`tests/unit` + `cargo test` onboard). ISO по-прежнему только с тега.
 - После успешного `scripts/test-qemu.sh` удаляются ISO прошлых версий

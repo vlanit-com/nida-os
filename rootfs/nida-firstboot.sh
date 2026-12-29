@@ -66,7 +66,7 @@ else
 fi
 
 # идемпорт payload-образа MikoPBX (если установщик его не импортировал)
-IMAGE_REF="localhost/nida/mikopbx:2026.6.99-amd64"
+IMAGE_REF="localhost/nida/mikopbx:2026.11.1-amd64"
 if ! podman image exists "$IMAGE_REF" 2>/dev/null; then
     PAYLOAD="$(find /var/lib/nida/payload /opt/nida/payload -maxdepth 1 -name 'mikopbx-*.tar.zst' 2>/dev/null | head -1)"
     if [ -n "$PAYLOAD" ]; then

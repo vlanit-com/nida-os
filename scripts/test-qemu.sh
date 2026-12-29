@@ -424,13 +424,13 @@ make_usb_update() {
 build_test_package() {
     local outdir="$1"
     mkdir -p "$outdir"
-    cp build/payload/mikopbx-2026.6.99-amd64.tar.zst \
-        "$outdir/mikopbx-2026.6.99-test1-amd64.tar.zst"
+    cp build/payload/mikopbx-2026.11.1-amd64.tar.zst \
+        "$outdir/mikopbx-2026.11.1-test1-amd64.tar.zst"
     # TMPDIR в TESTDIR: сборочный stage build-update-package.sh — mktemp,
     # а /tmp — переполняемый tmpfs хоста (OTA FAIL по ENOSPC 16.11).
     # GNUPGHOME: gpg-release-common.sh сам выберет nida/legacy vlanit home
 TMPDIR="$TESTDIR" bash scripts/build-update-package.sh \
-        "$outdir/mikopbx-2026.6.99-test1-amd64.tar.zst" "$outdir" "1.2.0" >/dev/null \
+        "$outdir/mikopbx-2026.11.1-test1-amd64.tar.zst" "$outdir" "1.2.0" >/dev/null \
         || die "не удалось собрать пакет обновления"
     ls "$outdir"/nida-update-*.tar
 }
@@ -537,11 +537,11 @@ test_errors() {
 
     # 7c: повреждённый payload (несоответствие SHA256)
     local name="t7c"
-    echo "0000000000000000000000000000000000000000000000000000000000000000  mikopbx-2026.6.99-amd64.tar.zst" \
+    echo "0000000000000000000000000000000000000000000000000000000000000000  mikopbx-2026.11.1-amd64.tar.zst" \
         > "$TESTDIR/t7_bad.sha256"
     make_test_iso "$TESTDIR/t7c.iso" \
         /autoinstall.yaml=tests/integration/autoinstall.yaml \
-        /payload/mikopbx-2026.6.99-amd64.tar.zst.sha256="$TESTDIR/t7_bad.sha256"
+        /payload/mikopbx-2026.11.1-amd64.tar.zst.sha256="$TESTDIR/t7_bad.sha256"
     rm -f "$TESTDIR/${name}_serial.log"
     run_qemu "$name" "$TESTDIR/t7c.iso" "-"
     if wait_serial "$TESTDIR/${name}_serial.log" "NIDA_INSTALL_FAILED" 600; then

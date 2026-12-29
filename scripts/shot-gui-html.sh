@@ -183,7 +183,7 @@ cat > "$RUNDIR/finish.txt" <<'EOF'
 Nida OS 1.4.13
 Debian: 13
 Podman: (included)
-MikoPBX: 2026.6.99
+MikoPBX: 2026.11.1
 Hostname: nida-pbx
 IP address: 192.168.1.50
 Phone system: starts by itself after the restart
