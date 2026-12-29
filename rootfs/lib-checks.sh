@@ -604,7 +604,7 @@ desc_mikopbx-image-pin() { echo "образ АТС совпадает с pin bui
 check_mikopbx-image-pin() {
     local cfg want got imgs
     if [ -f /etc/init.d/mikopbx ] && [ ! -f /etc/containers/systemd/mikopbx.container ]; then
-        podman image exists localhost/nida/mikopbx:2026.6.99-amd64 2>/dev/null && return 0
+        podman image exists localhost/nida/mikopbx:2026.11.1-amd64 2>/dev/null && return 0
         imgs="$(podman images --format '{{.Repository}}' 2>/dev/null || true)"
         grep -q 'nida/mikopbx' <<<"$imgs" || return 1
         return 0

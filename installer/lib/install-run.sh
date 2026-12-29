@@ -70,7 +70,7 @@ install_run_stages() {
     verify_payload() {
         ( cd "$PAYLOAD" && sha256sum -c golden.tar.zst.sha256 ) || \
             die "$(nida_msg die.golden_sum)"
-        ( cd "$PAYLOAD" && sha256sum -c mikopbx-2026.6.99-amd64.tar.zst.sha256 ) || \
+        ( cd "$PAYLOAD" && sha256sum -c mikopbx-2026.11.1-amd64.tar.zst.sha256 ) || \
             die "$(nida_msg die.mikopbx_sum)"
         log "$(nida_msg log.payload_ok)"
     }
@@ -162,7 +162,7 @@ install_finish_text() {
     text="Nida OS $ver
 $os_line
 Podman: $podman_v
-MikoPBX: 2026.6.99
+MikoPBX: 2026.11.1
 Hostname: $SYS_HOSTNAME
 $(nida_msg fin.ip "ip=$IP_ADDR")
 $(nida_msg fin.pbx)

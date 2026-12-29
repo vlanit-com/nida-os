@@ -461,16 +461,16 @@ mount_chroot_fs() {
 
 # Импорт образа MikoPBX в rootful Podman целевой системы (офлайн)
 import_mikopbx_image() {
-    local target_image="localhost/nida/mikopbx:2026.6.99-amd64"
+    local target_image="localhost/nida/mikopbx:2026.11.1-amd64"
     mkdir -p "$SYS_MNT/var/lib/nida/payload"
     log "copying the MikoPBX files to the new system"
-    cp "$PAYLOAD/mikopbx-2026.6.99-amd64.tar.zst" "$SYS_MNT/var/lib/nida/payload/"
+    cp "$PAYLOAD/mikopbx-2026.11.1-amd64.tar.zst" "$SYS_MNT/var/lib/nida/payload/"
 
     log "importing the MikoPBX image into Podman (chroot)"
     mount_chroot_fs
     chroot "$SYS_MNT" /bin/sh -c "
         if ! podman image exists '$target_image'; then
-            zstd -dc /var/lib/nida/payload/mikopbx-2026.6.99-amd64.tar.zst | podman load
+            zstd -dc /var/lib/nida/payload/mikopbx-2026.11.1-amd64.tar.zst | podman load
             src_tag=\$(podman images --format '{{.Repository}}:{{.Tag}}' | grep mikopbx | head -1)
             [ -n \"\$src_tag\" ] && podman tag \"\$src_tag\" '$target_image'
         fi

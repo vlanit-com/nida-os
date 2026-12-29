@@ -19,14 +19,14 @@ log() { printf '[staging] %s\n' "$*"; }
 
 log "копирование payload"
 cp -a "$PAYLOAD_SRC/golden.tar.zst" "$PAYLOAD_SRC/golden.tar.zst.sha256" "$STAGING/payload/"
-cp -a "$PAYLOAD_SRC/mikopbx-2026.6.99-amd64.tar.zst" "$PAYLOAD_SRC/mikopbx-2026.6.99-amd64.tar.zst.sha256" "$STAGING/payload/"
+cp -a "$PAYLOAD_SRC/mikopbx-2026.11.1-amd64.tar.zst" "$PAYLOAD_SRC/mikopbx-2026.11.1-amd64.tar.zst.sha256" "$STAGING/payload/"
 
 # версии/defaults для установщика
 cp -a "$PROJECT_ROOT/config/build.yaml" "$STAGING/payload/build.yaml"
 cp -a "$PROJECT_ROOT/config/release-manifest.yaml" "$STAGING/payload/release-manifest.yaml"
 
 GOLDEN_SHA="$(awk '{print $1}' "$STAGING/payload/golden.tar.zst.sha256")"
-MIKOPBX_SHA="$(awk '{print $1}' "$STAGING/payload/mikopbx-2026.6.99-amd64.tar.zst.sha256")"
+MIKOPBX_SHA="$(awk '{print $1}' "$STAGING/payload/mikopbx-2026.11.1-amd64.tar.zst.sha256")"
 FACTS="$BUILD_DIR/facts.json"
 DEBIAN_VERSION="$(jq -r .debian_version "$FACTS")"
 KERNEL_VERSION="$(jq -r .kernel_version "$FACTS")"

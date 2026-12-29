@@ -13,9 +13,9 @@ debian:
 arch: amd64
 podman: null              # версия Podman в Golden Image
 mikopbx:
-  image: mikopbx/mikopbx:2026.6.99-amd64
-  version: "2026.6.99"
-  digest: "sha256:6489e2a72ee6c670383ce7f61e21ad419880193ecad964d93e91596256c1c4b0"
+  image: mikopbx/mikopbx:2026.11.1-amd64
+  version: "2026.11.1"
+  digest: "sha256:868b61d2cafe6002c9754ff5db2161a1b71fc9b17171f8c29c27cfc974308152"
 payload:
   golden_tar: null        # sha256 golden.tar.zst
   mikopbx_tar: null       # sha256 mikopbx.tar.zst
