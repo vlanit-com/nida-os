@@ -21,7 +21,7 @@
    `#141414` / `#F6F7FA`, accent `#6D9B0A` / `#BAD52A`); boot
    wordmark-on-dark + тот же зелёный (не золото `#e6b800`).
 
-2. **Env** — `NIDA_BRANDING` primary; один релиз читать `NIDA_BRANDING`.
+2. **Env** — `NIDA_BRANDING` primary; один релиз читать `VLANIT_BRANDING`.
    QEMU markers только `NIDA_*` (cmdline compat не обязателен).
 3. **Labels** — писать `NIDA_OS` / `NIDA_EFI` / `NIDA-ESPB`; live/agent
    принимать и старые `NIDA_OS` / `NIDA_EFI` / `NIDA-ESPB`.

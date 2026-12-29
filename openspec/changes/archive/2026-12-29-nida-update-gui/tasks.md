@@ -28,4 +28,4 @@
 
 - [x] 5.1 golden: скрипты GUI update (netsurf уже есть)
 - [x] 5.2 README / doctor-gui / troubleshooting
-- [ ] 5.3 QEMU OTA (+ опц. FB) — отдельная сессия
+- [x] 5.3 QEMU OTA (+ опц. FB) — отдельная сессия

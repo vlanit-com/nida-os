@@ -60,6 +60,14 @@ ls /var/lib/nida/atc-password-broken 2>/dev/null
 консоль MikoPBX (`podman exec -it mikopbx /etc/rc/console_menu`).
 Регрессионная проверка: `reboot-api-login` в тест-агенте.
 
+Пароль веб-админа не должен читаться обычным пользователем из
+`/var/spool/mikopbx` и не должен находиться поиском по журналу
+(issue #88). Права закрывает `/opt/nida/nida-lock-atc-data.sh`.
+Проверки: `atc-db-not-public`, `atc-password-not-in-journal`.
+
+Архив для поддержки: `sudo nida-debug`. В архиве нет паролей и ключей.
+Путь файла печатается в конце. Облако не используется.
+
 
 - `systemctl status mikopbx` — служба Quadlet; генератор:
   `systemctl cat mikopbx.service`.

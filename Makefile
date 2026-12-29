@@ -1,6 +1,6 @@
 # Nida OS — сборка установочного ISO
 
-.PHONY: all iso iso-alpine image test clean help check unit
+.PHONY: all iso iso-alpine image test clean clean-old clean-tests help check unit
 
 all: iso
 
@@ -26,8 +26,10 @@ test: check
 
 # QEMU install для Alpine ISO (если dist/*alpine*.iso есть)
 test-alpine: check
-	@ISO=$$(ls -1 dist/Nida-OS-*-alpine-amd64.iso 2>/dev/null | tail -1); \
-	  test -n "$$ISO" || { echo "нет Alpine ISO — make iso-alpine"; exit 1; }; \
+	@VER=$$(sed -n 's/^  version: //p' config/build.yaml | head -1 | tr -d '"'); \
+	  ISO="dist/Nida-OS-$$VER-alpine-amd64.iso"; \
+	  [ -f "$$ISO" ] || ISO=$$(ls -1v dist/Nida-OS-*-alpine-amd64.iso 2>/dev/null | tail -1); \
+	  test -f "$$ISO" || { echo "нет Alpine ISO — make iso-alpine"; exit 1; }; \
 	  NIDA_TEST_ISO="$$ISO" bash scripts/test-qemu.sh install
 
 check:
@@ -42,6 +44,10 @@ unit:
 clean:
 	rm -rf build/rootfs build/live build/iso-staging build/initramfs
 	rm -f build/*.log dist/*.iso dist/*.sha256
+
+# После успешной проверки: ISO прошлых версий. Текущая версия и payload остаются.
+clean-old:
+	bash scripts/clean-old-versions.sh
 
 # чистка тестовых прогонов (оставляет 3 последних dated; KEEP_RUNS=N для Override).
 # alpine-walk_* / walk-theme_* / walk_* — shot-скрипты, не матчят 2* → удаляем все.
@@ -60,6 +66,7 @@ help:
 	@echo "  make test        — тесты в QEMU/KVM (scripts/test-qemu.sh)"
 	@echo "  make test-alpine — QEMU install для Alpine ISO"
 	@echo "  make clean       — очистка сборочных каталогов (не трогает payload и tools)"
+	@echo "  make clean-old   — после проверки: убрать ISO прошлых версий, текущую оставить"
 	@echo ""
 	@echo "Ключевые артефакты:"
 	@echo "  build/payload/mikopbx.tar.zst — контейнерный образ MikoPBX"

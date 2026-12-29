@@ -10,9 +10,9 @@
 
 - Профиль `installer/branding/nida` + light GUI (installer/doctor/update).
 - GRUB/Plymouth: dark wordmark + зелёный акцент; тема `nida`.
-- Полный rename: `nida-*` → `nida-*`, `/opt|/usr/share|/etc|/run/nida` →
-  `/…/nida`, `NIDA_*` → `NIDA_*` (compat `NIDA_BRANDING` один релиз;
-  disk labels: писать `NIDA_*`, читать и `NIDA_*`).
+- Полный rename: `vlanit-*` → `nida-*`, `/opt|/usr/share|/etc|/run/vlanit` →
+  `/…/nida`, `VLANIT_*` → `NIDA_*` (compat `VLANIT_BRANDING` один релиз;
+  disk labels: писать `NIDA_OS`/`NIDA_EFI`, читать и `VLANIT_PBX_OS`/`VLANIT_EFI`).
 - ISO `Nida-OS-*.iso`; os-release/MOTD/units под Nida.
 - Docs/wiki URLs → `github.com/vlanit-com/nida-os`; as-built + shots.
 - Verify: `make iso` + `make iso-alpine` + `regress-full` на обоих треках.
@@ -25,7 +25,7 @@
 
 ### Modified Capabilities
 - `gui-installer`: профиль брендинга `nida`, env `NIDA_BRANDING`
-  (+ compat `NIDA_BRANDING`), product_name «Nida OS».
+  (+ compat `VLANIT_BRANDING`), product_name «Nida OS».
 - `alpine-track`: пути `/opt/nida`, бинарники `nida-*`, маркеры
   `NIDA_TEST`/`NIDA_OTA`/`NIDA_BAK`, labels `NIDA_OS` (+ compat).
 

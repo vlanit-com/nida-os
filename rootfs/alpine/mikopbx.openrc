@@ -47,7 +47,8 @@ _env_args() {
 }
 
 start_pre() {
-    checkpath -d -m 0755 /var/spool/mikopbx/cf /var/spool/mikopbx/storage
+    checkpath -d -m 0700 /var/spool/mikopbx/cf /var/spool/mikopbx/storage
+    [ -x /opt/nida/nida-lock-atc-data.sh ] && /opt/nida/nida-lock-atc-data.sh || true
     checkpath -d -m 0755 /var/lib/nida
     if [ ! -f /var/lib/nida/dockerenv ]; then
         : >/var/lib/nida/dockerenv
@@ -77,6 +78,7 @@ start() {
         -v /etc/localtime:/etc/localtime:ro \
         $(_env_args) \
         --secret=atc-admin-password,type=env,target=WEB_ADMIN_PASSWORD \
+        --log-driver k8s-file --log-opt max-size=10m \
         "$IMAGE_REF"
     eend $?
 }

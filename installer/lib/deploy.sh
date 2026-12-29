@@ -268,8 +268,8 @@ configure_target_mikopbx() {
             printf 'TZ=%s\n' "$tz"
             printf 'PBX_TIMEZONE=%s\n' "$tz"
             printf 'SSH_PORT=23\n'
-            printf 'ID_WWW_USER=1001\n'
-            printf 'ID_WWW_GROUP=1001\n'
+            printf 'ID_WWW_USER=1011\n'
+            printf 'ID_WWW_GROUP=1011\n'
         } >"$envf"
         chmod 600 "$envf"
         [ -x "$SYS_MNT/etc/init.d/mikopbx" ] || die "$(nida_msg die.mikopbx_openrc)"

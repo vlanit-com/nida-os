@@ -23,7 +23,7 @@ CHECK_GROUPS=(
     "network:networking-active network-address dns-resolve wireguard-active wireguard-handshake"
     "firewall:nft-active nft-policy-drop nft-no-testnet nft-localhost-root-only ports-listening"
     "ssh:ssh-host-keys ssh-service-active security-root-ssh-denied security-fail2ban bin-login-present"
-    "mikopbx:openrc-mikopbx mikopbx-service-active mikopbx-image-version mikopbx-cf-nonempty atc-ssh-port-23 atc-password-nonempty atc-secret-exists atc-env-in-container mikopbx-webui mikopbx-api-login"
+    "mikopbx:openrc-mikopbx mikopbx-service-active mikopbx-image-version mikopbx-cf-nonempty atc-ssh-port-23 atc-password-nonempty atc-secret-exists atc-env-in-container atc-db-not-public atc-password-not-in-journal mikopbx-webui mikopbx-api-login"
     "updates:apk-upgradable pre-update-snapshot mikopbx-image-pin ota-package-present ota-last-result"
     "portal:onboard-client onboard-secrets onboard-tunnel"
 )
@@ -34,7 +34,7 @@ CHECK_GROUPS=(
     "network:networkd-active network-address dns-resolve wireguard-active wireguard-handshake"
     "firewall:nft-active nft-policy-drop nft-no-testnet nft-localhost-root-only ports-listening"
     "ssh:ssh-host-keys ssh-service-active security-root-ssh-denied security-fail2ban bin-login-present"
-    "mikopbx:quadlet-service mikopbx-service-active mikopbx-image-version mikopbx-cf-nonempty atc-ssh-port-23 atc-password-nonempty atc-secret-exists atc-no-plaintext-in-quadlet atc-env-in-container atc-stop-timeout pids-limit mikopbx-webui mikopbx-api-login"
+    "mikopbx:quadlet-service mikopbx-service-active mikopbx-image-version mikopbx-cf-nonempty atc-ssh-port-23 atc-password-nonempty atc-secret-exists atc-no-plaintext-in-quadlet atc-env-in-container atc-db-not-public atc-password-not-in-journal atc-stop-timeout pids-limit mikopbx-webui mikopbx-api-login"
     "logs:journal-persistent journal-last-boot"
     "updates:apt-upgradable pre-update-snapshot mikopbx-image-pin ota-package-present ota-last-result"
     "portal:onboard-client onboard-secrets onboard-tunnel"
@@ -456,6 +456,52 @@ hint_atc-no-plaintext-in-quadlet() { echo "пароль должен быть в
 desc_atc-env-in-container() { echo "env мастера дошли до контейнера"; }
 check_atc-env-in-container() { podman exec mikopbx sh -c 'env | grep -q ^WEB_ADMIN_PASSWORD=' 2>/dev/null; }
 hint_atc-env-in-container() { echo "блок NIDA-ENV должен быть в [Container] quadlet"; }
+
+desc_atc-db-not-public() { echo "база АТС недоступна обычному пользователю"; }
+check_atc-db-not-public() {
+    local db mode
+    [ -d /var/spool/mikopbx/cf ] || return 2
+    db="$(find /var/spool/mikopbx/cf -name 'mikopbx.db' 2>/dev/null | head -1)"
+    [ -n "$db" ] || return 2
+    [ "$(stat -c %a /var/spool/mikopbx)" = "700" ] || return 1
+    [ "$(stat -c %a /var/spool/mikopbx/cf)" = "700" ] || return 1
+    mode="$(stat -c %a "$db")"
+    case "$mode" in
+        *[4567][0-7]|*[0-7][4567]) return 1 ;;
+    esac
+    if id nobody >/dev/null 2>&1; then
+        if command -v runuser >/dev/null 2>&1; then
+            runuser -u nobody -- test -r "$db" 2>/dev/null && return 1
+        elif command -v su >/dev/null 2>&1; then
+            su -s /bin/sh nobody -c "test -r '$db'" 2>/dev/null && return 1
+        fi
+    fi
+    return 0
+}
+hint_atc-db-not-public() { echo "/opt/nida/nida-lock-atc-data.sh; ls -ld /var/spool/mikopbx /var/spool/mikopbx/cf"; }
+
+desc_atc-password-not-in-journal() { echo "пароль веб-админа не находится поиском по журналу"; }
+check_atc-password-not-in-journal() {
+    local pw="" blob=""
+    [ -s /etc/nida/atc-admin-password ] || return 2
+    pw="$(cat /etc/nida/atc-admin-password)"
+    [ -n "$pw" ] || return 2
+    if command -v journalctl >/dev/null 2>&1; then
+        blob="$(journalctl -b --no-pager 2>/dev/null || true)"
+        blob="$blob
+$(journalctl -b -1 --no-pager 2>/dev/null || true)"
+    elif [ -f /var/log/messages ]; then
+        blob="$(cat /var/log/messages 2>/dev/null || true)"
+    else
+        return 2
+    fi
+    # Без printf|grep -q: под pipefail SIGPIPE на раннем совпадении маскирует результат.
+    case "$blob" in
+        *"$pw"*) return 1 ;;
+    esac
+    return 0
+}
+hint_atc-password-not-in-journal() { echo "журнал не должен содержать пароль АТС; journalctl -b | grep -F"; }
 
 desc_atc-stop-timeout() { echo "лимит остановки контейнера из настройки"; }
 check_atc-stop-timeout() {
