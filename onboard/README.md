@@ -22,6 +22,10 @@ nida-onboard unskip                                # clear the skip marker
 `NIDA_ONBOARD_LANG=ru` draws the enrol screen in Russian. Day-2 reads the
 portal interval from `doc.agent.poll_interval_seconds`. After the pack
 arrives, `portal-signing-keys.json` is written next to `state.json`.
+Portal key pin is optional: with a pinned key the signature is checked;
+with no key the document is accepted on the box token. Create
+`/etc/nida/onboard/portal-key-required` or set `NIDA_PORTAL_KEY_REQUIRED=1`
+to reject documents when no key is pinned.
 
 MAC: default-route NIC with a MAC, else the next default route, else the
 first UP non-loopback NIC. On a terminal with several UP NICs, `mac` and

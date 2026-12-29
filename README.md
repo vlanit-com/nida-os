@@ -155,6 +155,22 @@ Alpine: группа `wheel` и `/etc/sudoers.d/wheel`.
 **Журналы.** systemd-journald: `Storage=persistent`, `/var/log/journal`
 (subvolume `@var_log`), лимит `SystemMaxUse=200M` — журналы переживают перезагрузку.
 Журналы OTA/бэкапа: `/var/log/nida-update.log`, `/var/log/nida-backup.log`.
+Пароль веб-админа АТС в журнал не пишется. Проверка:
+`atc-password-not-in-journal`. Спека: `docs/specs/atc-db-permissions.md`.
+
+**Данные АТС.** Каталоги `/var/spool/mikopbx`, `cf`, `storage` — режим
+`0700`, владелец — `www` контейнера (uid/gid 1011:1011, он же в quadlet
+`ID_WWW_USER/GROUP`). База `mikopbx.db*` без битов group/other; владелец
+и права остальных файлов не меняются. stdout контейнера пишется драйвером
+`k8s-file` в `ctr.log` внутри root-only хранилища Podman (лимит 10 МБ), а не
+в journald — баннер MikoPBX печатает `CloudInstanceId` открытым текстом.
+Проверки: `atc-db-not-public`, `atc-password-not-in-journal`.
+Спека: `docs/specs/atc-db-permissions.md`.
+
+**Архив поддержки.** `sudo nida-debug` пишет `.tar.gz` в `/var/tmp`
+и печатает путь. В архиве нет паролей, приватных ключей WG, токенов и
+sealed-блобов. В облако не отправляется. Проверка: `nida-debug-no-secrets`.
+Спека: `docs/specs/nida-debug.md`.
 
 **Контейнер АТС (quadlet).** `PidsLimit=4096`, `TimeoutStopSec=120`,
 `Restart=always`; сеть host + `NET_ADMIN`; конфигурационный файл — права `0600`
@@ -239,19 +255,20 @@ bash scripts/sign-release.sh   # dist/*.iso.sha256 -> .asc
 # с подписанными контрольными суммами (идея #11, см. ниже «Правило релизов»)
 
 # запись на USB (требует root, ДЕСТРУКТИВНО)
-sudo bash scripts/write-usb.sh dist/Nida-OS-1.4.12-amd64.iso /dev/sdX
+sudo bash scripts/write-usb.sh dist/Nida-OS-1.4.13-amd64.iso /dev/sdX
 # другие способы (dd, GNOME Disks, KDE ISO Image Writer, Rufus, balenaEtcher,
 # macOS dd, Ventoy) — docs/installation.md, раздел «Создание загрузочной флэшки»
 
 make clean          # очистка build/{rootfs,live,iso-staging}, dist
+make clean-old      # после проверки: ISO прошлых версий, текущую оставить
 ```
 
 ## Артефакты
 
 | Путь | Назначение |
 |---|---|
-| `dist/Nida-OS-1.4.12-amd64.iso` | итоговый загрузочный ISO (UEFI) |
-| `dist/Nida-OS-1.4.12-amd64.iso.sha256` | контрольная сумма |
+| `dist/Nida-OS-1.4.13-amd64.iso` | итоговый загрузочный ISO (UEFI) |
+| `dist/Nida-OS-1.4.13-amd64.iso.sha256` | контрольная сумма |
 | `build/payload/mikopbx-*.tar.zst` | экспортированный образ MikoPBX (+sha256) |
 | `build/payload/golden.tar.zst` | Golden Image устанавливаемой системы |
 | `build/logs/` | журналы шагов сборки |

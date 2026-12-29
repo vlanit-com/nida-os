@@ -28,6 +28,7 @@ iproute2 iputils-ping ethtool pciutils usbutils smartmontools nvme-cli dmidecode
 iptables nftables
 wireguard-tools
 tpm2-tools tpm-udev
+qrencode
 logrotate
 unattended-upgrades fail2ban
 plymouth plymouth-themes
@@ -144,6 +145,10 @@ install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-doctor" \
     "$ROOTFS/usr/local/sbin/nida-doctor"
 install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-doctor-gui" \
     "$ROOTFS/usr/local/sbin/nida-doctor-gui"
+install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-debug" \
+    "$ROOTFS/usr/local/sbin/nida-debug"
+install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-lock-atc-data.sh" \
+    "$ROOTFS/opt/nida/nida-lock-atc-data.sh"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/lib-checks.sh" \
     "$ROOTFS/opt/nida/lib/checks.sh"
 # периодический doctor по таймеру (issue #87): каждые 5 минут, только установленная система
@@ -246,7 +251,17 @@ install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-onboard-bootstrap.service" \
     "$ROOTFS/etc/systemd/system/nida-onboard-bootstrap.service"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-onboard-day2.service" \
     "$ROOTFS/etc/systemd/system/nida-onboard-day2.service"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/wg-quick@wg-box.service.d/10-nida.conf" \
+    "$ROOTFS/etc/systemd/system/wg-quick@wg-box.service.d/10-nida.conf"
 install -d -m 0700 "$ROOTFS/etc/nida/onboard"
+# публичный ключ подписи портала. Нет файла — привязка необязательна.
+# Вернуть жёсткую проверку: файл /etc/nida/onboard/portal-key-required
+if [ -s "$PROJECT_ROOT/config/portal-signing-keys.json" ]; then
+    install -D -m 0644 "$PROJECT_ROOT/config/portal-signing-keys.json" \
+        "$ROOTFS/usr/share/nida/portal-signing-keys.json"
+else
+    echo "WARN: нет config/portal-signing-keys.json: day-2 не проверяет подпись, пока нет ключа" >&2
+fi
 
 # first-boot служба
 install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-firstboot.service" \

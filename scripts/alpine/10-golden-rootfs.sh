@@ -40,7 +40,7 @@ apk add --no-cache \
     linux-lts linux-firmware-none mkinitfs \
     grub grub-efi efibootmgr \
     lvm2 btrfs-progs e2fsprogs dosfstools sgdisk util-linux blkid \
-    wireguard-tools nftables iptables tpm2-tools \
+    wireguard-tools nftables iptables tpm2-tools libqrencode-tools \
     podman crun conmon fuse-overlayfs iptables ip6tables \
     openssh-server openssh-client sudo shadow \
     bash curl ca-certificates jq zstd gpgv \
@@ -120,6 +120,7 @@ install -D -m 0755 "$P/rootfs/alpine/nida-firstboot.openrc" "$R/etc/init.d/nida-
 install -D -m 0755 "$P/rootfs/alpine/nida-atc-secret.openrc" "$R/etc/init.d/nida-atc-secret"
 install -D -m 0755 "$P/rootfs/alpine/nida-atc-password-heal.openrc" "$R/etc/init.d/nida-atc-password-heal"
 install -D -m 0755 "$P/rootfs/alpine/nida-onboard-connect.openrc" "$R/etc/init.d/nida-onboard-connect"
+install -D -m 0755 "$P/rootfs/alpine/nida-onboard-connect-run" "$R/opt/nida/nida-onboard-connect-run"
 install -D -m 0755 "$P/rootfs/alpine/nida-onboard-bootstrap.openrc" "$R/etc/init.d/nida-onboard-bootstrap"
 install -D -m 0755 "$P/rootfs/alpine/nida-onboard-day2.openrc" "$R/etc/init.d/nida-onboard-day2"
 [ -x "$P/onboard/bin/nida-onboard-musl" ] || {
@@ -127,6 +128,11 @@ install -D -m 0755 "$P/rootfs/alpine/nida-onboard-day2.openrc" "$R/etc/init.d/ni
   exit 1
 }
 install -D -m 0755 "$P/onboard/bin/nida-onboard-musl" "$R/opt/nida/nida-onboard"
+if [ -s "$P/config/portal-signing-keys.json" ]; then
+  install -D -m 0644 "$P/config/portal-signing-keys.json" "$R/usr/share/nida/portal-signing-keys.json"
+else
+  echo "WARN: нет config/portal-signing-keys.json: day-2 не проверяет подпись, пока нет ключа" >&2
+fi
 install -d -m 0755 "$R/usr/local/sbin"
 ln -sfn /opt/nida/nida-onboard "$R/usr/local/sbin/nida-onboard"
 install -D -m 0755 "$P/rootfs/alpine/nida-test-agent.openrc" "$R/etc/init.d/nida-test-agent"
@@ -176,6 +182,8 @@ install -D -m 0755 "$P/rootfs/nida-doctor-scheduled.sh" "$R/usr/local/sbin/nida-
 ln -sf /etc/init.d/crond "$R/etc/runlevels/default/crond"
 install -D -m 0644 "$P/rootfs/alpine/nida-crontab-root" "$R/etc/crontabs/root"
 install -D -m 0755 "$P/rootfs/nida-doctor-gui" "$R/usr/local/sbin/nida-doctor-gui"
+install -D -m 0755 "$P/rootfs/nida-debug" "$R/usr/local/sbin/nida-debug"
+install -D -m 0755 "$P/rootfs/nida-lock-atc-data.sh" "$R/opt/nida/nida-lock-atc-data.sh"
 install -D -m 0644 "$P/rootfs/lib-checks.sh" "$R/opt/nida/lib/checks.sh"
 # doctor GUI (#56) + OTA GUI (#58): ассеты как на Debian; runtime netsurf-fb — follow-up
 install -d -m 0755 "$R/opt/nida/doctor/static" "$R/opt/nida/doctor/templates"
@@ -193,7 +201,8 @@ install -D -m 0644 "$P/update/gui/static/style.css" "$R/opt/nida/update/static/s
   install -D -m 0644 "$P/installer/branding/default/logo.png" "$R/opt/nida/update/static/logo.png" || true
 install -D -m 0644 "$P/rootfs/etc-nida-release.pub" "$R/etc/nida/release.pub"
 install -D -m 0644 "$P/rootfs/etc-nida-update.conf" "$R/etc/nida/update.conf"
-install -d -m 0755 "$R/var/lib/nida" "$R/var/spool/mikopbx/cf" "$R/var/spool/mikopbx/storage"
+install -d -m 0755 "$R/var/lib/nida"
+install -d -m 0700 "$R/var/spool/mikopbx" "$R/var/spool/mikopbx/cf" "$R/var/spool/mikopbx/storage"
 : >"$R/var/lib/nida/dockerenv"
 : >"$R/etc/nida/mikopbx.env"
 chmod 600 "$R/etc/nida/mikopbx.env"
@@ -226,9 +235,12 @@ test -x "$R/usr/local/sbin/nida-doctor"
 test -x "$R/usr/local/sbin/nida-doctor-scheduled"
 test -f "$R/etc/crontabs/root" && grep -q nida-doctor-scheduled "$R/etc/crontabs/root"
 test -e "$R/etc/runlevels/default/crond"
+test -x "$R/usr/local/sbin/nida-debug"
+test -x "$R/opt/nida/nida-lock-atc-data.sh"
 test -x "$R/opt/nida/nida-onboard"
 test "$(readlink "$R/usr/local/sbin/nida-onboard")" = /opt/nida/nida-onboard
 test -x "$R/etc/init.d/nida-onboard-connect"
+test -x "$R/opt/nida/nida-onboard-connect-run"
 test -x "$R/etc/init.d/nida-onboard-bootstrap"
 test -x "$R/etc/init.d/nida-onboard-day2"
 test ! -e "$R/.dockerenv"
