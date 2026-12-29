@@ -271,4 +271,12 @@ for f in "$WRAPPER" "$AG" "$G" "$ROOT/scripts/alpine/10-golden-rootfs.sh" "$ROOT
     bash -n "$f" || bad "bash -n $f"
 done
 
+# Sanity-проверки OpenRC runlevel симлинков должны работать снаружи chroot.
+grep -q 'test -L "$R/etc/runlevels/default/crond"' "$ROOT/scripts/alpine/10-golden-rootfs.sh" \
+    && ok "sanity crond symlink через test -L" || bad "sanity crond без test -L"
+grep -q 'test -f "$R/etc/init.d/crond"' "$ROOT/scripts/alpine/10-golden-rootfs.sh" \
+    && ok "sanity цели crond внутри rootfs" || bad "нет проверки цели crond"
+! grep -q 'test -e "$R/etc/runlevels/' "$ROOT/scripts/alpine/10-golden-rootfs.sh" \
+    && ok "нет test -e на абсолютные runlevel симлинки" || bad "test -e на runlevel ломает chroot"
+
 exit $fail
