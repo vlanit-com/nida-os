@@ -128,7 +128,7 @@ shot "10-gauge-early"
 sleep 40; shot "11-gauge-mid"
 for i in $(seq 1 50); do
     sleep 30
-    if grep -qE 'NIDA_INSTALL_DONE|Installation complete|Установка завершена' "$TESTDIR/serial.log" 2>/dev/null; then
+    if grep -qE 'NIDA_INSTALL_DONE|Installation complete|Установка завершена|100% Готово' "$TESTDIR/serial.log" 2>/dev/null; then
         break
     fi
     if (( i % 4 == 0 )); then shot "12-gauge-progress" || true; fi

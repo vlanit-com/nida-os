@@ -67,9 +67,10 @@ if [ -f /live/etc/inittab ] && ! grep -q ttyS0 /live/etc/inittab; then
 fi
 # tty1 = installer (не getty) — как Debian TTYPath=/dev/tty1
 sed -i "s|^tty1::|#tty1::|" /live/etc/inittab 2>/dev/null || true
-# dialog + UTF-8 кириллица: UniCyr (не Cyr_a*/CP866 → тофу).
-# GRUB Alpine: fbcon=nodefer (50-iso.sh при NIDA_ISO_SUFFIX=*alpine*) —
-# иначе deferred fbcon → setfont rc=71, глифы = □.
+# dialog + UTF-8 кириллица: Terminus из пакета terminus-font самого Alpine
+# (детерминированно есть и в чистом CI без Debian golden), fallback UniCyr.
+# Не Cyr_a*/CP866 → тофу. GRUB Alpine: fbcon=nodefer — иначе deferred fbcon
+# → setfont rc=71. Локаль выбирает nida_lang_apply с fallback на C.UTF-8.
 cat >/live/etc/local.d/nida-installer.start <<EOF
 #!/bin/sh
 if grep -qw nida.live /proc/cmdline 2>/dev/null || grep -qw boot=live /proc/cmdline 2>/dev/null; then
@@ -82,9 +83,13 @@ if grep -qw nida.live /proc/cmdline 2>/dev/null || grep -qw boot=live /proc/cmdl
   while [ ! -c /dev/tty1 ] && [ "\$i" -lt 50 ]; do sleep 0.1; i=\$((i+1)); done
   # разбудить VT, затем UTF-8 шрифт (Cyr_a* = CP866 → тофу)
   printf "\\n" >/dev/tty1 2>/dev/null || true
-  FONT=/usr/share/consolefonts/UniCyr_8x16.psf.gz
-  [ -f "\$FONT" ] || FONT=/usr/share/consolefonts/UniCyrExt_8x16.psf.gz
-  setfont -C /dev/tty1 "\$FONT" || true
+  FONT=
+  for f in /usr/share/consolefonts/ter-v16n.psf.gz \
+           /usr/share/consolefonts/UniCyr_8x16.psf.gz \
+           /usr/share/consolefonts/UniCyrExt_8x16.psf.gz; do
+    [ -f "\$f" ] && FONT="\$f" && break
+  done
+  [ -n "\$FONT" ] && setfont -C /dev/tty1 "\$FONT" || true
   kbd_mode -u -C /dev/tty1 2>/dev/null || true
   exec >/dev/tty1 2>&1 </dev/tty1
   exec /opt/nida/installer/nida-installer
