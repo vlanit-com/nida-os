@@ -27,6 +27,10 @@ pub trait StepExecutor {
     fn apply_agent(&mut self, agent: &PackAgent, node_key: &str) -> Result<(), String>;
     fn start(&mut self, pack: &BootstrapPack) -> Result<(), String>;
     fn self_check(&mut self, pack: &BootstrapPack) -> Result<(), String>;
+    /// The tunnel alone. OpenRC lets a start of day2 out of bootstrap wait for bootstrap itself.
+    fn start_tunnel(&mut self, _wg: &PackWireguard) -> Result<(), String> { Ok(()) }
+    /// Only the new path needs it, when the portal takes a connection back.
+    fn stop_wireguard(&mut self, _wg: &PackWireguard) -> Result<(), String> { Ok(()) }
 }
 
 /// Enforce the spec order regardless of pack claims; stop on first failure.
@@ -401,6 +405,18 @@ impl StepExecutor for SystemStepExecutor {
             }
         }
         Err("wireguard handshake is 0".into())
+    }
+    fn start_tunnel(&mut self, wg: &PackWireguard) -> Result<(), String> {
+        pack_iface_is_wg_box(wg)?;
+        start_unit(&wg_unit(wg))
+    }
+    fn stop_wireguard(&mut self, wg: &PackWireguard) -> Result<(), String> {
+        pack_iface_is_wg_box(wg)?;
+        let unit = wg_unit(wg);
+        if host_uses_openrc() {
+            return run("rc-service", &[unit.as_str(), "stop"]);
+        }
+        run("systemctl", &["stop", unit.as_str()])
     }
 }
 

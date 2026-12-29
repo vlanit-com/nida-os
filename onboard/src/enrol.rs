@@ -178,7 +178,7 @@ mod tests {
     #[test]
     fn retry_reuses_stable_request_id() {
         let t = FakeTransport::new(vec![
-            Ok(crate::transport::Reply { status: 503, body: "paused".into() }),
+            Ok(crate::transport::Reply { status: 503, body: "paused".into(), retry_after: None }),
             Err(TransportError("conn reset".into())),
             FakeTransport::ok_json(200, OK),
         ]);

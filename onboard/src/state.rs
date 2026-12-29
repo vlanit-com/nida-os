@@ -98,17 +98,8 @@ impl OnboardState {
             use std::os::unix::fs::PermissionsExt;
             let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
         }
-        let tmp = dir.join("state.json.tmp");
         let body = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        std::fs::write(&tmp, body).map_err(|e| format!("write {}: {e}", tmp.display()))?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
-        }
-        std::fs::rename(&tmp, Self::file(dir))
-            .map_err(|e| format!("rename state: {e}"))?;
-        Ok(())
+        crate::disk::write_durable(&Self::file(dir), body.as_bytes())
     }
 
     pub fn seal_secrets(&self, dir: &Path, tpm: &dyn Tpm) -> Result<(), String> {

@@ -8,6 +8,8 @@ use std::time::Duration;
 pub struct Reply {
     pub status: u16,
     pub body: String,
+    /// `Retry-After` in seconds, when the server sent one.
+    pub retry_after: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -37,17 +39,15 @@ impl UreqTransport {
     pub fn new(timeout: Duration) -> Self {
         Self { agent: ureq::AgentBuilder::new().timeout(timeout).build() }
     }
+    fn reply(resp: ureq::Response) -> Reply {
+        let status = resp.status();
+        let retry_after = resp.header("Retry-After").and_then(|s| s.trim().parse().ok());
+        let body = resp.into_string().unwrap_or_default();
+        Reply { status, body, retry_after }
+    }
     fn handle(res: Result<ureq::Response, ureq::Error>) -> Result<Reply, TransportError> {
         match res {
-            Ok(resp) => {
-                let status = resp.status();
-                let body = resp.into_string().unwrap_or_default();
-                Ok(Reply { status, body })
-            }
-            Err(ureq::Error::Status(code, resp)) => {
-                let body = resp.into_string().unwrap_or_default();
-                Ok(Reply { status: code, body })
-            }
+            Ok(resp) | Err(ureq::Error::Status(_, resp)) => Ok(Self::reply(resp)),
             Err(e) => Err(TransportError(e.to_string())),
         }
     }
@@ -94,7 +94,10 @@ pub mod fakes {
             Self { replies: RefCell::new(replies.into()), requests: RefCell::new(Vec::new()) }
         }
         pub fn ok_json(status: u16, body: &str) -> Result<Reply, TransportError> {
-            Ok(Reply { status, body: body.to_string() })
+            Ok(Reply { status, body: body.to_string(), retry_after: None })
+        }
+        pub fn told_to_wait(status: u16, body: &str, secs: u64) -> Result<Reply, TransportError> {
+            Ok(Reply { status, body: body.to_string(), retry_after: Some(secs) })
         }
         fn next(&self, method: &'static str, url: &str, bearer: Option<&str>, body: Option<Value>) -> Result<Reply, TransportError> {
             self.requests.borrow_mut().push(Recorded {
