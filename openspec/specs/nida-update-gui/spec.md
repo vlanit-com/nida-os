@@ -1,9 +1,8 @@
 # nida-update-gui Specification
 
 ## Purpose
-HTML GUI обновления АТС (`nida-update --gui`) на loopback и netsurf-fb с подтверждением YES, fallback на CLI и проверками пакета; CLI без регрессии.
 
-TBD - created by archiving change nida-update-gui. Update Purpose after archive.
+HTML GUI обновления АТС (`nida-update --gui`) на loopback и netsurf-fb с подтверждением YES, fallback на CLI и проверками пакета; CLI без регрессии.
 
 ## Requirements
 

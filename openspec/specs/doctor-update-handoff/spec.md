@@ -1,9 +1,8 @@
 # doctor-update-handoff Specification
 
 ## Purpose
-Handoff из `nida-doctor` (CLI/GUI) в `nida-update` для OTA обновления АТС: doctor показывает статус/наличие пакета и запускает updater, но сам не применяет пакет и не шлёт авто-YES.
 
-TBD - created by archiving change nida-update-gui. Update Purpose after archive.
+Handoff из `nida-doctor` (CLI/GUI) в `nida-update` для OTA обновления АТС: doctor показывает статус/наличие пакета и запускает updater, но сам не применяет пакет и не шлёт авто-YES.
 
 ## Requirements
 
