@@ -22,7 +22,7 @@ be referred to as **Nida Edge** (or «edge»). ISO filename MUST match
 Host tools MUST be installed as `nida-*` (installer, doctor, update,
 snapshot, backup, rollback, probe, init, test-agent, firstboot). Runtime
 trees MUST use `/opt/nida`, `/usr/share/nida`, `/etc/nida`, `/run/nida`,
-`/var/lib/nida`. Leftover `nida-*` command symlinks MUST NOT ship
+`/var/lib/nida`. Leftover `vlanit-*` command symlinks MUST NOT ship
 except documented one-release disk-label/env compat.
 
 #### Scenario: Installer binary path
@@ -34,22 +34,22 @@ except documented one-release disk-label/env compat.
 ### Requirement: Branding env NIDA_BRANDING
 
 Active GUI branding profile MUST be selected by `NIDA_BRANDING`. For one
-release, if `NIDA_BRANDING` is unset, `NIDA_BRANDING` MAY be read as
+release, if `NIDA_BRANDING` is unset, `VLANIT_BRANDING` MAY be read as
 fallback. Default profile MUST be `nida` (or a profile that presents
 Nida dark tokens).
 
 
 #### Scenario: Compat branding env
 
-- **WHEN** only `NIDA_BRANDING=nida` is set and `NIDA_BRANDING` is unset
+- **WHEN** only `VLANIT_BRANDING=nida` is set and `NIDA_BRANDING` is unset
 - **THEN** the GUI loads the `nida` profile
 
 ### Requirement: Disk and ISO volume labels
 
 New installations MUST write GPT/FAT labels `NIDA_OS` (ISO volume),
 `NIDA_EFI` (ESP), `NIDA-ESPB` (mirror ESP). Live init, installer, and
-test agent MUST accept previous labels `NIDA_OS`, `NIDA_EFI`,
-`NIDA-ESPB` for one release when reading existing media.
+test agent MUST accept previous labels `VLANIT_PBX_OS` (ISO), `VLANIT_EFI`
+(ESP) and `VLANIT-ESPB` (mirror ESP) for one release when reading media.
 
 #### Scenario: New install writes Nida labels
 
@@ -59,7 +59,7 @@ test agent MUST accept previous labels `NIDA_OS`, `NIDA_EFI`,
 #### Scenario: Old ISO label still mounts
 
 - **WHEN** live init searches for the install payload volume
-- **THEN** it finds a volume labeled `NIDA_OS` or `NIDA_OS`
+- **THEN** it finds a volume labeled `NIDA_OS` or `VLANIT_PBX_OS`
 
 ### Requirement: QEMU / test markers
 

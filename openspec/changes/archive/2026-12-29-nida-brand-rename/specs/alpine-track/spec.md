@@ -25,21 +25,22 @@ the Debian track.
 - **THEN** checks that assume apt/`unattended-upgrades` do not FAIL solely
   because the host is Alpine; apk-oriented checks apply instead
 
-### Requirement: OpenRC QEMU test services use NIDA markers
+### Requirement: Update and backup tools follow OpenRC
 On an Alpine-track host, `nida-update`, `nida-rollback`, and `nida-backup`
 SHALL restart or stop the MikoPBX service through OpenRC. They SHALL NOT
 invoke apt or systemd. QEMU scenarios that set `NIDA_TEST=ota` or
 `NIDA_TEST=backup` SHALL run the corresponding test program and print
-their result marker (`NIDA_OTA` / `NIDA_BAK`) on the serial console.
+their result marker (`NIDA_OTA` / `NIDA_BAK`, compat чтения старых
+`VLANIT_*` маркеров не требуется для новых сценариев) on the serial console.
 
-#### Scenario: OTA test marker
-- **WHEN** an Alpine-track system installed with `NIDA_TEST=ota` boots
-  with the signed update package available
-- **THEN** the serial log contains `NIDA_OTA: OTA_TEST_PASS` or an
-  explicit `NIDA_OTA` failure line
+#### Scenario: OTA test marker on Alpine
+- **WHEN** an Alpine-track system installed with `NIDA_TEST=ota` boots with the signed update package available
+- **THEN** the serial log contains `NIDA_OTA: OTA_TEST_PASS` or an explicit `NIDA_OTA` failure line, and the run does not stay silent because no test service started
 
-#### Scenario: Backup test marker
-- **WHEN** an Alpine-track system installed with `NIDA_TEST=backup` boots
-  with the backup USB attached
-- **THEN** the serial log contains `NIDA_BAK: BACKUP_TEST_PASS` or an
-  explicit `NIDA_BAK` failure line
+#### Scenario: Backup test marker on Alpine
+- **WHEN** an Alpine-track system installed with `NIDA_TEST=backup` boots with the backup USB attached
+- **THEN** the serial log contains `NIDA_BAK: BACKUP_TEST_PASS` or an explicit `NIDA_BAK` failure line
+
+#### Scenario: Update does not call apt
+- **WHEN** `nida-update` applies a signed ATC package on Alpine
+- **THEN** it does not run apt and it restarts the ATC service with OpenRC

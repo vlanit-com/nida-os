@@ -250,6 +250,7 @@ sudo bash scripts/write-usb.sh dist/Nida-OS-1.4.13-amd64.iso /dev/sdX
 # macOS dd, Ventoy) — docs/installation.md, раздел «Создание загрузочной флэшки»
 
 make clean          # очистка build/{rootfs,live,iso-staging}, dist
+make clean-old      # после проверки: ISO прошлых версий, текущую оставить
 ```
 
 ## Артефакты
