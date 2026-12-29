@@ -164,6 +164,47 @@ run_sched
 grep -q 'RECOVERED doctor-json:' "$LOGGER_OUT" && ok "восстановление после сбоя doctor залогировано" \
     || bad "нет RECOVERED doctor-json"
 
+# 2b. Статусы реальных проверок переживают прогон с невалидным JSON / timeout
+STATE="$WORK/state-carry"
+export LOGGER_OUT="$WORK/logger-carry.log"
+FAKE_INVALID=0 FAKE_RC=1
+mk_case "$FAKE_JSON" FAIL FAIL OK
+run_sched
+FAKE_INVALID=1 FAKE_RC=124
+run_sched
+FAKE_INVALID=0 FAKE_RC=1
+run_sched
+n_real_fail=$(grep -c 'FAIL lvm-mirror-health:' "$LOGGER_OUT" || true)
+n_json_fail=$(grep -c 'FAIL doctor-json:' "$LOGGER_OUT" || true)
+n_json_rec=$(grep -c 'RECOVERED doctor-json:' "$LOGGER_OUT" || true)
+if [ "$n_real_fail" = 1 ] && [ "$n_json_fail" = 1 ] && [ "$n_json_rec" = 1 ]; then
+    ok "FAIL -> невалидный JSON (timeout) -> тот же FAIL: реальный FAIL и FAIL doctor-json по одному разу"
+else
+    bad "carry FAIL через сбой JSON: real_fail=$n_real_fail json_fail=$n_json_fail json_rec=$n_json_rec"
+fi
+
+# 2c. Проверка, восстановившаяся во время сбоя doctor, даёт ровно один RECOVERED
+STATE="$WORK/state-carry-rec"
+export LOGGER_OUT="$WORK/logger-carry-rec.log"
+FAKE_INVALID=0 FAKE_RC=1
+mk_case "$FAKE_JSON" FAIL FAIL OK
+run_sched
+FAKE_INVALID=1 FAKE_RC=1
+run_sched
+FAKE_INVALID=0 FAKE_RC=0
+mk_case "$FAKE_JSON" OK OK OK
+run_sched
+n_real_fail=$(grep -c 'FAIL lvm-mirror-health:' "$LOGGER_OUT" || true)
+n_real_rec=$(grep -c 'RECOVERED lvm-mirror-health' "$LOGGER_OUT" || true)
+n_json_rec=$(grep -c 'RECOVERED doctor-json:' "$LOGGER_OUT" || true)
+if [ "$n_real_fail" = 1 ] && [ "$n_real_rec" = 1 ] && [ "$n_json_rec" = 1 ]; then
+    ok "FAIL -> невалидный JSON -> OK: один RECOVERED проверки и один RECOVERED doctor-json без повторного FAIL"
+else
+    bad "carry recovery через сбой JSON: real_fail=$n_real_fail real_rec=$n_real_rec json_rec=$n_json_rec"
+fi
+export LOGGER_OUT="$WORK/logger.log"
+FAKE_INVALID=0 FAKE_RC=0
+
 # 3. Не перекрываются параллельные прогоны (flock)
 STATE="$WORK/state-lock"
 export FAKE_COUNTER="$WORK/doctor-calls" FAKE_SLEEP=2

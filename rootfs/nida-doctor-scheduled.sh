@@ -98,12 +98,13 @@ if data is not None:
             lines.append(f"RECOVERED {name} (was {before}): {desc}")
 else:
     status = "FAIL" if rc != 0 else "OK"
+    prev_checks = prev.get("checks")
     doc = {
         "checked_at": checked_at,
-        "host": "",
+        "host": prev.get("host", ""),
         "status": status,
         "exit_code": rc,
-        "checks": [],
+        "checks": list(prev_checks) if isinstance(prev_checks, list) else [],
         "error": "nida-doctor --json вернул невалидный JSON",
     }
     if status == "FAIL" and "error" not in prev:
