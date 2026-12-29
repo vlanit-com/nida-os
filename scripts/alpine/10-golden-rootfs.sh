@@ -45,7 +45,7 @@ apk add --no-cache \
     openssh-server openssh-client sudo shadow \
     bash curl ca-certificates jq zstd gpgv \
     python3 py3-yaml \
-    tzdata kbd \
+    tzdata kbd musl-locales terminus-font \
     iproute2 iputils ethtool pciutils usbutils \
     smartmontools dmidecode \
     logrotate chrony \

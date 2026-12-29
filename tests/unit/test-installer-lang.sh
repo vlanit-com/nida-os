@@ -128,8 +128,26 @@ grep -q 'installer/i18n/en.json' "$ROOT/scripts/alpine/20-live-rootfs.sh" \
   && ok "Alpine live copies i18n" || bad "Alpine live i18n guard"
 grep -q 'tpm_confirm_line' "$ROOT/scripts/alpine/20-live-rootfs.sh" \
   && ok "Alpine live copies confirm TPM" || bad "Alpine live confirm TPM guard"
-grep -q 'LC_ALL=C.UTF-8' "$ROOT/installer/lib/lang.sh" \
-  && ok "lang apply keeps Alpine C.UTF-8" || bad "lang apply LC_ALL"
+# Несуществующая в musl локаль падает на C.UTF-8, но UI остаётся русским (INSTALL_LANG=ru).
+musl_fb="$(
+  INSTALLER_DIR="$ROOT/installer" LC_ALL=C.UTF-8 \
+    bash -c '. "$INSTALLER_DIR/lib/lang.sh"
+      nida_locale_supported() { [ "$1" != "ru_RU.UTF-8" ]; }
+      nida_lang_apply ru
+      printf "%s|%s" "$LC_ALL" "$(nida_msg dlg.hw_title)"'
+)"
+case "$musl_fb" in
+  C.UTF-8\|*оборудования*) ok "lang apply musl fallback C.UTF-8 keeps ru UI" ;;
+  *) bad "lang apply musl fallback: $musl_fb" ;;
+esac
+sup="$(
+  INSTALLER_DIR="$ROOT/installer" LC_ALL=C.UTF-8 \
+    bash -c '. "$INSTALLER_DIR/lib/lang.sh"
+      nida_locale_supported() { return 0; }
+      nida_lang_apply ru
+      printf "%s" "$LC_ALL"'
+)"
+[ "$sup" = "ru_RU.UTF-8" ] && ok "lang apply uses ru_RU.UTF-8 when supported" || bad "supported locale: $sup"
 
 # nida_msg при C.UTF-8 без INSTALL_LANG → English
 unset INSTALL_LANG || true
@@ -145,12 +163,20 @@ msg_ru="$(
 )"
 echo "$msg_ru" | grep -q 'оборудования' && ok "C.UTF-8 UI follows INSTALL_LANG=ru" || bad "C.UTF-8 ru UI: $msg_ru"
 
-# nida_lang_apply не сбрасывает Alpine LC_ALL
+# После apply LC_ALL валиден для libc (на musl без en_US — C.UTF-8)
 kept="$(
   INSTALLER_DIR="$ROOT/installer" LC_ALL=C.UTF-8 \
     bash -c '. "$INSTALLER_DIR/lib/lang.sh"; nida_lang_apply en; printf %s "$LC_ALL"'
 )"
-[ "$kept" = "C.UTF-8" ] && ok "apply keeps LC_ALL C.UTF-8" || bad "LC_ALL after apply: $kept"
+if LC_ALL="$kept" python3 -c 'import locale, os; locale.setlocale(locale.LC_CTYPE, os.environ["LC_ALL"])' 2>/dev/null; then
+  ok "apply LC_ALL valid for libc: $kept"
+else
+  bad "LC_ALL after apply invalid for libc: $kept"
+fi
+grep -q 'musl-locales' "$ROOT/scripts/alpine/10-golden-rootfs.sh" \
+  && ok "Alpine golden includes musl-locales" || bad "Alpine golden musl-locales"
+grep -q 'CyrSlav-DejaVu30x16.psf.gz' "$ROOT/scripts/alpine/20-live-rootfs.sh" \
+  && ok "Alpine live copies CyrSlav font" || bad "Alpine live CyrSlav font"
 
 # Alpine setup: firstboot English без файла; OpenRC connect; profile.d
 grep -q 'starting first-boot setup (alpine)' "$ROOT/rootfs/alpine/nida-firstboot.sh" \
