@@ -26,8 +26,10 @@ test: check
 
 # QEMU install для Alpine ISO (если dist/*alpine*.iso есть)
 test-alpine: check
-	@ISO=$$(ls -1 dist/Nida-OS-*-alpine-amd64.iso 2>/dev/null | tail -1); \
-	  test -n "$$ISO" || { echo "нет Alpine ISO — make iso-alpine"; exit 1; }; \
+	@VER=$$(sed -n 's/^  version: //p' config/build.yaml | head -1 | tr -d '"'); \
+	  ISO="dist/Nida-OS-$$VER-alpine-amd64.iso"; \
+	  [ -f "$$ISO" ] || ISO=$$(ls -1v dist/Nida-OS-*-alpine-amd64.iso 2>/dev/null | tail -1); \
+	  test -f "$$ISO" || { echo "нет Alpine ISO — make iso-alpine"; exit 1; }; \
 	  NIDA_TEST_ISO="$$ISO" bash scripts/test-qemu.sh install
 
 check:

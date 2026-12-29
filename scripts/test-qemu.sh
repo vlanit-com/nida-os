@@ -693,7 +693,7 @@ say "ИТОГ"
 cleanup_runs
 if [ "$FAILED" -eq 0 ]; then
     echo "ВСЕ ЗАПУЩЕННЫЕ ТЕСТЫ ПРОЙДЕНЫ"
-    bash "$PROJECT_ROOT/scripts/clean-old-versions.sh"
+    CLEAN_KEEP_ISO_NAME="$(basename "$ISO")" bash "$PROJECT_ROOT/scripts/clean-old-versions.sh"
 else
     echo "ЕСТЬ ПРОВАЛЕННЫЕ ТЕСТЫ"
     exit 1
