@@ -384,6 +384,12 @@ if [ -f /var/spool/mikopbx/storage/.nida-reboot-marker ]; then
         # журналы прошлой загрузки доступны (Storage=persistent)
         check "journal-persistent" sh -c "[ \"\$(journalctl -b -1 -n 1 2>/dev/null | wc -l)\" -gt 0 ]"
     fi
+    # DNS мастера в resolv.conf контейнера после reboot (issue #94)
+    for _ in $(seq 1 12); do
+        podman exec mikopbx test -s /etc/resolv.conf 2>/dev/null && break
+        sleep 5
+    done
+    check "atc-dns-configured" lib
     # пароль веб-админа ПЕРЕЖИЛ перезагрузку. ИЗВЕСТНАЯ ПРОБЛЕМА upstream
     # (MikoPBX): provisioning применяет WEB_ADMIN_PASSWORD по маркеру
     # CLOUD_INSTANCE_ID; после перезагрузки хэш в БД сброшен, маркер

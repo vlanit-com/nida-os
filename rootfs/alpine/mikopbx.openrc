@@ -1,7 +1,7 @@
 #!/sbin/openrc-run
 # OpenRC service: MikoPBX via rootful Podman (Alpine-трек, без Quadlet).
 # Конфиг: /etc/nida/mikopbx.env (Environment=…) и
-# /etc/nida/mikopbx-container.conf (STOP_TIMEOUT, PIDS_LIMIT).
+# /etc/nida/mikopbx-container.conf (STOP_TIMEOUT, PIDS_LIMIT, DNS).
 
 name="mikopbx"
 description="MikoPBX (Nida OS)"
@@ -33,6 +33,32 @@ _pids_limit() {
     fi
     case "$p" in ''|*[!0-9]*) p=8192 ;; esac
     echo "$p"
+}
+
+_valid_ipv4() {
+    printf '%s\n' "$1" | awk -F. '
+        NF != 4 { exit 1 }
+        { for (i = 1; i <= 4; i++) {
+            if ($i !~ /^[0-9]+$/ || $i > 255 || $i ~ /^0[0-9]/) exit 1
+          }
+          exit 0
+        }'
+}
+
+# DNS из /etc/nida/mikopbx-container.conf (CSV) -> отдельные --dns=<IPv4>.
+# Выводятся только проверенные IPv4-токены (без пробелов/метасимволов).
+_dns_args() {
+    local csv="" d found=0
+    if [ -f "$CONF_FILE" ]; then
+        csv="$(sed -n 's/^DNS=//p' "$CONF_FILE" | head -1)"
+    fi
+    for d in $(printf '%s' "$csv" | tr ',' ' '); do
+        if _valid_ipv4 "$d"; then
+            printf -- '--dns=%s ' "$d"
+            found=1
+        fi
+    done
+    [ "$found" -eq 1 ] || printf -- '--dns=%s ' "9.9.9.9"
 }
 
 _env_args() {
@@ -67,6 +93,7 @@ start() {
     podman run -d --name "$CONTAINER_NAME" --replace \
         --cgroup-manager=cgroupfs \
         --network=host \
+        $(_dns_args) \
         --cap-add=NET_ADMIN \
         --pids-limit="$(_pids_limit)" \
         --stop-timeout="$(_stop_timeout)" \
