@@ -112,13 +112,15 @@ fstab генерируется по UUID. Монтирование: `compress=zs
   `TimeoutStopSec=90` (entrypoint MikoPBX корректно обрабатывает SIGTERM).
 - `Network=host` (требование MikoPBX для SIP/RTP/fail2ban),
   `AddCapability=NET_ADMIN`.
-- DNS контейнера — из мастера (`network.dns`, дефолт `9.9.9.9`): ключ
-  `DNS=` в `[Container]` Quadlet (Debian) / `--dns=` в `podman run` OpenRC
-  (Alpine). Параметр хранится как `DNS=` (CSV) в
-  `/etc/nida/mikopbx-container.conf`. Так как сам MikoPBX пересоздаёт
-  `/etc/resolv.conf` из `LanInterfaces.primarydns/secondarydns`, загрузочный
-  `nida-atc-password-heal.sh` синхронизирует эти поля через REST v3
-  (`network:saveConfig`, идемпотентно). Спека: `docs/specs/mikopbx-dns.md`.
+- DNS контейнера — из мастера (`network.dns`, дефолт `9.9.9.9`, до 2
+  уникальных IPv4): одинаковый список пишется в ключи `DNS=` `[Container]`
+  Quadlet (Debian) / флаги `--dns=` в `podman run` OpenRC (Alpine) и хранится
+  как CSV `DNS=` в `/etc/nida/mikopbx-container.conf`. Так как сам MikoPBX
+  пересоздаёт `/etc/resolv.conf` из `LanInterfaces.primarydns/secondarydns`,
+  загрузочный `nida-atc-password-heal.sh` после лечения пароля и `TZ`
+  идемпотентно синхронизирует те же 1–2 адреса в эти поля через REST v3
+  (`network:saveConfig`, best-effort до ~13–14 с). В unit службы задан
+  `TimeoutStartSec=900`. Спека: `docs/specs/mikopbx-dns.md`.
 - Volumes: `/var/spool/mikopbx/cf:/cf`, `/var/spool/mikopbx/storage:/storage`
   (Btrfs subvolumes, владелец `nida-www` uid 1001 → `ID_WWW_USER/GROUP`).
 - Внешние registry отключены (`unqualified-search-registries = []`) —

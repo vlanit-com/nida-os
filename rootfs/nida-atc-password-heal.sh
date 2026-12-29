@@ -82,17 +82,21 @@ login_ok() {
 # Синхронизируем до двух IPv4 штатным REST v3 (localhost), без правки БД.
 # При совпадении POST не отправляем (без лишнего reload сети); при сбое
 # DNS — WARN в лог и выход 0 (повтор при следующей загрузке).
+# Best-effort с мягким лимитом бюджета: весь вызов укладывается <15 с.
 sync_dns() {
-    local conf attempt tmpdir want_list py_rc
+    local conf attempt tmpdir want_list py_rc deadline rem
     conf="${NIDA_MIKOPBX_CONTAINER_CONF:-/etc/nida/mikopbx-container.conf}"
     [ -r "$conf" ] || { log "WARN: $conf не найден — sync_dns пропущен"; return 0; }
-    for attempt in 1 2 3; do
+    deadline=$((SECONDS + 9))
+    for attempt in 1 2; do
+        rem=$((deadline - SECONDS))
+        [ "$rem" -le 0 ] && break
         if ! mikopbx_running; then
             log "mikopbx не запущен — sync_dns пропущен"
             return 0
         fi
         tmpdir="$(mktemp -d /tmp/nida-atc-dns.XXXXXX 2>/dev/null)" || return 0
-        if curl -sk --max-time 15 https://127.0.0.1/pbxcore/api/v3/network:getConfig \
+        if curl -fsk --max-time 5 https://127.0.0.1/pbxcore/api/v3/network:getConfig \
                 -o "$tmpdir/get.json" 2>/dev/null; then
             want_list="$(python3 - "$tmpdir/get.json" "$tmpdir/post.json" "$conf" <<'PYEOF'
 import ipaddress, json, sys
@@ -166,8 +170,9 @@ PYEOF
                 rmdir "$tmpdir" 2>/dev/null || true
                 log "DNS АТС уже совпадают с mikopbx-container.conf — изменение не требуется"
                 return 0
-            elif [ "$py_rc" -eq 0 ] && [ -n "$want_list" ]; then
-                if curl -sk --max-time 15 -X POST \
+            elif [ "$py_rc" -eq 0 ] && [ -n "$want_list" ] \
+                    && [ $((deadline - SECONDS)) -gt 5 ]; then
+                if curl -fsk --max-time 5 -X POST \
                         https://127.0.0.1/pbxcore/api/v3/network:saveConfig \
                         -H 'Content-Type: application/json' \
                         --data-binary "@$tmpdir/post.json" -o "$tmpdir/resp.json" 2>/dev/null \
@@ -181,7 +186,9 @@ PYEOF
         fi
         rm -f "$tmpdir/get.json" "$tmpdir/post.json" "$tmpdir/resp.json"
         rmdir "$tmpdir" 2>/dev/null || true
-        [ "$attempt" -lt 3 ] && sleep 10
+        if [ "$attempt" -eq 1 ] && [ $((deadline - SECONDS)) -gt 2 ]; then
+            sleep 2
+        fi
     done
     log "WARN: не удалось синхронизировать DNS АТС через API — повтор при следующей загрузке"
     return 0
@@ -209,12 +216,15 @@ sync_timezone() {
     fi
 }
 
-sync_dns
+sync_timezone_and_dns() {
+    sync_timezone
+    sync_dns
+}
 
 if login_ok; then
     log "пароль веб-админа в порядке"
     rm -f /var/lib/nida/atc-password-broken
-    sync_timezone
+    sync_timezone_and_dns
     exit 0
 fi
 
@@ -252,7 +262,7 @@ for i in 1 2 3; do
                 -d "{\"login\":\"admin\",\"password\":\"$PW\"}" | grep -q accessToken; then
             log "самолечение успешно: пароль quadlet применён и проверен"
             rm -f /var/lib/nida/atc-password-broken
-            sync_timezone
+            sync_timezone_and_dns
             exit 0
         fi
         sleep 5
@@ -262,6 +272,11 @@ done
 if ! mikopbx_running; then
     log "mikopbx не запущен — самолечение не завершено, выход без ошибки (issue #45)"
     exit 0
+fi
+
+# Пароль сломан, но сеть/DNS АТС должны работать: короткая попытка sync_dns.
+if mikopbx_running; then
+    sync_dns
 fi
 
 log "ОШИБКА: самолечение не удалось — пароль всё ещё не принимается (флаг /var/lib/nida/atc-password-broken)"

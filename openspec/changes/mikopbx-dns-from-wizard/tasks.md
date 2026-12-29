@@ -21,6 +21,13 @@
 - [x] 4.1 Написать as-built `docs/specs/mikopbx-dns.md` (корень → решение → отклонённые → проверка, таблица что · значение · файл на устройстве · как проверяется, включая `nameserver 127.0.0.1` локального dnsmasq и `DNS=` vs `Dns=`), дополнить `README.md` («Системные настройки по умолчанию»), `docs/architecture.md` и `CHANGELOG.md` (`## Unreleased`, refs #94, без трогания блоков версий); проверить ссылки на существующие файлы
 - [x] 4.2 Запустить `openspec validate mikopbx-dns-from-wizard` (и `--strict` при отсутствии внешних ошибок) и `bash scripts/run-unit.sh` (exit 0); проверить `git status --short` на отсутствие `__pycache__` и побочных файлов и отметить чекбоксы этого change
 
+## 5. Исправления независимого ревью (PR #103)
+
+- [x] 5.1 TDD red→green: cap+dedup до первых 2 уникальных IPv4 в `normalize_dns`, `write_dns`, `deploy.sh` (`mikopbx-container.conf`, quadlet) и OpenRC `_dns_args`; проверено падением тестов до фикса и прохождением `test_quadlet_escape.py` / `test-mikopbx-dns.sh` после
+- [x] 5.2 TDD red→green: `sync_dns` перенесён после лечения пароля и `sync_timezone` через общую `sync_timezone_and_dns` на обоих успешных путях `exit 0`, добавлена короткая попытка на пути `exit 1`, лимиты `--max-time 5`/`curl -fsk` ≤2 попытки/`sleep 2`/бюджет <15 с и `TimeoutStartSec=900` в `nida-atc-password-heal.service`; проверено падением тестов до фикса и PASS после
+- [x] 5.3 TDD red→green: `check "atc-dns-configured" lib` в `nida-test-agent.sh` перенесён после post-reboot ожидания баннера `All services are fully loaded welcome` с ограниченным ретраем (~60 с) и сохранением одного вызова id; проверено падением/прохождением unit
+- [x] 5.4 Обновлены `proposal.md`, `design.md`, delta `spec.md`, as-built `docs/specs/mikopbx-dns.md`, `README.md`, `docs/architecture.md` под cap 2 уникальных IPv4 и новые таймауты; точечные тесты зелёные, `openspec validate --strict` PASS
+
 ## Workflow follow-up
 
 - Отдельной сессией прогнать QEMU-сценарий `install` (Debian и Alpine) с нестандартным DNS мастера: `podman exec mikopbx cat /etc/resolv.conf` до и после перезагрузки + `atc-dns-configured` тест-агента; результаты — в PR/issue #94.

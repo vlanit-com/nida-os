@@ -6,9 +6,9 @@
 
 ## What Changes
 
-- Проверенный список IPv4 DNS из `NET_DNS` мастера передаётся в контейнер Podman: строки `DNS=` в `[Container]` Quadlet (Debian) и флаги `--dns=` в `podman run` службы OpenRC `mikopbx` (Alpine). Дефолт — `9.9.9.9`, совпадающий с дефолтом мастера.
-- Значение DNS сохраняется в `/etc/nida/mikopbx-container.conf` (`DNS=` через запятую) и не затирается перезаписью блока `NIDA-ENV` в `nida_quadlet.write_env_block` / `nida-provision`.
-- Потому что MikoPBX при каждом старте сам пересоздаёт `/etc/resolv.conf` из `LanInterfaces.primarydns`/`secondarydns` (через локальный dnsmasq `127.0.0.1`), загрузочный `nida-atc-password-heal.sh` (оба трека) синхронизирует первые два выбранных DNS в MikoPBX штатным REST v3 `network:saveConfig` (localhost) идемпотентно, без PHP и без прямой правки SQLite.
+- Проверенный список из 1–2 уникальных IPv4 DNS из `NET_DNS` мастера передаётся в контейнер Podman: строки `DNS=` в `[Container]` Quadlet (Debian) и флаги `--dns=` в `podman run` службы OpenRC `mikopbx` (Alpine). Дефолт — `9.9.9.9`, совпадающий с дефолтом мастера.
+- Тот же список (максимум 2 уникальных IPv4, дубли удалены) сохраняется в `/etc/nida/mikopbx-container.conf` (`DNS=` через запятую) и не затирается перезаписью блока `NIDA-ENV` в `nida_quadlet.write_env_block` / `nida-provision`.
+- Потому что MikoPBX при каждом старте сам пересоздаёт `/etc/resolv.conf` из `LanInterfaces.primarydns`/`secondarydns` (через локальный dnsmasq `127.0.0.1`), загрузочный `nida-atc-password-heal.sh` (оба трека) синхронизирует те же 1–2 уникальных IPv4 в MikoPBX штатным REST v3 `network:saveConfig` (localhost) идемпотентно, без PHP и без прямой правки SQLite. Синхронизация идёт после лечения пароля/TZ на путях успеха (и короткой попыткой после окончательного сбоя heal пароля), ограничена по времени (<15 с), а unit `nida-atc-password-heal.service` получает `TimeoutStartSec=900`.
 - Невалидные или инъекционные значения DNS безопасно заменяются дефолтом `9.9.9.9` и никогда не попадают в unit/командную строку без проверки.
 - Добавляется одна проверка тест-агента и doctor `atc-dns-configured` (после перезагрузки в агенте): ожидаемые DNS присутствуют среди `nameserver` в `/etc/resolv.conf` контейнера.
 
@@ -25,7 +25,7 @@
 ## Non-goals
 
 - Изменение экранов, форм и дефолтного поля DNS самого мастера установки (GUI/Cursive/dialog не меняются).
-- Передача IPv6 DNS в `primarydns6`/`secondarydns6` MikoPBX и поддержка более двух upstream DNS в таблице `LanInterfaces` (ограничение схемы MikoPBX — два слота; в Podman передаются все валидные IPv4).
+- Передача IPv6 DNS в `primarydns6`/`secondarydns6` MikoPBX и поддержка более двух upstream DNS вообще (ограничение схемы `LanInterfaces` — два слота `primarydns`/`secondarydns`; в Podman передаются те же 1–2 уникальных IPv4).
 - Перенастройка upstream DNS у уже запущенного хоста (`write_target_network` и `systemd-resolved`/DHCP хоста не меняются).
 - Отдельный механизм миграции quadlet на уже установленных устройствах через OTA-пакет образа АТС (`nida-update` обновляет только образ АТС).
 

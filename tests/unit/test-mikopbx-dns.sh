@@ -340,6 +340,40 @@ fi
 ! grep -Eiq '\bphp\b|sqlite3' "$ROOT/rootfs/nida-atc-password-heal.sh" \
     && ok "heal-скрипт не вызывает PHP и sqlite3" || bad "PHP/sqlite3 найден в heal-скрипте"
 
+# --- 3b. Medium 2 hunter: 3+ токена -> первые 2 уникальных, дубли -> 1 везде ---
+D_CAP="$(make_target dcap debian)"
+SYS_MNT="$D_CAP"
+configure_target_mikopbx "PBX" "admin" "Passw0rd123" "UTC" "9.9.9.9 149.112.112.112 1.1.1.1"
+QCAP="$(quadlet_of "$D_CAP")"
+CAP_Q_LINES="$(grep '^DNS=' "$QCAP")"
+CAP_CONF_DNS="$(sed -n 's/^DNS=//p' "$D_CAP/etc/nida/mikopbx-container.conf")"
+[ "$CAP_Q_LINES" = $'DNS=9.9.9.9\nDNS=149.112.112.112' ] \
+    && [ "$CAP_CONF_DNS" = "9.9.9.9,149.112.112.112" ] \
+    && ok "deploy: 3 DNS токена -> ровно 2 в quadlet и в conf CSV" \
+    || bad "deploy 3->2 cap: quadlet='$CAP_Q_LINES' conf='$CAP_CONF_DNS'"
+
+D_DUP="$(make_target ddup debian)"
+SYS_MNT="$D_DUP"
+configure_target_mikopbx "PBX" "admin" "Passw0rd123" "UTC" "9.9.9.9,9.9.9.9"
+QDUP="$(quadlet_of "$D_DUP")"
+[ "$(grep -c '^DNS=' "$QDUP")" = "1" ] \
+    && grep -q '^DNS=9\.9\.9\.9$' "$D_DUP/etc/nida/mikopbx-container.conf" \
+    && ok "deploy: дублирующиеся DNS -> 1 строка в quadlet и conf" \
+    || bad "deploy dedup дублей DNS"
+
+CAP_OPENRC="$TMP/cap-openrc.conf"
+printf 'DNS=9.9.9.9,149.112.112.112,1.1.1.1\n' > "$CAP_OPENRC"
+CAP_DNS_OUT="$(source "$ROOT/rootfs/alpine/mikopbx.openrc"; CONF_FILE="$CAP_OPENRC"; _dns_args)"
+[ "$CAP_DNS_OUT" = "--dns=9.9.9.9 --dns=149.112.112.112 " ] \
+    && ok "OpenRC _dns_args ограничивает список двумя IPv4" \
+    || bad "OpenRC _dns_args cap 3->2: '$CAP_DNS_OUT'"
+
+printf 'DNS=9.9.9.9,9.9.9.9\n' > "$CAP_OPENRC"
+DUP_DNS_OUT="$(source "$ROOT/rootfs/alpine/mikopbx.openrc"; CONF_FILE="$CAP_OPENRC"; _dns_args)"
+[ "$DUP_DNS_OUT" = "--dns=9.9.9.9 " ] \
+    && ok "OpenRC _dns_args убирает дубли DNS" \
+    || bad "OpenRC _dns_args dedup: '$DUP_DNS_OUT'"
+
 # --- 4. check_atc-dns-configured ---
 check_dns_case() {
     local name="$1" conf_dns="$2" resolv_text="$3" want_rc="$4"
@@ -366,15 +400,162 @@ check_dns_case "check_atc-dns-configured: нет подстроки-префик
     'nameserver 9.9.9.90' 1
 check_dns_case "check_atc-dns-configured: пустое ожидание -> SKIP" "" "" 2
 
+check_dns_case "check_atc-dns-configured: conf после cap 3->2 согласован с resolv" \
+    "$CAP_CONF_DNS" $'nameserver 127.0.0.1\nnameserver 9.9.9.9\nnameserver 149.112.112.112' 0
+
+# --- 5. Medium 1 / Low hunter: порядок sync_dns, лимиты, unit timeout, banner ---
+grep -q '^TimeoutStartSec=900$' "$ROOT/rootfs/nida-atc-password-heal.service" \
+    && ok "nida-atc-password-heal.service задаёт TimeoutStartSec=900" \
+    || bad "в heal.service нет TimeoutStartSec=900"
+
+python3 - "$ROOT/rootfs/nida-atc-password-heal.sh" <<'PY'
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+body = text.split("sync_dns() {", 1)[1].split("\n}\n", 1)[0]
+assert "--max-time 5" in body, "sync_dns должен использовать --max-time 5"
+assert "--max-time 15" not in body, "sync_dns не должен использовать --max-time 15"
+m = re.search(r"for attempt in ([^;]+); do", body)
+assert m and m.group(1).split() == ["1", "2"], f"sync_dns должно быть не более 2 попыток, получено {m.group(1) if m else None}"
+PY
+[ $? -eq 0 ] && ok "sync_dns ограничен --max-time 5 и не более чем 2 попытками" \
+    || bad "параметры попыток/max-time в sync_dns прежние"
+
+# Сквозной прогон heal с экспортированными функциями-моками и упорядоченным логом curl.
+HEAL_COPY="$TMP/heal-hunter.sh"
+sed \
+    -e "s|/etc/nida/atc-admin-password|$FH/pw|g" \
+    -e "s|/etc/timezone|$FH/tz|g" \
+    -e "s|/var/lib/nida/|$TMP/var-lib-nida/|g" \
+    "$ROOT/rootfs/nida-atc-password-heal.sh" > "$HEAL_COPY"
+chmod +x "$HEAL_COPY"
+mkdir -p "$TMP/var-lib-nida"
+printf 'STOP_TIMEOUT=120\nPIDS_LIMIT=8192\nDNS=1.1.1.1,1.0.0.1\n' > "$TMP/hunter-dns.conf"
+write_get_fixture "149.112.112.112" "8.8.8.8"
+GET_FIXTURE="$FH/get.json"
+
+run_heal_inline() {
+    local scenario="$1" mode="$2"
+    SCENARIO="$scenario" SLEEP_MODE="$mode" \
+    ORDER_LOG="$TMP/order-$scenario.log" OUT_LOG="$TMP/out-$scenario.log" \
+    SLEEP_LOG="$TMP/sleep-$scenario.log" \
+    GET_JSON_SRC="$GET_FIXTURE" POST_COPY="$TMP/post-$scenario.json" \
+    NIDA_MIKOPBX_CONTAINER_CONF="$TMP/hunter-dns.conf" HEAL_COPY="$HEAL_COPY" \
+    bash -c '
+        rm -f "$ORDER_LOG" "$SLEEP_LOG"
+        : > "$ORDER_LOG"
+        systemctl() { return 0; }
+        logger() { :; }
+        podman() {
+            case "${1:-}" in
+                inspect) echo true ;;
+                logs) echo "MikoPBX All services are fully loaded welcome" ;;
+            esac
+            return 0
+        }
+        curl() {
+            local url="" prev="" out="" body="" x
+            for x in "$@"; do
+                case "$x" in http*) url="$x" ;; esac
+                [ "$prev" = "-o" ] && out="$x"
+                [ "$prev" = "--data-binary" ] && body="$x"
+                prev="$x"
+            done
+            case "$url" in
+                *network:getConfig*) echo "network:getConfig" >> "$ORDER_LOG" ;;
+                *network:saveConfig*) echo "network:saveConfig" >> "$ORDER_LOG" ;;
+                *auth:login*) echo "auth:login" >> "$ORDER_LOG" ;;
+                *general-settings*) echo "general-settings" >> "$ORDER_LOG" ;;
+                *time-settings*) echo "time-settings" >> "$ORDER_LOG" ;;
+            esac
+            case "$url" in
+                *network:getConfig*)
+                    if [ "$SCENARIO" = http_err ]; then
+                        echo "<html>500 Internal Server Error</html>"
+                        return 0
+                    fi
+                    cat "$GET_JSON_SRC"
+                    ;;
+                *network:saveConfig*)
+                    [ -n "$body" ] && cp "${body#@}" "$POST_COPY"
+                    if [ -n "$out" ]; then echo "{\"result\":true}" > "$out"; else echo "{\"result\":true}"; fi
+                    ;;
+                *auth:login*)
+                    if [ "$SCENARIO" = pw_fail ]; then echo "{\"result\":false}"; else echo "{\"accessToken\":\"ok\"}"; fi
+                    ;;
+                *general-settings*)
+                    echo "{\"result\":false}"
+                    ;;
+                *time-settings*)
+                    echo "{\"PBXTimezone\":\"Europe/Moscow\"}"
+                    ;;
+                *) echo "{}" ;;
+            esac
+            return 0
+        }
+        sleep() {
+            echo "$1" >> "$SLEEP_LOG"
+            if [ "$SLEEP_MODE" = real ]; then command sleep "$1"; fi
+            return 0
+        }
+        export -f systemctl logger podman curl sleep
+        bash "$HEAL_COPY" >"$OUT_LOG" 2>&1
+    '
+}
+
+# A. HTTP-ошибка/мусор в network:getConfig: password login раньше любого network: REST,
+#    sync_dns занимает мало времени (не 3x10s sleep).
+start_s=$(date +%s)
+run_heal_inline http_err real
+rc_http=$?
+elapsed_s=$(( $(date +%s) - start_s ))
+[ "$rc_http" -eq 0 ] && [ "$elapsed_s" -lt 8 ] \
+    && ok "sync_dns на HTTP-ошибке ограничен по времени (${elapsed_s}s < 8s), скрипт exit 0" \
+    || bad "sync_dns на HTTP-ошибке слишком долгий: rc=$rc_http elapsed=${elapsed_s}s (ожидали <8s)"
+
+python3 - "$TMP/order-http_err.log" <<'PY'
+import sys
+events = open(sys.argv[1], encoding="utf-8").read().splitlines()
+assert "auth:login" in events and "network:getConfig" in events, events
+assert events.index("auth:login") < events.index("network:getConfig"), events
+PY
+[ $? -eq 0 ] && ok "password login выполняется до sync_dns REST-запросов" \
+    || bad "sync_dns запускается до password login/heal: $(cat "$TMP/order-http_err.log" | tr '\n' ' ')"
+
+# B. Пароль окончательно не принимается: после heal-попыток всё равно пробуем короткий sync_dns, exit 1.
+run_heal_inline pw_fail noop
+rc_pw=$?
+[ "$rc_pw" -eq 1 ] \
+    && ok "при окончательном сбое heal пароля скрипт возвращает exit 1" \
+    || bad "при pw_fail ожидался rc=1, получен $rc_pw"
+
+python3 - "$TMP/order-pw_fail.log" <<'PY'
+import sys
+events = open(sys.argv[1], encoding="utf-8").read().splitlines()
+assert "general-settings" in events and "network:getConfig" in events, events
+last_dns = max(i for i, e in enumerate(events) if e == "network:getConfig")
+assert events.index("general-settings") < last_dns, events
+PY
+[ $? -eq 0 ] && ok "при сбое heal пароля короткий sync_dns пробуется после heal-попыток" \
+    || bad "на пути exit 1 sync_dns не вызывается после password heal: $(cat "$TMP/order-pw_fail.log" | tr '\n' ' ')"
+
+python3 - "$TMP/sleep-pw_fail.log" <<'PY'
+import sys
+vals = [float(x) for x in open(sys.argv[1], encoding="utf-8").read().split() if x.strip()]
+assert all(v <= 2 for v in vals if v != 10), f"в sync_dns остались длинные sleep: {vals}"
+PY
+[ $? -eq 0 ] && ok "в sync_dns нет длинных sleep (<= 2 с)" || bad "в sync_dns есть длинный sleep"
+
 python3 - "$ROOT/rootfs/nida-test-agent.sh" <<'PY'
 import sys
 text = open(sys.argv[1], encoding="utf-8").read()
 pos_dns = text.index('check "atc-dns-configured" lib')
 pos_reboot = text.index('check "reboot-mikopbx-active"')
+pos_banner = text.index('All services are fully loaded welcome', pos_reboot)
 assert pos_dns > pos_reboot, "atc-dns-configured должен проверяться после reboot"
+assert pos_dns > pos_banner, "atc-dns-configured должен идти после ожидания баннера MikoPBX"
 assert text.count('check "atc-dns-configured" lib') == 1
 PY
-[ $? -eq 0 ] && ok "test-agent вызывает atc-dns-configured один раз после reboot" \
+[ $? -eq 0 ] && ok "test-agent вызывает atc-dns-configured один раз после reboot и баннера готовности" \
     || bad "позиция atc-dns-configured в test-agent неверна"
 
 if [ "$fail" -ne 0 ]; then

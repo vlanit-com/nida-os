@@ -22,11 +22,11 @@ def normalize_dns(raw: str) -> list:
     tokens = [t for t in re.split(r"[\s,]+", str(raw or "").strip()) if t]
     if not tokens or not all(_valid_ipv4(t) for t in tokens):
         return [DNS_DEFAULT]
-    return tokens
+    return list(dict.fromkeys(tokens))[:2]
 
 
 def write_dns(path: str, servers: list) -> None:
-    servers = [str(s) for s in servers] or [DNS_DEFAULT]
+    servers = list(dict.fromkeys(str(s) for s in servers))[:2] or [DNS_DEFAULT]
     if not all(_valid_ipv4(s) for s in servers):
         raise ValueError(f"nida_quadlet: некорректный IPv4 DNS в {servers!r}")
     with open(path, encoding="utf-8") as fh:

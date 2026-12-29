@@ -8,9 +8,10 @@
 
 - CI `pr-check`: на pull request и push в `master` гоняет `make unit`
   (`tests/unit` + `cargo test` onboard). ISO по-прежнему только с тега.
-- DNS из мастера установки доходит до контейнера MikoPBX (Quadlet `DNS=` на
-  Debian, `--dns=` OpenRC на Alpine) и настроек интерфейса самой АТС через
-  REST, поэтому в `/etc/resolv.conf` контейнера остаются после перезагрузки,
+- DNS из мастера установки (до 2 уникальных IPv4, дефолт `9.9.9.9`) доходит до
+  контейнера MikoPBX (Quadlet `DNS=` на Debian, `--dns=` OpenRC на Alpine) и
+  настроек интерфейса самой АТС через REST, поэтому в `/etc/resolv.conf`
+  контейнера остаются после перезагрузки,
   а не встроенный список `1.1.1.1`, `8.8.8.8`, `77.88.8.8`. Проверка
   `atc-dns-configured` в doctor и тест-агенте. Issue `#94`, спека
   `docs/specs/mikopbx-dns.md`.

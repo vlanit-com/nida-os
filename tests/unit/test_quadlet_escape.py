@@ -97,5 +97,14 @@ except ValueError:
 check("write_dns rejects injection list", bad_dns_rejected
       and Path(quadlet).read_text() == text_dns2)
 
+check("normalize caps 3+ dns to first 2 unique",
+      vq.normalize_dns("9.9.9.9 149.112.112.112 1.1.1.1") == ["9.9.9.9", "149.112.112.112"])
+check("normalize dedups repeated dns",
+      vq.normalize_dns("9.9.9.9,9.9.9.9 9.9.9.9") == ["9.9.9.9"])
+vq.write_dns(quadlet, ["1.1.1.1", "1.1.1.1", "1.0.0.1"])
+text_dns3 = Path(quadlet).read_text()
+check("write_dns dedups and caps direct list at 2",
+      text_dns3.count("DNS=") == 2 and "DNS=1.1.1.1\nDNS=1.0.0.1\n" in text_dns3)
+
 Path(quadlet).unlink()
 sys.exit(1 if failures else 0)
