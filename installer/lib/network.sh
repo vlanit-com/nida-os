@@ -68,22 +68,24 @@ network_validate_static() {
         nida_msg net.addr_cidr "addr=$addr"
         return 1
     fi
-    if [ -n "$gw" ]; then
-        if [ "$pfx" -eq 0 ] || ! network_is_ipv4 "$gw"; then
-            if [ "$pfx" -eq 0 ]; then
-                nida_msg net.addr_cidr "addr=$addr"
-            else
-                nida_msg net.gw_bad "gw=$gw"
-            fi
-            return 1
+    if [ -z "$gw" ]; then
+        nida_msg net.need_static
+        return 1
+    fi
+    if [ "$pfx" -eq 0 ] || ! network_is_ipv4 "$gw"; then
+        if [ "$pfx" -eq 0 ]; then
+            nida_msg net.addr_cidr "addr=$addr"
+        else
+            nida_msg net.gw_bad "gw=$gw"
         fi
-        mask="$(network_netmask_u32 "$pfx")"
-        ip_u="$(network_ipv4_u32 "$ip")"
-        gw_u="$(network_ipv4_u32 "$gw")"
-        if [ "$((ip_u & mask))" -ne "$((gw_u & mask))" ]; then
-            nida_msg net.gw_subnet "addr=$addr" "gw=$gw"
-            return 1
-        fi
+        return 1
+    fi
+    mask="$(network_netmask_u32 "$pfx")"
+    ip_u="$(network_ipv4_u32 "$ip")"
+    gw_u="$(network_ipv4_u32 "$gw")"
+    if [ "$((ip_u & mask))" -ne "$((gw_u & mask))" ]; then
+        nida_msg net.gw_subnet "addr=$addr" "gw=$gw"
+        return 1
     fi
     for d in $dns; do
         if ! network_is_ipv4 "$d"; then

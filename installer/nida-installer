@@ -229,9 +229,9 @@ $(nida_msg dlg.continue)" 13 70 || exit 1
         NET_MODE="static"
         local net_err
         while :; do
-            NET_ADDR="$(dialog --title "$(nida_msg dlg.net_static)" --inputbox "$(nida_msg dlg.net_addr)" 8 64 --stdout)" || exit 1
-            NET_GW="$(dialog --title "$(nida_msg net.gw)" --inputbox "$(nida_msg dlg.net_gw)" 8 64 --stdout)" || exit 1
-            NET_DNS="$(dialog --title "DNS" --inputbox "$(nida_msg dlg.net_dns)" 8 64 "9.9.9.9" --stdout)" || exit 1
+            NET_ADDR="$(dialog --title "$(nida_msg dlg.net_static)" --inputbox "$(nida_msg dlg.net_addr)" 8 64 "$NET_ADDR" --stdout)" || exit 1
+            NET_GW="$(dialog --title "$(nida_msg net.gw)" --inputbox "$(nida_msg dlg.net_gw)" 8 64 "$NET_GW" --stdout)" || exit 1
+            NET_DNS="$(dialog --title "DNS" --inputbox "$(nida_msg dlg.net_dns)" 8 64 "$NET_DNS" --stdout)" || exit 1
             net_err="$(network_validate_static "$NET_ADDR" "$NET_GW" "$NET_DNS")" && break
             dialog --msgbox "$net_err" 10 72 || exit 1
         done

@@ -33,3 +33,10 @@
 - [x] 5.1 As-built `docs/specs/field-wizard-network-96.md`, README «Системные настройки по умолчанию», `docs/architecture.md`, `CHANGELOG.md` (`## Unreleased`), строка про `checks-en.sh` в `AGENTS.md`
 - [x] 5.2 `bash scripts/run-unit.sh` и `cd installer/tui-cursive && cargo test` зелёные; `openspec validate field-wizard-network-96` зелёный
 - [ ] 5.3 (основной агент, вне этой сессии) ISO + QEMU ручная TUI-установка по сценарию issue #96, ребут, проверка `/префикса`, маршрута, кода портала на tty1 и `nida-doctor` OK/en/ru; TUI-кадры из QEMU
+
+## 6. Hunter follow-up (PR #104, 3 low)
+
+- [x] 6.1 ASCII-only проверка префикса CIDR и порта WG в `installer/gui/server.py` + падающий HTTP unit-тест `/²` до фикса
+- [x] 6.2 Обязательный шлюз в общем `network_validate_static` (и TUI/Python валидаторах), `net.need_static`; сохранение значений при retry в dialog; падающие unit-тесты до фикса
+- [x] 6.3 Блок `tui cargo test` в `scripts/run-unit.sh` (crossterm, без системных ncurses-библиотек; CI workflow уже вызывает `scripts/run-unit.sh`) + unit-проверка; обновление `docs/agent/verification.md` и `release-ci.md`
+

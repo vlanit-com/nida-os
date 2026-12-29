@@ -171,17 +171,18 @@ fn parse_ipv4_cidr(raw: &str) -> Option<(std::net::Ipv4Addr, u32)> {
 fn validate_static_network(addr: &str, gw: &str, dns: &str) -> Result<(), String> {
     let (ip, pfx) = parse_ipv4_cidr(addr)
         .ok_or_else(|| tf("net.addr_cidr", &[("addr", addr)]))?;
-    if !gw.is_empty() {
-        if pfx == 0 {
-            return Err(tf("net.addr_cidr", &[("addr", addr)]));
-        }
-        let gw_ip: std::net::Ipv4Addr = gw
-            .parse()
-            .map_err(|_| tf("net.gw_bad", &[("gw", gw)]))?;
-        let mask: u32 = 0xFFFF_FFFFu32 << (32 - pfx);
-        if (u32::from(ip) & mask) != (u32::from(gw_ip) & mask) {
-            return Err(tf("net.gw_subnet", &[("addr", addr), ("gw", gw)]));
-        }
+    if gw.is_empty() {
+        return Err(t("net.need_static"));
+    }
+    if pfx == 0 {
+        return Err(tf("net.addr_cidr", &[("addr", addr)]));
+    }
+    let gw_ip: std::net::Ipv4Addr = gw
+        .parse()
+        .map_err(|_| tf("net.gw_bad", &[("gw", gw)]))?;
+    let mask: u32 = 0xFFFF_FFFFu32 << (32 - pfx);
+    if (u32::from(ip) & mask) != (u32::from(gw_ip) & mask) {
+        return Err(tf("net.gw_subnet", &[("addr", addr), ("gw", gw)]));
     }
     for d in dns.split_whitespace() {
         if d.parse::<std::net::Ipv4Addr>().is_err() {
@@ -1063,7 +1064,8 @@ mod tests {
         assert!(validate_static_network("10.77.0.13/24", "192.168.1.1", "9.9.9.9").is_err());
         assert!(validate_static_network("10.77.0.13/24", "10.77.0", "9.9.9.9").is_err());
         assert!(validate_static_network("10.77.0.13/24", "10.77.0.1", "bad-dns").is_err());
-        assert!(validate_static_network("10.0.0.1/0", "", "").is_ok());
+        assert!(validate_static_network("10.0.0.1/0", "", "").is_err());
+        assert!(validate_static_network("10.0.0.10/24", "", "9.9.9.9").is_err());
     }
 
     #[test]

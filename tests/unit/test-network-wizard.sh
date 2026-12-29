@@ -42,7 +42,17 @@ if declare -F network_validate_static >/dev/null; then
     valid_static "10.77.0.13/16" "10.77.0.1" "9.9.9.9 1.1.1.1" \
         && ok "valid /16 with two DNS accepted" || bad "valid /16 rejected"
     valid_static "10.0.0.1/0" "" "" \
-        && ok "prefix /0 without gateway accepted" || bad "prefix /0 without gateway rejected"
+        && bad "static without gateway accepted (prefix /0)" || ok "static without gateway rejected"
+    if out_now=$(network_validate_static "10.0.0.10/24" "" "9.9.9.9" 2>&1); then
+        bad "network_validate_static accepted empty gateway"
+    else
+        expected_err="$(nida_msg net.need_static)"
+        if [ "$out_now" = "$expected_err" ]; then
+            ok "network_validate_static rejects empty gateway with net.need_static"
+        else
+            bad "network_validate_static empty gateway wrong message: $out_now"
+        fi
+    fi
 
     for bad_spec in \
         "10.77.0.13|10.77.0.1|9.9.9.9|missing mask" \
@@ -113,6 +123,29 @@ if preflight_rc static "10.77.0.13/24" "192.168.1.1" "9.9.9.9"; then
 else
     ok "preflight rejects gateway outside subnet"
 fi
+if preflight_rc static "10.0.0.10/24" "" "9.9.9.9"; then
+    bad "preflight accepted static with empty gateway"
+else
+    ok "preflight rejects static with empty gateway"
+fi
+
+# Dialog loop: shared validator in loop + retry preserves typed values
+python3 - "$ROOT/installer/nida-installer" <<'PY'
+import sys
+text = open(sys.argv[1], encoding="utf-8").read()
+start = text.index('NET_MODE="static"\n        local net_err')
+end = text.index("    SYS_HOSTNAME=", start)
+block = text[start:end]
+assert "network_validate_static" in block, "dialog loop lacks shared static validator"
+lines = [l.strip() for l in block.splitlines() if "--inputbox" in l]
+assert len(lines) == 3, lines
+assert '"$NET_ADDR"' in lines[0] and "8 64 --stdout" not in lines[0], lines[0]
+assert '"$NET_GW"' in lines[1], lines[1]
+assert '"$NET_DNS"' in lines[2], lines[2]
+print("dialog static retry preserves values and checks gateway")
+PY
+[ $? -eq 0 ] && ok "dialog static loop gateway check + retry preserves values" \
+    || bad "dialog static loop loses values or lacks gateway check"
 
 # write_target_network: Alpine netmask from prefix; reject missing mask
 TARGET="$WORK/target"
@@ -243,6 +276,14 @@ assert "SSH" in en["sys.ssh"] and "SSH" in ru["sys.ssh"]
 PY
 [ $? -eq 0 ] && ok "i18n keys for #96 present with exact parity" || bad "i18n #96 keys missing"
 
+# Low 3: make unit / run-unit.sh runs TUI cargo test (crossterm backend, no ncurses)
+python3 - "$ROOT/scripts/run-unit.sh" <<'PY'
+import sys
+s = open(sys.argv[1], encoding="utf-8").read()
+assert "installer/tui-cursive" in s and "cargo test" in s, "run-unit.sh lacks TUI cargo test"
+PY
+[ $? -eq 0 ] && ok "run-unit.sh runs TUI cargo test" || bad "run-unit.sh does not run TUI cargo test"
+
 # TUI source checks: on_submit on SelectViews, SSH label above ssh selector
 grep -q 'on_submit' "$ROOT/installer/tui-cursive/src/main.rs" \
     && ok "TUI SelectView has on_submit" || bad "TUI SelectView lacks on_submit"
@@ -329,6 +370,31 @@ esac
     if advanced:
         raise SystemExit("GUI accepted gateway outside subnet")
     print("PASS GUI rejects gateway outside subnet")
+
+    try:
+        html, advanced = walk_to_confirm("192.168.1.10/²", "192.168.1.1", "9.9.9.9")
+    except Exception as exc:
+        raise SystemExit(f"GUI dropped HTTP connection on unicode prefix /²: {exc!r}")
+    if advanced or 'name="net_addr"' not in html:
+        raise SystemExit("GUI accepted unicode digit prefix /² or crashed")
+    print("PASS GUI rejects unicode digit prefix without crashing")
+
+    html, advanced = walk_to_confirm("10.0.0.10/24", "", "9.9.9.9")
+    if advanced:
+        raise SystemExit("GUI accepted empty gateway for static")
+    print("PASS GUI rejects empty gateway for static")
+
+    html = post({"screen": "network", "iface": "eth0", "net_mode": "static",
+                 "net_addr": "10.77.0.13/24", "net_gw": "10.77.0.1", "net_dns": "9.9.9.9", "action": "next"})
+    assert 'name="admin_pass"' in html, "expected system screen before wireguard"
+    html = post({"screen": "system", "hostname": "nida-pbx", "admin_user": "nida",
+                 "admin_pass": "secret12345", "ssh": "yes", "timezone": "Asia/Dubai",
+                 "pbx_name": "Nida-OS", "pbx_pass": "", "action": "next"})
+    assert 'name="wg_port"' in html, "expected wireguard screen"
+    html = post({"screen": "wireguard", "wg": "yes", "wg_addr": "10.66.66.1/24", "wg_port": "²", "action": "next"})
+    assert 'name="wg_port"' in html, "WG port unicode digit should be rejected on wireguard page"
+    assert 'name="portal_skip"' not in html, "WG unicode port advanced to portal"
+    print("PASS GUI rejects unicode WG port")
 
     html, advanced = walk_to_confirm("10.77.0.13/16", "10.77.0.1", "9.9.9.9")
     if not advanced:

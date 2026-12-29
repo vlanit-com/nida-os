@@ -389,20 +389,26 @@ def validate_static_network(addr: str, gw: str, dns: str) -> str:
         return t("net.addr_cidr", addr=addr)
     ip_i = _ipv4_int(parts[0])
     pfx_s = parts[1]
-    if ip_i is None or not pfx_s.isdigit() or (len(pfx_s) > 1 and pfx_s[0] == "0"):
+    if (
+        ip_i is None
+        or not (pfx_s.isascii() and pfx_s.isdigit())
+        or len(pfx_s) > 2
+        or (len(pfx_s) > 1 and pfx_s[0] == "0")
+    ):
         return t("net.addr_cidr", addr=addr)
     pfx = int(pfx_s)
     if pfx > 32:
         return t("net.addr_cidr", addr=addr)
-    if gw:
-        if pfx == 0:
-            return t("net.addr_cidr", addr=addr)
-        gw_i = _ipv4_int(gw)
-        if gw_i is None:
-            return t("net.gw_bad", gw=gw)
-        mask = ((0xFFFFFFFF << (32 - pfx)) & 0xFFFFFFFF) if pfx else 0
-        if (ip_i & mask) != (gw_i & mask):
-            return t("net.gw_subnet", addr=addr, gw=gw)
+    if not gw:
+        return t("net.need_static")
+    if pfx == 0:
+        return t("net.addr_cidr", addr=addr)
+    gw_i = _ipv4_int(gw)
+    if gw_i is None:
+        return t("net.gw_bad", gw=gw)
+    mask = ((0xFFFFFFFF << (32 - pfx)) & 0xFFFFFFFF) if pfx else 0
+    if (ip_i & mask) != (gw_i & mask):
+        return t("net.gw_subnet", addr=addr, gw=gw)
     for d in dns.split():
         if _ipv4_int(d) is None:
             return t("net.dns_bad", dns=dns)
@@ -855,7 +861,9 @@ def validate_and_advance(form: dict) -> None:
         state["wg"] = (form.get("wg") or ["no"])[0]
         state["wg_addr"] = (form.get("wg_addr") or ["10.66.66.1/24"])[0].strip() or "10.66.66.1/24"
         state["wg_port"] = (form.get("wg_port") or ["51820"])[0].strip() or "51820"
-        if state["wg"] == "yes" and not state["wg_port"].isdigit():
+        if state["wg"] == "yes" and not (
+            state["wg_port"].isascii() and state["wg_port"].isdigit()
+        ):
             state["error"] = t("wg.port_bad")
             return
         go_next(sid)

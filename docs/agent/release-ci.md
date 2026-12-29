@@ -8,7 +8,7 @@
 - Workflow: `.github/workflows/pr-check.yml`.
 - Триггеры: `pull_request` и push в `master`.
 - Шаги: `python3-pil` + `python3-yaml`, Rust 1.85, `scripts/run-unit.sh`
-  (`tests/unit` + `cargo test` в `onboard/`).
+  (`tests/unit` + `cargo test` в `onboard/` и `installer/tui-cursive/`).
 - ISO на PR **не** собирается. Сборка образа — тег `v*` / `workflow_dispatch`.
 - Merge в `master` — после зелёного `pr-check`. Гейт охоты: [verification.md](verification.md).
 - Push workflow-файлов требует scope `workflow` у токена

@@ -4,16 +4,21 @@
 
 ### Requirement: Static network requires IPv4 CIDR before live or disk writes
 
-Мастер (HTML GUI, Cursive TUI, dialog) MUST принять static-адрес только в
-формате IPv4 CIDR (`IP/префикс`). `install_validate_preflight` MUST повторно
-отклонять невалидный static до изменения live-сети и до записи на диск
-(включая autoinstall). Схема `install-config.json` MUST остаться прежней.
+Мастер (HTML GUI, Cursive TUI, dialog) и preflight MUST принимать static
+только с IPv4 CIDR (`IP/префикс`, только ASCII-цифры префикса) и непустым
+шлюзом в подсети адреса. Preflight проверяет static до live-сети и записи
+на диск (включая autoinstall). Схема `install-config.json` MUST быть прежней.
 
 #### Scenario: Address without mask rejected on network screen
 
-- **WHEN** пользователь вводит static address `10.77.0.13` без `/префикса`, с префиксом вне 0–32 (при заданном шлюзе — 1–32, без ведущих нулей), шлюзом вне подсети или некорректным IP/DNS в TUI, HTML GUI или dialog
+- **WHEN** пользователь вводит static address без `/префикса`, пустой шлюз, префикс вне 1–32 или с не-ASCII цифрой, шлюз вне подсети или некорректный IP/DNS в TUI, HTML GUI или dialog
 - **THEN** мастер MUST показать ошибку и остаться на шаге сети
 - **AND** переход к следующему экрану MUST NOT выполниться
+
+#### Scenario: Dialog retry keeps entered values
+
+- **WHEN** в dialog static введены адрес с опечаткой, шлюз и DNS и проверка отклонила ввод
+- **THEN** следующий цикл `inputbox` подставляет текущие значения адреса, шлюза и DNS вместо очистки полей
 
 #### Scenario: Preflight rejects static without mask before disk or live changes
 

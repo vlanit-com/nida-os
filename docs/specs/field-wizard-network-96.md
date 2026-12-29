@@ -22,8 +22,8 @@ OpenSpec: `openspec/changes/field-wizard-network-96/`. Issue: #96 (также с
 
 | Что | Значение | Файл на устройстве | Как проверяется |
 |---|---|---|---|
-| Валидация static IPv4 CIDR | Формат `IPv4/prefix`; префикс 0–32, при заданном шлюзе 1–32, без ведущих нулей; шлюз — IPv4 в подсети адреса; DNS — IPv4 через пробел | `/opt/nida/installer/lib/network.sh` (`network_validate_static`, `network_is_ipv4`) | `tests/unit/test-network-wizard.sh` |
-| UI-валидация static | HTML GUI `validate_static_network` (`ipaddress`), TUI `validate_static_network` (`std::net::Ipv4Addr`), dialog цикл повторного ввода | GUI/TUI процесс live: `/opt/nida/installer/gui/server.py`, `installer/bin/nida-tui` | `test-network-wizard.sh` (HTTP GUI), `cargo test` в `installer/tui-cursive` |
+| Валидация static IPv4 CIDR | Формат `IPv4/prefix`; шлюз обязателен (пустой шлюз — ошибка `net.need_static`), поэтому префикс для static фактически 1–32, без ведущих нулей и только ASCII-цифры; шлюз в подсети адреса; DNS — IPv4 через пробел | `/opt/nida/installer/lib/network.sh` (`network_validate_static`, `network_is_ipv4`) | `tests/unit/test-network-wizard.sh` |
+| UI-валидация static | HTML GUI `validate_static_network` (`ipaddress`, ASCII-only проверка `isascii() and isdigit()` префикса и порта WG — `²` и др. Unicode-цифры отклоняются без `ValueError`), TUI `validate_static_network` (`std::net::Ipv4Addr`, шлюз обязателен), dialog цикл повторного ввода с сохранением `$NET_ADDR`, `$NET_GW`, `$NET_DNS` в `inputbox` | GUI/TUI процесс live: `/opt/nida/installer/gui/server.py`, `installer/bin/nida-tui` | `test-network-wizard.sh` (HTTP GUI), `cargo test` в `installer/tui-cursive` |
 | Preflight до сети и диска | `install_validate_preflight` вызывает `network_validate_static` для `NET_MODE != dhcp`; в `nida-installer` порядок: `install_validate_preflight` → `apply_live_network` → этапы записи диска. `apply_live_network`/`write_target_network` также валидируют static. Autoinstall без маски падает через `die` до разметки (`NIDA_INSTALL_FAILED`) | `/opt/nida/installer/lib/install-run.sh`, `/opt/nida/installer/nida-installer` | `test-network-wizard.sh` (в т.ч. `AUTOMODE=1` и проверка порядка вызовов) |
 | Alpine `netmask` из префикса | `network_netmask_dotted <prefix>`: `/24` → `255.255.255.0`, `/16` → `255.255.0.0` | Цель: `/etc/network/interfaces`; live: `/etc/network/interfaces` | `test-network-wizard.sh` проверяет `netmask 255.255.0.0` для `10.77.0.13/16` |
 | Сеть в confirm | После строки `cfm.net` (режим + интерфейс): для static — блок `cfm.net_static` (IP с префиксом, шлюз, DNS), для DHCP — строка `cfm.net_dhcp` (`DHCP`) | Мастер: HTML, TUI, dialog; ключи в `/opt/nida/installer/i18n/{en,ru}.json` | `test-network-wizard.sh`, `cargo test` |
@@ -40,6 +40,7 @@ OpenSpec: `openspec/changes/field-wizard-network-96/`. Issue: #96 (также с
 ## Отклонено
 
 - Проверка только в UI без preflight: autoinstall и прямой вызов этапов обошли бы её.
+- Опциональный пустой шлюз в `network_validate_static` (была рассинхронизация dialog/preflight с GUI/TUI; унифицировано — шлюз обязателен).
 - Оставлять `apply_live_network` до preflight «чтобы post-install проверки работали»: битый static ломал live-сеть до ошибки.
 - Единый фиксированный `netmask 255.255.255.0` или CIDR-only строка вместо явной маски: маска из префикса явна и совместима с ifupdown Alpine.
 - На формах с текстовыми полями привязывать Enter в любом селекторе к отправке всей формы: риск случайного перехода при выборе порта/режима. Выбран переход фокуса к следующему полю (на чистых списках — `<Next>`).
@@ -56,7 +57,7 @@ OpenSpec: `openspec/changes/field-wizard-network-96/`. Issue: #96 (также с
 - `bash tests/unit/test-doctor-i18n-nft.sh`
 - `bash tests/unit/test-doctor-lib.sh`
 - `cd installer/tui-cursive && cargo test`
-- `bash scripts/run-unit.sh`
+- `bash scripts/run-unit.sh` (теперь включает `tui cargo test` для `installer/tui-cursive`, `crossterm` без системной ncurses; блок добавлен в `scripts/run-unit.sh`, поэтому CI `pr-check` гоняет его автоматически)
 - `openspec validate field-wizard-network-96`
 
 Для проверки основным агентом после сборки ISO и в QEMU (`-smp 2`, `nida.ui=tui` и `nida.ui=dialog`):
