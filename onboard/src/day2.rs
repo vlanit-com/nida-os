@@ -96,12 +96,52 @@ pub trait SignatureVerifier {
 
 /// Ed25519 against pinned public keys (base64 raw 32 B, per key_id) —
 /// the portal's boxconfig scheme. Keys are pinned on the box at install.
+/// `require` off (default): no pinned key means the document is accepted
+/// on the already authenticated day-2 channel. `require` on: no key rejects.
 pub struct Ed25519Verifier {
     pub keys_b64: BTreeMap<String, String>,
+    pub require: bool,
+}
+
+/// Marker that turns the optional key pin back into a hard requirement.
+pub const PORTAL_KEY_REQUIRED_FILE: &str = "/etc/nida/onboard/portal-key-required";
+
+/// Strict pin: env `NIDA_PORTAL_KEY_REQUIRED=1` or the marker file.
+pub fn portal_key_required() -> bool {
+    match std::env::var("NIDA_PORTAL_KEY_REQUIRED") {
+        Ok(v) if matches!(v.trim(), "1" | "true" | "yes") => return true,
+        Ok(v) if matches!(v.trim(), "0" | "false" | "no") => return false,
+        _ => {}
+    }
+    std::path::Path::new(PORTAL_KEY_REQUIRED_FILE).is_file()
+}
+
+/// The portal's public signing keys on the image. The answer `connected`
+/// carries none, so on the new path this file is the only source.
+pub const IMAGE_KEYS_FILE: &str = "/usr/share/nida/portal-signing-keys.json";
+
+/// The first file that names a key id wins: the image is read before the
+/// state folder, where the old enrol path keeps the keys of its pack.
+pub fn load_pinned_keys(files: &[std::path::PathBuf]) -> Ed25519Verifier {
+    let mut keys_b64 = BTreeMap::new();
+    for f in files {
+        let Ok(raw) = std::fs::read_to_string(f) else { continue };
+        let Ok(map) = serde_json::from_str::<BTreeMap<String, String>>(&raw) else { continue };
+        for (id, key) in map {
+            keys_b64.entry(id).or_insert(key);
+        }
+    }
+    Ed25519Verifier { keys_b64, require: false }
 }
 
 impl SignatureVerifier for Ed25519Verifier {
     fn verify(&self, doc: &SignedDoc) -> Result<(), String> {
+        if self.keys_b64.is_empty() {
+            if self.require {
+                return Err("no pinned key".into());
+            }
+            return Ok(());
+        }
         let sig_b64 = doc.sig.as_deref().ok_or("signed doc without sig")?;
         let key_id = doc.key_id.as_deref().ok_or("signed doc without key_id")?;
         let pub_b64 = self.keys_b64.get(key_id)
@@ -321,7 +361,7 @@ mod tests {
     #[test]
     fn first_pull_immediate_with_have_zero() { // 5.2.8
         assert_eq!(FIRST_PULL_DELAY, Duration::ZERO);
-        let t = FakeTransport::new(vec![Ok(Reply { status: 204, body: String::new() })]);
+        let t = FakeTransport::new(vec![Ok(Reply { status: 204, body: String::new(), retry_after: None })]);
         let a = Recorder { docs: RefCell::new(vec![]), fail: false };
         let mut s = ready_state();
         poller(&t, &a).poll_once(&mut s).unwrap();
@@ -353,7 +393,7 @@ mod tests {
 
     #[test]
     fn up_to_date_204_stays_ready() { // 5.2.10
-        let t = FakeTransport::new(vec![Ok(Reply { status: 204, body: String::new() })]);
+        let t = FakeTransport::new(vec![Ok(Reply { status: 204, body: String::new(), retry_after: None })]);
         let a = Recorder { docs: RefCell::new(vec![]), fail: false };
         let mut s = ready_state();
         s.applied_rev = 5;
@@ -433,13 +473,30 @@ mod tests {
     }
 
     #[test]
+    fn keys_of_the_image_come_first() {
+        let dir = std::env::temp_dir().join(format!("nida-keys-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (image, own) = (dir.join("image.json"), dir.join("own.json"));
+        std::fs::write(&image, r#"{"k1":"from-image"}"#).unwrap();
+        assert_eq!(load_pinned_keys(&[image.clone(), own.clone()]).keys_b64["k1"], "from-image");
+        std::fs::write(&own, r#"{"k1":"from-pack","k2":"second"}"#).unwrap();
+        let v = load_pinned_keys(&[image.clone(), own.clone()]);
+        assert_eq!(v.keys_b64["k1"], "from-image");
+        assert_eq!(v.keys_b64["k2"], "second");
+        std::fs::write(&image, "not json").unwrap();
+        assert_eq!(load_pinned_keys(&[image, own]).keys_b64["k1"], "from-pack");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn ed25519_verify_accepts_good_rejects_tampered() {
         use ed25519_dalek::{Signer, SigningKey};
         let sk = SigningKey::from_bytes(&[7u8; 32]);
         let pk_b64 = B64.encode(sk.verifying_key().to_bytes());
         let mut keys = BTreeMap::new();
         keys.insert("k1".to_string(), pk_b64);
-        let verifier = Ed25519Verifier { keys_b64: keys };
+        let verifier = Ed25519Verifier { keys_b64: keys, require: true };
 
         let payload: Value = serde_json::json!({
             "box": "acme01", "rev": 4, "issued_at": "2026-12-19T00:00:00Z",
@@ -471,12 +528,39 @@ mod tests {
         ]);
         let a = Recorder { docs: RefCell::new(vec![]), fail: false };
         let mut s = ready_state();
-        let v = Ed25519Verifier { keys_b64: BTreeMap::new() };
+        let v = Ed25519Verifier { keys_b64: BTreeMap::new(), require: true };
         let poller = Day2Poller { transport: &t, verifier: &v, applier: &a };
         let e = poller.poll_once(&mut s).unwrap_err();
         assert!(matches!(e, PollError::Retryable(_)));
         assert!(a.docs.borrow().is_empty());
         assert_eq!(s.applied_rev, 0);
+    }
+
+    #[test]
+    fn optional_pin_accepts_unsigned_when_no_key() {
+        let t = FakeTransport::new(vec![
+            FakeTransport::ok_json(200, r#"{"box":"acme01","rev":1,"key_id":"k1","doc":{"schema":1}}"#),
+            FakeTransport::ok_json(200, r#"{"ok":true}"#),
+        ]);
+        let a = Recorder { docs: RefCell::new(vec![]), fail: false };
+        let mut s = ready_state();
+        let v = Ed25519Verifier { keys_b64: BTreeMap::new(), require: false };
+        let poller = Day2Poller { transport: &t, verifier: &v, applier: &a };
+        let out = poller.poll_once(&mut s).unwrap();
+        assert!(matches!(out, PollOutcome::Applied { rev: 1 }));
+        assert_eq!(a.docs.borrow().len(), 1);
+        assert_eq!(s.applied_rev, 1);
+    }
+
+    #[test]
+    fn pinned_key_still_rejects_unsigned_when_optional() {
+        use ed25519_dalek::SigningKey;
+        let sk = SigningKey::from_bytes(&[7u8; 32]);
+        let mut keys = BTreeMap::new();
+        keys.insert("k1".to_string(), B64.encode(sk.verifying_key().to_bytes()));
+        let v = Ed25519Verifier { keys_b64: keys, require: false };
+        let unsigned = SignedDoc::parse(r#"{"box":"acme01","rev":4,"doc":{"schema":1},"key_id":"k1"}"#).unwrap();
+        assert!(v.verify(&unsigned).is_err());
     }
 
     #[test]

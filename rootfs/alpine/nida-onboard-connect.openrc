@@ -1,10 +1,14 @@
 #!/sbin/openrc-run
 # Ask the portal and show the connect code. Idle when portal was skipped
 # or state.json already exists (OpenRC has no ConditionPathExists).
-# Background: a person may take minutes to tap Connect.
+# supervise-daemon: a crash is tried again without reboot (issue #89).
 
 description="Nida Edge connect: code on screen, then the tunnel"
 pidfile="/run/nida-onboard-connect.pid"
+command="/opt/nida/nida-onboard"
+command_args="connect --loop"
+respawn_delay=15
+respawn_max=0
 
 depend() {
 	need net
@@ -12,18 +16,12 @@ depend() {
 	use logger
 }
 
-start() {
-	if [ -f /etc/nida/onboard/skipped ] || [ ! -f /etc/nida/onboard/wanted ]; then
-		ebegin "nida-onboard-connect (idle: portal skipped)"
-		eend 0
-		return 0
-	fi
-	if [ -f /etc/nida/onboard/state.json ]; then
-		ebegin "nida-onboard-connect (idle: already connected)"
-		eend 0
-		return 0
-	fi
-	ebegin "Starting nida-onboard-connect"
+_connect_idle() {
+	[ -f /etc/nida/onboard/skipped ] || [ ! -f /etc/nida/onboard/wanted ] || \
+		[ -f /etc/nida/onboard/state.json ]
+}
+
+_connect_locale() {
 	if [ -f /etc/nida/locale.env ]; then
 		set -a
 		# shellcheck disable=SC1091
@@ -38,15 +36,27 @@ start() {
 		export LANG="${LANG:-en_US.UTF-8}"
 		export NIDA_ONBOARD_LANG="${NIDA_ONBOARD_LANG:-en}"
 	fi
-	start-stop-daemon --start --background \
-		--make-pidfile --pidfile "$pidfile" \
-		--exec /opt/nida/nida-onboard -- connect
+}
+
+start() {
+	if _connect_idle; then
+		ebegin "nida-onboard-connect (idle)"
+		eend 0
+		return 0
+	fi
+	_connect_locale
+	ebegin "Starting nida-onboard-connect"
+	supervise-daemon nida-onboard-connect --start \
+		--pidfile "$pidfile" \
+		--respawn-delay "$respawn_delay" \
+		--respawn-max "$respawn_max" \
+		/opt/nida/nida-onboard -- connect --loop
 	eend $?
 }
 
 stop() {
 	ebegin "Stopping nida-onboard-connect"
-	start-stop-daemon --stop --pidfile "$pidfile" 2>/dev/null || true
+	supervise-daemon nida-onboard-connect --stop --pidfile "$pidfile" 2>/dev/null || true
 	rm -f "$pidfile"
 	eend 0
 }

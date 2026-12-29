@@ -145,6 +145,20 @@ Alpine: группа `wheel` и `/etc/sudoers.d/wheel`.
 **Журналы.** systemd-journald: `Storage=persistent`, `/var/log/journal`
 (subvolume `@var_log`), лимит `SystemMaxUse=200M` — журналы переживают перезагрузку.
 Журналы OTA/бэкапа: `/var/log/nida-update.log`, `/var/log/nida-backup.log`.
+Пароль веб-админа АТС в журнал не пишется. Проверка:
+`atc-password-not-in-journal`. Спека: `docs/specs/atc-db-permissions.md`.
+
+**Данные АТС.** Каталоги `/var/spool/mikopbx`, `cf`, `storage` — режим
+`0700`, владелец `nida-www` (uid 1001). База `mikopbx.db` без чтения для
+group/other. Контейнер: `UMask=0077`. Закрывает
+`/opt/nida/nida-lock-atc-data.sh` на firstboot и в heal. Обычный
+пользователь базу не открывает. Проверка: `atc-db-not-public`.
+Спека: `docs/specs/atc-db-permissions.md`.
+
+**Архив поддержки.** `sudo nida-debug` пишет `.tar.gz` в `/var/tmp`
+и печатает путь. В архиве нет паролей, приватных ключей WG, токенов и
+sealed-блобов. В облако не отправляется. Проверка: `nida-debug-no-secrets`.
+Спека: `docs/specs/nida-debug.md`.
 
 **Контейнер АТС (quadlet).** `PidsLimit=4096`, `TimeoutStopSec=120`,
 `Restart=always`; сеть host + `NET_ADMIN`; конфигурационный файл — права `0600`

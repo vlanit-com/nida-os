@@ -7,10 +7,12 @@ use crate::contracts::{BootstrapPack, PackAgent, PackBox, PackWireguard};
 use crate::flow::{self, ensure_wg_keys};
 use crate::state::{OnboardState, Phase};
 use crate::tpm::{self, Tpm};
-use crate::transport::{Sleeper, Transport};
+use crate::transport::{Reply, Sleeper, Transport};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use rand::RngCore;
 use serde_json::{json, Value};
+use std::cell::RefCell;
+use std::io::IsTerminal;
 use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -22,6 +24,13 @@ const ASK_SECRET: &str = "ask_secret";
 const BOX_TOKEN: &str = "box_token";
 const WAIT_NET: Duration = Duration::from_secs(10);
 const WAIT_DENIED: Duration = Duration::from_secs(60);
+const WAIT_CLOSED: Duration = Duration::from_secs(60);
+const WAIT_TUNNEL: Duration = Duration::from_secs(30);
+/// «down» is said after five rounds without the hub, two minutes at the least, and every five rounds again.
+const DOWN_EVERY: u32 = 5;
+/// One lost question keeps its code on the screen; the third in a row is said.
+const LOST_BEFORE_SAID: u32 = 3;
+const REPORT_TRIES: u32 = 20;
 const BLANK: &[&str] = &[
     "", "default string", "to be filled by o.e.m.", "system serial number",
     "system product name", "none", "not specified", "o.e.m.", "0", "123456789",
@@ -62,34 +71,105 @@ pub struct Connected {
 pub trait Screen {
     fn waiting(&self, facts: &Facts, shown: &Shown);
     fn line(&self, msg: &str);
+    /// Takes the code off the screen: a person has to read this one.
+    fn notice(&self, msg: &str) {
+        self.line(msg);
+    }
 }
 
-pub struct ConsoleScreen;
+/// tty1 is painted at every answer; the journal gets each code and each notice once.
+#[derive(Default)]
+pub struct ConsoleScreen {
+    last: RefCell<String>,
+}
 
-impl Screen for ConsoleScreen {
-    fn waiting(&self, facts: &Facts, shown: &Shown) {
-        let text = render_waiting(facts, shown);
-        print!("{text}");
-        let _ = std::io::Write::flush(&mut std::io::stdout());
+impl ConsoleScreen {
+    fn is_new(&self, what: &str) -> bool {
+        self.last.replace(what.to_string()) != what
+    }
+    fn paint(&self, text: &str) {
         if let Ok(mut tty) = std::fs::OpenOptions::new().write(true).open("/dev/tty1") {
             let _ = std::io::Write::write_all(&mut tty, b"\x1b[2J\x1b[H");
             let _ = std::io::Write::write_all(&mut tty, text.as_bytes());
         }
     }
+}
+
+impl Screen for ConsoleScreen {
+    fn waiting(&self, facts: &Facts, shown: &Shown) {
+        let words = render_waiting(facts, shown);
+        let full = match qr_text(&shown.link) {
+            Some(qr) => beside(&words, &qr),
+            None => words.clone(),
+        };
+        self.paint(&full);
+        if self.is_new(&shown.code) {
+            let out = std::io::stdout();
+            println!("{}", if out.is_terminal() { &full } else { &words });
+        }
+    }
     fn line(&self, msg: &str) {
         println!("{msg}");
     }
+    fn notice(&self, msg: &str) {
+        self.paint(&format!("\n NIDA EDGE\n\n {msg}\n"));
+        if self.is_new(msg) {
+            println!("nida-onboard: {msg}");
+        }
+    }
 }
 
+/// `link` was compared with the portal's address before it is shown.
+fn qr_text(link: &str) -> Option<String> {
+    let out = std::process::Command::new("qrencode")
+        .args(["-t", "UTF8", "-l", "L", "-m", "2", "-o", "-", link])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    String::from_utf8(out.stdout).ok().filter(|s| !s.trim().is_empty())
+}
+
+/// Words on the left, the QR beside them: both fit on 80 columns and 25 lines.
+/// A longer address makes a wider QR, which then stands above them: the code stays in view.
+pub fn beside(words: &str, qr: &str) -> String {
+    const LEFT: usize = 45;
+    let right: Vec<&str> = qr.lines().collect();
+    if right.iter().map(|l| l.chars().count()).max().unwrap_or(0) > 79 - LEFT {
+        return format!("{qr}{words}");
+    }
+    let left: Vec<&str> = words.lines().collect();
+    let mut out = String::new();
+    for i in 0..left.len().max(right.len()) {
+        let l: String = left.get(i).copied().unwrap_or("").chars().take(LEFT - 1).collect();
+        let r = right.get(i).copied().unwrap_or("");
+        out.push_str(format!("{l:<LEFT$}{r}").trim_end());
+        out.push('\n');
+    }
+    out
+}
+
+#[cfg(not(test))]
 fn setup_lang_ru() -> bool {
     crate::ui::lang_ru()
 }
 
+// The tests of ui.rs switch the language through the environment while others run.
+#[cfg(test)]
+fn setup_lang_ru() -> bool {
+    false
+}
+
 pub fn render_waiting(facts: &Facts, shown: &Shown) -> String {
+    waiting_words(setup_lang_ru(), facts, shown)
+}
+
+fn waiting_words(ru: bool, facts: &Facts, shown: &Shown) -> String {
     let portal = shown.link.split("/add").next().unwrap_or("");
-    if setup_lang_ru() {
+    if ru {
         format!(
-            "\n NIDA EDGE\n\n Подключите этот edge\n Модель: {}\n Серийный номер: {}\n Код: {}\n Откройте {}/add и введите код\n Код действует ещё {} с.\n 1  Отсканируйте или введите код\n 2  Войдите в Nida Portal\n 3  Нажмите Connect\n",
+            "\n NIDA EDGE\n\n Подключите этот edge\n Модель: {}\n Серийный номер: {}\n Код: {}\n Откройте {}/add\n Код действует ещё {} с.\n 1  Отсканируйте QR или введите код\n 2  Войдите в Nida Portal\n 3  Нажмите Connect\n",
             dash(&facts.model),
             dash(&facts.serial),
             shown.code,
@@ -98,7 +178,7 @@ pub fn render_waiting(facts: &Facts, shown: &Shown) -> String {
         )
     } else {
         format!(
-            "\n NIDA EDGE\n\n Connect this edge\n Model: {}\n Serial: {}\n Code: {}\n Open {}/add and type the code\n This code works for {} more seconds.\n 1  Scan or type the code\n 2  Sign in to Nida Portal\n 3  Tap Connect\n",
+            "\n NIDA EDGE\n\n Connect this edge\n Model: {}\n Serial: {}\n Code: {}\n Open {}/add\n This code works for {} more seconds.\n 1  Scan the QR or type the code\n 2  Sign in to Nida Portal\n 3  Tap Connect\n",
             dash(&facts.model),
             dash(&facts.serial),
             shown.code,
@@ -177,14 +257,7 @@ fn write_private(path: &Path, body: &str) -> Result<(), String> {
             let _ = std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700));
         }
     }
-    let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, body).map_err(|e| format!("write {}: {e}", tmp.display()))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
-    }
-    std::fs::rename(&tmp, path).map_err(|e| format!("rename {}: {e}", path.display()))
+    crate::disk::write_durable(path, body.as_bytes())
 }
 
 fn forget(path: &Path) {
@@ -234,7 +307,7 @@ fn load_question(dir: &Path, public_key: &str, tpm: &dyn Tpm) -> Result<Question
                         "public_key": public_key,
                     }).to_string())?;
                     leftover.to_string()
-                } else if tpm::sealed_path(dir, ASK_SECRET).is_file() {
+                } else if tpm::is_sealed(dir, ASK_SECRET) {
                     unseal_named(dir, tpm, ASK_SECRET)?
                 } else {
                     String::new()
@@ -262,6 +335,18 @@ fn save_question(dir: &Path, q: &Question, tpm: &dyn Tpm) -> Result<(), String> 
         "request_id": q.request_id,
         "public_key": q.public_key,
     }).to_string())
+}
+
+/// The earlier question is over: a new id, and nothing of the old one stays.
+fn new_question(dir: &Path, public_key: &str, tpm: &dyn Tpm) -> Result<Question, String> {
+    forget_ask(dir);
+    let q = Question {
+        request_id: new_request_id(),
+        public_key: public_key.to_string(),
+        secret: String::new(),
+    };
+    save_question(dir, &q, tpm)?;
+    Ok(q)
 }
 
 fn persist_answer(dir: &Path, tpm: &dyn Tpm, public_key: &str, got: &Value, ans: &Connected) -> Result<(), String> {
@@ -481,6 +566,14 @@ fn pause(got: &Value) -> Duration {
     Duration::from_secs(got.get("every").and_then(Value::as_u64).filter(|n| (2..=60).contains(n)).unwrap_or(5))
 }
 
+/// `Retry-After` as the portal said it. While a question is open somebody may
+/// tap «Connect» at any moment, so then the wait ends after a minute.
+fn wait_after(reply: &Reply, question_open: bool) -> Duration {
+    let own = if matches!(reply.status, 429 | 503) { 60 } else { WAIT_NET.as_secs() };
+    let most = if question_open { 60 } else { 600 };
+    Duration::from_secs(reply.retry_after.unwrap_or(own).clamp(5, most))
+}
+
 /// Ask/poll until the portal answers connected. Writes the answer before return.
 pub fn wait_connected(
     dir: &Path,
@@ -495,74 +588,98 @@ pub fn wait_connected(
     if let Some(ans) = load_answer(dir, tpm, public_key)? {
         return Ok(ans);
     }
+    // Kept in memory from here on: sealing and writing at every poll would wear the TPM and the disk.
+    let mut q = load_question(dir, public_key, tpm)?;
+    save_question(dir, &q, tpm)?;
+    let mut lost = 0u32;
     loop {
-        let mut q = load_question(dir, public_key, tpm)?;
-        save_question(dir, &q, tpm)?;
-        let (status, got) = if q.secret.is_empty() {
-            let body = json!({
+        let asking = q.secret.is_empty();
+        let sent = if asking {
+            transport.post_json(&join(portal, "/api/edge/ask"), None, &json!({
                 "public_key": public_key,
                 "request_id": q.request_id,
                 "model": facts.model,
                 "serial": facts.serial,
                 "version": facts.version,
                 "sticker": "",
-            });
-            match transport.post_json(&join(portal, "/api/edge/ask"), None, &body) {
-                Ok(r) => (r.status, parse_json(&r.body)),
-                Err(_) => {
-                    sleeper.sleep(WAIT_NET);
-                    continue;
-                }
-            }
+            }))
         } else {
-            match transport.post_json(&join(portal, "/api/edge/poll"), Some(&q.secret), &json!({})) {
-                Ok(r) => (r.status, parse_json(&r.body)),
-                Err(_) => {
-                    sleeper.sleep(WAIT_NET);
-                    continue;
-                }
-            }
+            transport.post_json(&join(portal, "/api/edge/poll"), Some(&q.secret), &json!({}))
         };
-        let state = got.get("state").and_then(Value::as_str).unwrap_or("");
-        if status == 200 && (state == "waiting" || state == "expired") {
-            if q.secret.is_empty() {
-                let sec = got.get("secret").and_then(Value::as_str).unwrap_or("");
-                if !secret_ok(sec) {
-                    sleeper.sleep(WAIT_NET);
-                    continue;
+        let reply = match sent {
+            Ok(r) => r,
+            Err(e) => {
+                lost += 1;
+                if lost >= LOST_BEFORE_SAID {
+                    screen.notice(&if setup_lang_ru() { format!("Портал не отвечает: {e}. Edge повторит запрос сам.") } else { format!("The portal is not reached: {e}. This edge asks again by itself.") });
                 }
-                q.secret = sec.to_string();
-                save_question(dir, &q, tpm)?;
-            }
-            if let Some(shown) = shown_from(&got, portal) {
-                screen.waiting(facts, &shown);
-                sleeper.sleep(Duration::from_secs(shown.every));
+                sleeper.sleep(WAIT_NET);
                 continue;
             }
-        } else if status == 200 && state == "connected" && !q.secret.is_empty() {
-            let ans = parse_connected(&got, public_key)?;
-            persist_answer(dir, tpm, public_key, &got, &ans)?;
-            if setup_lang_ru() {
-                screen.line(&format!("nida-onboard: подключён как {}", ans.name));
-            } else {
-                screen.line(&format!("nida-onboard: connected as {}", ans.name));
+        };
+        let got = parse_json(&reply.body);
+        let state = got.get("state").and_then(Value::as_str).unwrap_or("");
+        match (reply.status, state) {
+            (200, "waiting" | "expired") => {
+                let sec = got.get("secret").and_then(Value::as_str).unwrap_or("");
+                if asking && secret_ok(sec) {
+                    q.secret = sec.to_string();
+                    save_question(dir, &q, tpm)?;
+                }
+                match shown_from(&got, portal).filter(|_| !q.secret.is_empty()) {
+                    Some(shown) => {
+                        lost = 0;
+                        screen.waiting(facts, &shown);
+                        sleeper.sleep(Duration::from_secs(shown.every));
+                    }
+                    None => {
+                        screen.notice(&if setup_lang_ru() { format!(
+                            "В ответе портала нет кода для показа. Ссылка должна начинаться с {}/add.",
+                            portal.trim_end_matches('/')) } else { format!(
+                            "The portal's answer has no code this edge can show. Its link has to begin with {}/add.",
+                            portal.trim_end_matches('/')) });
+                        sleeper.sleep(WAIT_NET);
+                    }
+                }
             }
-            return Ok(ans);
-        } else if state == "denied" {
-            forget_ask(dir);
-            if setup_lang_ru() {
-                screen.line("nida-onboard: человек указал, что это не его edge; дальше будет новый код");
-            } else {
-                screen.line("nida-onboard: a person said this is not their edge; a new code comes next");
+            (200, "connected") if !asking => match parse_connected(&got, public_key) {
+                Ok(ans) => {
+                    persist_answer(dir, tpm, public_key, &got, &ans)?;
+                    screen.notice(&if setup_lang_ru() { format!("Подключён как {}. Открывается защищённый канал.", ans.name) } else { format!("Connected as {}. The secure link opens now.", ans.name) });
+                    return Ok(ans);
+                }
+                Err(e) => {
+                    screen.notice(&if setup_lang_ru() { format!("В портале подключён, но ответ портала не подходит: {e}.") } else { format!("Connected in the portal, but its answer cannot be used: {e}.") });
+                    sleeper.sleep(WAIT_CLOSED);
+                }
+            },
+            (_, "denied") => {
+                q = new_question(dir, public_key, tpm)?;
+                screen.notice(&if setup_lang_ru() { "Человек указал, что это не его edge. Новый код появится через минуту.".to_string() } else { "A person said that this is not their edge. A new code comes in a minute.".to_string() });
+                sleeper.sleep(WAIT_DENIED);
             }
-            sleeper.sleep(WAIT_DENIED);
-            continue;
-        } else if status == 401 {
-            forget_ask(dir);
-            sleeper.sleep(pause(&got));
-            continue;
+            // The portal's own word. A 401 of anybody else would drop a question a person may have answered.
+            (401, "gone") => {
+                q = new_question(dir, public_key, tpm)?;
+                sleeper.sleep(pause(&got));
+            }
+            // This key is an edge already and the answer is lost. Once it is set free in the portal, a new
+            // request_id gets a code; the old one would be refused for ever.
+            (409, "connected") => {
+                q = new_question(dir, public_key, tpm)?;
+                screen.notice(&if setup_lang_ru() { "В портале этот edge уже подключён. Попросите Nida освободить его, и новый код появится сам.".to_string() } else { "The portal has this edge as connected already. Ask Nida to set it free; then a new code comes here by itself.".to_string() });
+                sleeper.sleep(WAIT_CLOSED);
+            }
+            _ => {
+                lost += 1;
+                if asking || lost >= LOST_BEFORE_SAID {
+                    screen.notice(&if setup_lang_ru() { format!(
+                        "Портал сейчас не выдаёт код (HTTP {}). Edge повторит запрос сам.", reply.status) } else { format!(
+                        "The portal gives no code at this moment (HTTP {}). This edge asks again by itself.", reply.status) });
+                }
+                sleeper.sleep(wait_after(&reply, !asking));
+            }
         }
-        sleeper.sleep(WAIT_NET);
     }
 }
 
@@ -596,18 +713,98 @@ pub fn load_saved_connect(dir: &Path) -> Result<Connected, String> {
     parse_connected(&fake, "")
 }
 
+/// After a restart: the config lives on tmpfs and is gone, so it is written
+/// again and the tunnel is started. Without the start it stays down.
 pub fn restore_connect_wg(dir: &Path, exec: &mut dyn StepExecutor) -> Result<(), String> {
     if !wg_path(dir).is_file() {
         return Ok(());
     }
     let ans = load_saved_connect(dir)?;
-    exec.apply_wireguard(&pack_wireguard(&ans))?;
-    Ok(())
+    let wg = pack_wireguard(&ans);
+    exec.apply_wireguard(&wg)?;
+    exec.start_tunnel(&wg)
 }
 
-fn report_tunnel(transport: &dyn Transport, portal: &str, token: &str, up: bool) {
-    let body = if up { json!({"up": true}) } else { json!({"up": false, "reason": "no answer from the hub"}) };
-    let _ = transport.post_json(&join(portal, "/api/edge/tunnel"), Some(token), &body);
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Heard {
+    Yes,
+    /// The portal knows this edge no more.
+    Gone,
+    /// Not taken; try again after this long.
+    No(Duration),
+}
+
+fn report_tunnel(transport: &dyn Transport, portal: &str, token: &str, down: Option<&str>) -> Heard {
+    let body = match down {
+        None => json!({"up": true}),
+        Some(why) => json!({"up": false, "reason": why.chars().take(200).collect::<String>()}),
+    };
+    match transport.post_json(&join(portal, "/api/edge/tunnel"), Some(token), &body) {
+        Ok(r) if r.status == 200 => Heard::Yes,
+        Ok(r) if r.status == 401 && parse_json(&r.body).get("state").and_then(Value::as_str) == Some("gone") => Heard::Gone,
+        Ok(r) => Heard::No(wait_after(&r, false)),
+        Err(_) => Heard::No(WAIT_NET),
+    }
+}
+
+/// Tunnel up, a handshake with the hub, then the report. The hub learns of a
+/// new edge a little later, so the first rounds may find nobody there.
+/// False: the portal took the connection back meanwhile.
+fn raise_tunnel(
+    ans: &Connected,
+    transport: &dyn Transport,
+    portal: &str,
+    screen: &dyn Screen,
+    sleeper: &dyn Sleeper,
+    executor: &mut dyn StepExecutor,
+) -> Result<bool, String> {
+    let pack = start_pack(ans);
+    executor.apply_wireguard(&pack.wireguard)?;
+    let mut rounds = 0u32;
+    loop {
+        let mut stands = executor.start_tunnel(&pack.wireguard);
+        if stands.is_ok() {
+            stands = executor.self_check(&pack);
+        }
+        let Err(why) = stands else { break };
+        rounds += 1;
+        screen.notice(&if setup_lang_ru() { format!(
+            "Защищённого канала пока нет ({why}). Устройству нужен исходящий UDP к {}. Edge повторит попытку сам.",
+            ans.tunnel.hub_endpoint) } else { format!(
+            "The secure link does not stand yet ({why}). This device needs outgoing UDP to {}. It tries again by itself.",
+            ans.tunnel.hub_endpoint) });
+        if rounds % DOWN_EVERY == 0 && report_tunnel(transport, portal, &ans.token, Some(&why)) == Heard::Gone {
+            return Ok(false);
+        }
+        sleeper.sleep(WAIT_TUNNEL);
+    }
+    for _ in 0..REPORT_TRIES {
+        match report_tunnel(transport, portal, &ans.token, None) {
+            Heard::Yes => return Ok(true),
+            Heard::Gone => return Ok(false),
+            Heard::No(wait) => sleeper.sleep(wait),
+        }
+    }
+    screen.line(if setup_lang_ru() {
+        "nida-onboard: портал не принял отчёт о канале; канал работает"
+    } else {
+        "nida-onboard: the portal did not take the report on the tunnel; the tunnel stands"
+    });
+    Ok(true)
+}
+
+/// The connection was ended in the portal before it was finished here: the
+/// next question comes with a new key.
+fn start_over(state: &mut OnboardState, dir: &Path, ans: &Connected, screen: &dyn Screen, executor: &mut dyn StepExecutor) {
+    let _ = executor.stop_wireguard(&pack_wireguard(ans));
+    forget_ask(dir);
+    forget(&answer_path(dir));
+    forget(&wg_path(dir));
+    forget(&tpm::sealed_path(dir, BOX_TOKEN));
+    forget(&tpm::sealed_path(dir, "wg_private"));
+    state.wg_pubkey = None;
+    state.box_token = None;
+    screen.notice(&if setup_lang_ru() { "Портал завершил это подключение. Следом появится новый код.".to_string() } else { "The portal ended this connection. A new code comes next.".to_string() });
 }
 
 fn start_day2(dir: &Path) {
@@ -615,7 +812,8 @@ fn start_day2(dir: &Path) {
         return;
     }
     if Path::new("/etc/runlevels").is_dir() {
-        let _ = std::process::Command::new("rc-service").args(["nida-onboard-day2", "start"]).status();
+        // OpenRC holds the idle day2 of this boot for started, and a start of it does nothing.
+        let _ = std::process::Command::new("rc-service").args(["nida-onboard-day2", "restart"]).status();
         return;
     }
     let _ = std::process::Command::new("systemctl").args(["start", "--no-block", "nida-onboard-day2.service"]).status();
@@ -640,13 +838,16 @@ pub fn connect_and_tunnel(
         restore_connect_wg(dir, executor)?;
         return Ok(());
     }
-    let keys = ensure_wg_keys(state, dir, tpm)?;
-    state.wg_pubkey = Some(keys.public_b64.clone());
-    let ans = wait_connected(dir, transport, portal, &keys.public_b64, facts, screen, sleeper, tpm)?;
-    persist_wg(dir, &ans)?;
-    executor.apply_wireguard(&pack_wireguard(&ans))?;
-    executor.start(&start_pack(&ans))?;
-    report_tunnel(transport, portal, &ans.token, true);
+    let (keys, ans) = loop {
+        let keys = ensure_wg_keys(state, dir, tpm)?;
+        state.wg_pubkey = Some(keys.public_b64.clone());
+        let ans = wait_connected(dir, transport, portal, &keys.public_b64, facts, screen, sleeper, tpm)?;
+        persist_wg(dir, &ans)?;
+        if raise_tunnel(&ans, transport, portal, screen, sleeper, executor)? {
+            break (keys, ans);
+        }
+        start_over(state, dir, &ans, screen, executor);
+    };
     state.phase = Phase::BootstrapReady;
     state.box_name = Some(ans.name.clone());
     state.node_key = Some(ans.name.clone());
@@ -662,11 +863,7 @@ pub fn connect_and_tunnel(
     forget(&answer_path(dir));
     let _ = flow::load_wg_private(dir, tpm);
     start_day2(dir);
-    if setup_lang_ru() {
-        screen.line(&format!("nida-onboard: подключён {}, wg-box поднят", ans.name));
-    } else {
-        screen.line(&format!("nida-onboard: connected {} and wg-box is up", ans.name));
-    }
+    screen.notice(&if setup_lang_ru() { format!("Подключён как {}. Защищённый канал с Nida открыт.", ans.name) } else { format!("Connected as {}. The secure link to Nida is open.", ans.name) });
     Ok(())
 }
 
@@ -925,14 +1122,250 @@ mod tests {
             left: 90,
             every: 5,
         };
-        std::env::set_var("NIDA_ONBOARD_LANG", "en");
-        let en = render_waiting(&facts(), &shown);
-        std::env::set_var("NIDA_ONBOARD_LANG", "ru");
-        let ru = render_waiting(&facts(), &shown);
-        std::env::remove_var("NIDA_ONBOARD_LANG");
+        let en = waiting_words(false, &facts(), &shown);
+        let ru = waiting_words(true, &facts(), &shown);
         assert!(en.contains("Connect this edge"), "{en}");
         assert!(en.contains("BCDF 2345"), "{en}");
         assert!(ru.contains("Подключите этот edge"), "{ru}");
         assert!(ru.contains("BCDF 2345"), "{ru}");
+    }
+
+    // ---- repairs: each of these fails on the first version of this file
+
+    /// The hub answers after `down` rounds; every call is written down.
+    #[derive(Default)]
+    struct TunnelExec { log: Vec<&'static str>, down: u32 }
+    impl StepExecutor for TunnelExec {
+        fn apply_wireguard(&mut self, _w: &PackWireguard) -> Result<(), String> { self.log.push("config"); Ok(()) }
+        fn apply_agent(&mut self, _a: &PackAgent, _k: &str) -> Result<(), String> { Ok(()) }
+        fn start(&mut self, _p: &BootstrapPack) -> Result<(), String> { self.log.push("all units"); Ok(()) }
+        fn start_tunnel(&mut self, _w: &PackWireguard) -> Result<(), String> { self.log.push("start"); Ok(()) }
+        fn self_check(&mut self, _p: &BootstrapPack) -> Result<(), String> {
+            self.log.push("check");
+            if self.down == 0 { return Ok(()); }
+            self.down -= 1;
+            Err("no handshake".into())
+        }
+        fn stop_wireguard(&mut self, _w: &PackWireguard) -> Result<(), String> { self.log.push("stop"); Ok(()) }
+    }
+
+    fn sec() -> String { "s".repeat(43) }
+    fn ok(body: &str) -> Result<Reply, crate::transport::TransportError> { FakeTransport::ok_json(200, body) }
+    const GONE: &str = r#"{"state":"gone"}"#;
+
+    /// Everything from the first question to the saved state. Returns what the screen said.
+    fn whole(dir: &Path, t: &FakeTransport, exec: &mut TunnelExec, sleeper: &FakeSleeper) -> String {
+        let screen = RecScreen::new();
+        connect_and_tunnel(&mut OnboardState::default(), dir, t, "https://portal.nida.ae", &facts(),
+            &screen, sleeper, exec, &MockTpm::usable()).unwrap();
+        let said = screen.lines.borrow().join("\n");
+        said
+    }
+
+    /// The question alone, with a fixed key.
+    fn ask_only(dir: &Path, t: &FakeTransport, sleeper: &FakeSleeper) -> String {
+        let screen = RecScreen::new();
+        wait_connected(dir, t, "https://portal.nida.ae", PUB, &facts(), &screen, sleeper, &MockTpm::usable()).unwrap();
+        let said = screen.lines.borrow().join("\n");
+        said
+    }
+
+    fn id_of(t: &FakeTransport, n: usize) -> String {
+        t.requests.borrow()[n].body.as_ref().unwrap()["request_id"].as_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn after_a_restart_the_tunnel_is_started() {
+        let dir = tmp("restart");
+        let t = FakeTransport::new(vec![
+            ok(&waiting_body(Some(&sec()), "BCDF 2345")), ok(&connected_body(&hub_key())), ok(r#"{"state":"ok"}"#),
+        ]);
+        whole(&dir, &t, &mut TunnelExec::default(), &FakeSleeper::default());
+        let mut boot = TunnelExec::default();
+        restore_connect_wg(&dir, &mut boot).unwrap();
+        assert_eq!(boot.log, ["config", "start"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn up_is_said_after_the_handshake() {
+        let dir = tmp("up");
+        let t = FakeTransport::new(vec![
+            ok(&waiting_body(Some(&sec()), "BCDF 2345")), ok(&connected_body(&hub_key())), ok(r#"{"state":"ok"}"#),
+        ]);
+        let mut exec = TunnelExec { down: 2, ..Default::default() };
+        let sleeper = FakeSleeper::default();
+        let said = whole(&dir, &t, &mut exec, &sleeper);
+        assert_eq!(exec.log, ["config", "start", "check", "start", "check", "start", "check"]);
+        assert_eq!(sleeper.sleeps.borrow().iter().filter(|d| **d == WAIT_TUNNEL).count(), 2);
+        let reqs = t.requests.borrow();
+        assert_eq!(reqs.len(), 3); // two rounds without the hub are no «down» yet
+        assert_eq!(reqs[2].body.as_ref().unwrap(), &json!({"up": true}));
+        assert!(said.contains("outgoing UDP to hub.example.test:51830"), "{said}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_tunnel_that_stays_away_is_reported_with_its_reason() {
+        let dir = tmp("down");
+        let t = FakeTransport::new(vec![
+            ok(&waiting_body(Some(&sec()), "BCDF 2345")), ok(&connected_body(&hub_key())),
+            ok(r#"{"state":"ok"}"#), ok(r#"{"state":"ok"}"#),
+        ]);
+        let mut exec = TunnelExec { down: DOWN_EVERY, ..Default::default() };
+        whole(&dir, &t, &mut exec, &FakeSleeper::default());
+        let reqs = t.requests.borrow();
+        assert_eq!(reqs[2].body.as_ref().unwrap(), &json!({"up": false, "reason": "no handshake"}));
+        assert_eq!(reqs[3].body.as_ref().unwrap(), &json!({"up": true}));
+        assert_eq!(reqs[2].bearer.as_deref(), Some("tok_connect_abcdefghijklmnopqrst"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_report_nobody_took_is_sent_again() {
+        let dir = tmp("again");
+        let t = FakeTransport::new(vec![
+            ok(&waiting_body(Some(&sec()), "BCDF 2345")), ok(&connected_body(&hub_key())),
+            FakeTransport::told_to_wait(503, r#"{"state":"closed"}"#, 90), ok(r#"{"state":"ok"}"#),
+        ]);
+        let sleeper = FakeSleeper::default();
+        whole(&dir, &t, &mut TunnelExec::default(), &sleeper);
+        assert_eq!(t.requests.borrow().len(), 4);
+        assert_eq!(sleeper.sleeps.borrow().last(), Some(&Duration::from_secs(90))); // as told
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_connection_taken_back_starts_over_with_a_new_key() {
+        let dir = tmp("back");
+        let t = FakeTransport::new(vec![
+            ok(&waiting_body(Some(&sec()), "BCDF 2345")), ok(&connected_body(&hub_key())),
+            FakeTransport::ok_json(401, GONE),
+            ok(&waiting_body(Some(&sec()), "GHJK 6789")), ok(&connected_body(&hub_key())), ok(r#"{"state":"ok"}"#),
+        ]);
+        let mut exec = TunnelExec::default();
+        whole(&dir, &t, &mut exec, &FakeSleeper::default());
+        assert_eq!(exec.log, ["config", "start", "check", "stop", "config", "start", "check"]);
+        let reqs = t.requests.borrow();
+        let key = |n: usize| reqs[n].body.as_ref().unwrap()["public_key"].clone();
+        assert!(reqs[3].url.ends_with("/api/edge/ask"));
+        assert_ne!(key(0), key(3));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_the_portals_own_word_ends_a_question() {
+        let dir = tmp("foreign401");
+        let t = FakeTransport::new(vec![
+            ok(&waiting_body(Some(&sec()), "BCDF 2345")),
+            FakeTransport::ok_json(401, "<html>sign in</html>"),
+            ok(&connected_body(&hub_key())),
+        ]);
+        ask_only(&dir, &t, &FakeSleeper::default());
+        let reqs = t.requests.borrow();
+        assert!(reqs[2].url.ends_with("/api/edge/poll"));
+        assert_eq!(reqs[2].bearer.as_deref(), Some(sec().as_str()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn gone_asks_with_a_new_id() {
+        let dir = tmp("gone");
+        let t = FakeTransport::new(vec![
+            ok(&waiting_body(Some(&sec()), "BCDF 2345")), FakeTransport::ok_json(401, GONE),
+            ok(&waiting_body(Some(&sec()), "GHJK 6789")), ok(&connected_body(&hub_key())),
+        ]);
+        ask_only(&dir, &t, &FakeSleeper::default());
+        assert_ne!(id_of(&t, 0), id_of(&t, 2));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_edge_the_portal_knows_says_so_and_asks_with_a_new_id() {
+        let dir = tmp("known");
+        let t = FakeTransport::new(vec![
+            FakeTransport::ok_json(409, r#"{"state":"connected"}"#),
+            ok(&waiting_body(Some(&sec()), "BCDF 2345")), ok(&connected_body(&hub_key())),
+        ]);
+        let sleeper = FakeSleeper::default();
+        let said = ask_only(&dir, &t, &sleeper);
+        assert!(said.contains("connected already"), "{said}");
+        assert_ne!(id_of(&t, 0), id_of(&t, 1));
+        assert_eq!(sleeper.sleeps.borrow()[0], WAIT_CLOSED);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_busy_portal_keeps_the_question_and_names_the_wait() {
+        let dir = tmp("busy");
+        let t = FakeTransport::new(vec![
+            FakeTransport::told_to_wait(503, r#"{"state":"busy"}"#, 90),
+            ok(&waiting_body(Some(&sec()), "BCDF 2345")),
+            FakeTransport::told_to_wait(429, r#"{"state":"slow"}"#, 90),
+            ok(&connected_body(&hub_key())),
+        ]);
+        let sleeper = FakeSleeper::default();
+        ask_only(&dir, &t, &sleeper);
+        assert_eq!(id_of(&t, 0), id_of(&t, 1));
+        assert!(t.requests.borrow()[3].url.ends_with("/api/edge/poll"));
+        let slept = sleeper.sleeps.borrow();
+        assert_eq!(slept[0], Duration::from_secs(90)); // as told
+        assert_eq!(slept[2], Duration::from_secs(60)); // a question is open: a minute at the most
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_answer_that_cannot_be_used_is_said_and_asked_again() {
+        let dir = tmp("badanswer");
+        let mut bad: Value = serde_json::from_str(&connected_body(&hub_key())).unwrap();
+        bad["tunnel"]["allowed_ips"] = json!(["0.0.0.0/0"]);
+        let t = FakeTransport::new(vec![
+            ok(&waiting_body(Some(&sec()), "BCDF 2345")), ok(&bad.to_string()), ok(&connected_body(&hub_key())),
+        ]);
+        let said = ask_only(&dir, &t, &FakeSleeper::default());
+        assert!(said.contains("cannot be used"), "{said}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn power_lost_after_the_answer_goes_on_with_it() {
+        let dir = tmp("power");
+        let tpm = MockTpm::usable();
+        let t = FakeTransport::new(vec![
+            ok(&waiting_body(Some(&sec()), "BCDF 2345")), ok(&connected_body(&hub_key())),
+        ]);
+        ask_only(&dir, &t, &FakeSleeper::default());
+        let silent = FakeTransport::new(vec![]);
+        let ans = wait_connected(&dir, &silent, "https://portal.nida.ae", PUB, &facts(),
+            &RecScreen::new(), &FakeSleeper::default(), &tpm).unwrap();
+        assert_eq!(ans.token, "tok_connect_abcdefghijklmnopqrst");
+        assert!(silent.requests.borrow().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_portal_that_is_not_reached_is_said_at_the_third_time() {
+        let dir = tmp("nonet");
+        let lost = || Err(crate::transport::TransportError("timed out".into()));
+        let t = FakeTransport::new(vec![
+            ok(&waiting_body(Some(&sec()), "BCDF 2345")), lost(), lost(), lost(), ok(&connected_body(&hub_key())),
+        ]);
+        let said = ask_only(&dir, &t, &FakeSleeper::default());
+        assert_eq!(said.matches("is not reached").count(), 1, "{said}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_words_and_the_qr_fit_on_the_smallest_screen() {
+        let long = Facts { model: "M".repeat(80), serial: "S".repeat(80), version: String::new() };
+        let shown = Shown { code: "BCDF 2345".into(), link: "https://portal.nida.ae/add?code=BCDF2345".into(), left: 900, every: 5 };
+        let words = render_waiting(&long, &shown);
+        let qr = format!("{}\n", "\u{2588}".repeat(33)).repeat(17); // version 3 with a margin of 2
+        let out = beside(&words, &qr);
+        assert!(out.lines().count() <= 25);
+        assert!(out.lines().all(|l| l.chars().count() <= 80), "{out}");
+        assert!(out.contains("BCDF 2345") && out.contains("Open https://portal.nida.ae/add"));
+        let wide = beside(&words, &"\u{2588}".repeat(41));
+        assert!(wide.ends_with(&words)); // a longer address: the words stay in view
     }
 }

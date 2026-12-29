@@ -8,6 +8,17 @@
 
 - CI `pr-check`: на pull request и push в `master` гоняет `make unit`
   (`tests/unit` + `cargo test` onboard). ISO по-прежнему только с тега.
+- `nida-onboard connect`: туннель после ребута, `up` после handshake,
+  повтор службы, 401 только при `gone`, 409 и `Retry-After`, QR,
+  Alpine day-2 `restart`, запись с `fsync`. Черновик правок #89.
+  Ключ подписи портала в образ не положен: нет `config/portal-signing-keys.json`.
+  Привязка к ключу пока необязательна: без ключа day-2 принимает документ
+  по токену ящика. Жёсткую проверку включает файл
+  `/etc/nida/onboard/portal-key-required`.
+- Пароль веб-админа АТС: база и каталоги `/var/spool/mikopbx` закрыты
+  для обычного пользователя; umask контейнера `0077`. Issue #88.
+- Команда `nida-debug`: локальный архив для поддержки без паролей,
+  ключей WG, токенов и sealed-блобов.
 
 ## 1.4.12 (2026-12-25)
 

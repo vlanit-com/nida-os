@@ -62,6 +62,12 @@ if ! id nida-www >/dev/null 2>&1; then
 fi
 mkdir -p /var/spool/mikopbx/cf /var/spool/mikopbx/storage
 chown -R 1001:1001 /var/spool/mikopbx
+# issue #88: обычный пользователь не читает базу с паролем веб-админа
+if [ -x /opt/nida/nida-lock-atc-data.sh ]; then
+    /opt/nida/nida-lock-atc-data.sh
+else
+    chmod 700 /var/spool/mikopbx /var/spool/mikopbx/cf /var/spool/mikopbx/storage
+fi
 
 # идемпорт payload-образа MikoPBX (если установщик его не импортировал)
 IMAGE_REF="localhost/nida/mikopbx:2026.6.99-amd64"

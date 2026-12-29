@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# /usr/local/sbin/nida-debug — архив для поддержки. Одна команда.
+# Секреты не кладёт: пароли, приватные ключи WG, токены, sealed-блобы.
+# Никуда не загружает: пишет файл на диск и печатает путь.
+set -euo pipefail
+
+ROOT="${NIDA_DEBUG_ROOT:-}"
+OUT="${NIDA_DEBUG_OUT:-}"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+HOST="$(hostname 2>/dev/null || echo nida)"
+
+usage() {
+    echo "nida-debug [--out FILE]"
+    echo "Пишет архив без секретов. Облако не используется."
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --out) OUT="$2"; shift 2 ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "nida-debug: неизвестная опция $1" >&2; usage >&2; exit 2 ;;
+    esac
+done
+
+if [ -z "$ROOT" ] && [ "$(id -u)" -ne 0 ]; then
+    echo "nida-debug: запускайте от root (sudo nida-debug)" >&2
+    exit 1
+fi
+
+rpath() { printf '%s%s' "$ROOT" "$1"; }
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+BUNDLE="$WORK/nida-debug"
+mkdir -p "$BUNDLE"
+
+redact_stream() {
+    # stdin → stdout: пароли, ключи WG, токены, длинные sealed-подобные куски
+    python3 -c '
+import re, sys
+pw = sys.argv[1] if len(sys.argv) > 1 else ""
+text = sys.stdin.read()
+if pw:
+    text = text.replace(pw, "<redacted>")
+subs = [
+    (re.compile(r"(?i)(PrivateKey\s*=\s*)\S+"), r"\1<redacted>"),
+    (re.compile(r"(?i)(PresharedKey\s*=\s*)\S+"), r"\1<redacted>"),
+    (re.compile(r"(?i)((?:password|passwd|token|secret|authorization)\s*[=:]\s*)\S+"), r"\1<redacted>"),
+    (re.compile(r"(?i)(WEB_ADMIN_PASSWORD=)\S+"), r"\1<redacted>"),
+    (re.compile(r"(?i)(Bearer\s+)\S+"), r"\1<redacted>"),
+]
+for rx, repl in subs:
+    text = rx.sub(repl, text)
+print(text, end="")
+' "${ATC_PW:-}"
+}
+
+ATC_PW=""
+PW_FILE="$(rpath /etc/nida/atc-admin-password)"
+if [ -s "$PW_FILE" ]; then
+    ATC_PW="$(cat "$PW_FILE")"
+fi
+
+capture() {
+    local dest="$1"; shift
+    if "$@" >"$WORK/cap" 2>"$WORK/cap.err"; then
+        :
+    else
+        cat "$WORK/cap.err" >>"$WORK/cap" || true
+    fi
+    redact_stream <"$WORK/cap" >"$BUNDLE/$dest"
+}
+
+copy_text() {
+    local src="$1" dest="$2"
+    [ -f "$src" ] || return 0
+    redact_stream <"$src" >"$BUNDLE/$dest"
+}
+
+# --- факты системы (без секретных файлов) ---
+{
+    echo "nida-debug $STAMP"
+    echo "host $HOST"
+    [ -f "$(rpath /etc/os-release)" ] && cat "$(rpath /etc/os-release)"
+} | redact_stream >"$BUNDLE/os.txt"
+
+if [ -z "$ROOT" ]; then
+    capture uname.txt uname -a
+    capture uptime.txt uptime
+    capture ip-addr.txt ip addr
+    capture ip-route.txt ip route
+    capture df.txt df -h
+    capture lsblk.txt lsblk
+    capture findmnt.txt findmnt
+    capture nft.txt nft list ruleset
+    if command -v wg >/dev/null 2>&1; then
+        capture wg.txt wg show
+    fi
+    if command -v nida-doctor >/dev/null 2>&1; then
+        capture doctor.txt nida-doctor --json
+    elif [ -x /usr/local/sbin/nida-doctor ]; then
+        capture doctor.txt /usr/local/sbin/nida-doctor --json
+    fi
+    if command -v journalctl >/dev/null 2>&1; then
+        capture journal-this-boot.txt journalctl -b --no-pager -n 4000
+        capture journal-prev-boot.txt journalctl -b -1 --no-pager -n 1000
+    elif [ -f /var/log/messages ]; then
+        copy_text /var/log/messages messages.txt
+    fi
+    if command -v systemctl >/dev/null 2>&1; then
+        capture systemd-failed.txt systemctl --failed --no-pager
+        capture systemd-nida.txt systemctl list-units --no-pager "nida*" "mikopbx*" "wg-*"
+    elif command -v rc-status >/dev/null 2>&1; then
+        capture openrc.txt rc-status -a
+    fi
+    capture dmesg.txt dmesg
+else
+    # тестовый корень: копируем безопасные файлы, секреты пропускаем
+    copy_text "$(rpath /etc/os-release)" os-release.txt
+    copy_text "$(rpath /etc/hostname)" hostname.txt
+    copy_text "$(rpath /var/log/journal.txt)" journal.txt
+    copy_text "$(rpath /var/log/messages)" messages.txt
+    if [ -f "$(rpath /usr/local/sbin/nida-doctor)" ]; then
+        echo "doctor skipped in prefix mode" >"$BUNDLE/doctor.txt"
+    fi
+fi
+
+# имена в /etc/nida без содержимого секретов
+{
+    echo "== /etc/nida =="
+    ls -la "$(rpath /etc/nida)" 2>/dev/null || true
+    echo "== /etc/nida/onboard (имена) =="
+    ls -la "$(rpath /etc/nida/onboard)" 2>/dev/null || true
+} | redact_stream >"$BUNDLE/etc-nida-listing.txt"
+
+# явный запрет: не копировать эти пути даже если кто-то добавит copy позже
+for banned in \
+    etc/nida/atc-admin-password \
+    etc/shadow \
+    etc/gshadow \
+    etc/wireguard \
+    etc/nida/onboard/ask_secret.sealed \
+    etc/nida/onboard/box_token.sealed \
+    etc/nida/onboard/wg_private.sealed
+do
+    if [ -e "$BUNDLE/$banned" ]; then
+        echo "nida-debug: отказ: в архив попал $banned" >&2
+        exit 1
+    fi
+done
+
+if [ -z "$OUT" ]; then
+    if [ -n "$ROOT" ]; then
+        OUT="$ROOT/nida-debug-$HOST-$STAMP.tar.gz"
+    else
+        OUT="/var/tmp/nida-debug-$HOST-$STAMP.tar.gz"
+    fi
+fi
+mkdir -p "$(dirname "$OUT")"
+tar -C "$WORK" -czf "$OUT" nida-debug
+chmod 600 "$OUT" 2>/dev/null || true
+
+# проверка архива: секрет устройства не должен находиться поиском
+if [ -n "$ATC_PW" ]; then
+    if tar -xOzf "$OUT" | grep -F -q -- "$ATC_PW"; then
+        rm -f "$OUT"
+        echo "nida-debug: отказ: пароль АТС попал в архив" >&2
+        exit 1
+    fi
+fi
+if tar -tzf "$OUT" | grep -Eq '\.sealed$|atc-admin-password$|/shadow$|wg-.*\.conf$'; then
+    rm -f "$OUT"
+    echo "nida-debug: отказ: в архиве запрещённое имя файла" >&2
+    exit 1
+fi
+if tar -xOzf "$OUT" | grep -Eq 'PrivateKey[[:space:]]*=[[:space:]]*[^<[:space:]]'; then
+    rm -f "$OUT"
+    echo "nida-debug: отказ: приватный ключ WG попал в архив" >&2
+    exit 1
+fi
+
+echo "$OUT"
