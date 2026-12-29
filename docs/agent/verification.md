@@ -57,6 +57,9 @@ Merge только после зелёного `pr-check`. Дальше, до me
 2. Worktree: реальный `build/payload` (не битый symlink в docker-mount).
 3. После UI, попадающего в ISO: пересобрать ISO и прогнать согласованный
    регресс — в **отдельном** чате/агенте, с checkpoint если смена инструмента.
+4. Успешный `scripts/test-qemu.sh` сам вызывает `scripts/clean-old-versions.sh`:
+   ISO прошлых версий из `dist/` удаляются, текущая версия и `build/payload`
+   остаются. При FAIL артефакты не трогаются.
 
 ## Plymouth без железа
 

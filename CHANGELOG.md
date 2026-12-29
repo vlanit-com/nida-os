@@ -8,6 +8,8 @@
 
 - CI `pr-check`: на pull request и push в `master` гоняет `make unit`
   (`tests/unit` + `cargo test` onboard). ISO по-прежнему только с тега.
+- После успешного `scripts/test-qemu.sh` удаляются ISO прошлых версий
+  из `dist/`. Текущая версия, её суммы и `build/payload` остаются.
 
 ## 1.4.12 (2026-12-25)
 
