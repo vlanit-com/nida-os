@@ -11,7 +11,9 @@
 - CI `pr-check`: на pull request и push в `master` гоняет `make unit`
   (`tests/unit` + `cargo test` onboard). ISO по-прежнему только с тега.
 - `nida-onboard connect`: туннель после ребута, `up` после handshake,
-  повтор службы, 401 только при `gone`, 409 и `Retry-After`, QR,
+  повтор службы, 401 только при `gone`, 409 и `Retry-After`, QR полными
+  блоками (шрифт консоли без полублоков), запросы хаба по `http://` только
+  при поднятом `wg-box`, повтор после 401 раз в `poll_interval_seconds`,
   Alpine day-2 `restart`, запись с `fsync`. Issue #89.
   Ключ подписи портала в образ не положен: нет `config/portal-signing-keys.json`.
   Привязка к ключу необязательна: без ключа day-2 принимает документ

@@ -22,7 +22,8 @@ Edge сам делает ключ, спрашивает портал, показ
 | Токен | после `connected`, в TPM | `box_token.sealed`, не в `state.json` | тест seal |
 | Служба | старт если `wanted` и нет `state.json`; повтор после сбоя | `nida-onboard-connect.service` (`connect --loop`, `Restart=on-failure`); Alpine `supervise-daemon` + wrapper `nida-onboard-connect-run` (после успеха не выходит) | тест-агент `onboard-client`; unit `test-onboard-install.sh`, `test-alpine-connect-service.sh` |
 | После ребута | конфиг WG на tmpfs пишется снова, туннель стартует | `restore_connect_wg` | cargo `after_a_restart_the_tunnel_is_started` |
-| QR | рядом с кодом, если есть `qrencode` | пакет `qrencode` / `libqrencode-tools` | unit: пакет в golden scripts |
+| QR | рядом с кодом, если есть `qrencode`; на `/dev/tty1` полными блоками и только при помещении в экран (`stty size`) | пакет `qrencode` / `libqrencode-tools` | cargo `the_qr_needs_no_half_blocks_of_the_font`; unit: пакет в golden scripts |
+| Опрос day-2 без туннеля | по `http://` не идёт, если интерфейс `wg-box` отсутствует; после 401 следующий запрос через `poll_interval_seconds` | `would_leave_the_tunnel`, `delay_after` в `nida-onboard` | cargo `no_plain_request_without_the_tunnel`, `a_refused_token_waits_the_steady_interval` |
 | Ключи day-2 | публичный ключ портала в образе, привязка необязательна | `/usr/share/nida/portal-signing-keys.json` из `config/portal-signing-keys.json` | ключ есть — подпись проверяется; ключа нет — документ принимается по токену ящика; битый файл ключей — документ отклоняется |
 | Жёсткая привязка | выключить необязательный режим | `/etc/nida/onboard/portal-key-required` или `NIDA_PORTAL_KEY_REQUIRED=1` | без ключа day-2 отклоняет документ |
 | Doctor | клиент, секреты TPM, `wg-box` | `nida-doctor` группа `portal` | `onboard-client` `onboard-secrets` `onboard-tunnel` |
