@@ -156,6 +156,8 @@ hint_en_atc-db-not-public() { echo "check nft input rules and published quadlet 
 
 desc_en_atc-password-not-in-journal() { echo "admin password is not written to journal logs"; }
 hint_en_atc-password-not-in-journal() { echo "check journalctl for password leaks and password logging settings"; }
+desc_en_atc-dns-configured() { echo "ATC DNS servers match installer choice"; }
+hint_en_atc-dns-configured() { echo "check DNS= in /etc/nida/mikopbx-container.conf and run password-heal sync"; }
 
 desc_en_atc-stop-timeout() { echo "container stop timeout from settings"; }
 hint_en_atc-stop-timeout() { hint_atc-stop-timeout; }
