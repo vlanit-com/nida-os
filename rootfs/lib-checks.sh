@@ -97,11 +97,11 @@ hint_unattended-upgrades() { echo "dpkg-reconfigure unattended-upgrades"; }
 
 # ============ disks ============
 desc_btrfs-root() { echo "корень на Btrfs"; }
-check_btrfs-root() { findmnt -n / | grep -q btrfs; }
+check_btrfs-root() { local out; out="$(findmnt -n / 2>/dev/null || true)"; grep -q btrfs <<<"$out"; }
 hint_btrfs-root() { echo "findmnt /"; }
 
 desc_btrfs-subvol-mikopbx-cf() { echo "данные АТС на Btrfs-subvolume"; }
-check_btrfs-subvol-mikopbx-cf() { findmnt -n /var/spool/mikopbx/cf | grep -q btrfs; }
+check_btrfs-subvol-mikopbx-cf() { local out; out="$(findmnt -n /var/spool/mikopbx/cf 2>/dev/null || true)"; grep -q btrfs <<<"$out"; }
 hint_btrfs-subvol-mikopbx-cf() { echo "findmnt /var/spool/mikopbx/cf"; }
 
 desc_fstab-uuid() { echo "fstab по UUID"; }
@@ -185,7 +185,9 @@ hint_lvm-mirror-health() { echo "lvs -a -o +health_status; runbook Mirror-Disk-R
 desc_btrfs-device-stats() { echo "Btrfs device stats без ошибок I/O"; }
 check_btrfs-device-stats() {
     command -v btrfs >/dev/null 2>&1 || return 2
-    findmnt -n -o FSTYPE / 2>/dev/null | grep -q btrfs || return 2
+    local fstype
+    fstype="$(findmnt -n -o FSTYPE / 2>/dev/null || true)"
+    [[ "$fstype" == *btrfs* ]] || return 2
     # -c: ненулевой exit при любых ненулевых счётчиках
     btrfs device stats -c / >/dev/null 2>&1
 }
@@ -198,8 +200,10 @@ check_efi-esp() {
     # GRUB/shim на ESP (имена Debian)
     local efi=/boot/efi/EFI
     [ -d "$efi" ] || return 1
-    find "$efi" -type f \( -iname 'BOOTX64.EFI' -o -iname 'grubx64.efi' -o -iname 'shimx64.efi' \) \
-        2>/dev/null | grep -q .
+    local found
+    found="$(find "$efi" -type f \( -iname 'BOOTX64.EFI' -o -iname 'grubx64.efi' -o -iname 'shimx64.efi' \) \
+        2>/dev/null || true)"
+    [ -n "$found" ]
 }
 hint_efi-esp() { echo "findmnt /boot/efi; ls /boot/efi/EFI/*/ ; efibootmgr -v"; }
 
@@ -220,7 +224,7 @@ desc_networkd-active() { echo "сетевой стек хоста активен
 check_networkd-active() {
     if [ -f /sbin/openrc-run ] || [ -d /etc/runlevels ]; then
         rc-service networking status >/dev/null 2>&1 \
-            || ip -4 -o addr show scope global | grep -q .
+            || [ -n "$(ip -4 -o addr show scope global 2>/dev/null || true)" ]
     else
         systemctl is-active --quiet systemd-networkd
     fi
@@ -228,13 +232,13 @@ check_networkd-active() {
 hint_networkd-active() { echo "rc-service networking status || systemctl status systemd-networkd"; }
 
 desc_network-address() { echo "IP-адрес получен"; }
-check_network-address() { ip -4 -o addr show scope global | grep -q .; }
+check_network-address() { [ -n "$(ip -4 -o addr show scope global 2>/dev/null || true)" ]; }
 hint_network-address() { echo "ip a; проверьте DHCP/статический адрес"; }
 
 desc_dns-resolve() { echo "DNS резолвит deb.debian.org"; }
 check_dns-resolve() {
     # офлайн / нет default route — SKIP, не ложный FAIL
-    ip route show default 2>/dev/null | grep -q . || return 2
+    [ -n "$(ip route show default 2>/dev/null || true)" ] || return 2
     getent hosts deb.debian.org >/dev/null 2>&1
 }
 hint_dns-resolve() { echo "resolvectl status; проверьте DNS-серверы"; }
@@ -282,7 +286,13 @@ check_nft-active() { systemctl is-active --quiet nftables 2>/dev/null || nft lis
 hint_nft-active() { echo "systemctl enable --now nftables"; }
 
 desc_nft-policy-drop() { echo "политика input: default drop"; }
-check_nft-policy-drop() { nft list ruleset 2>/dev/null | grep -q 'policy drop'; }
+# Capture ruleset first: nft | grep -q under nida-doctor pipefail gets
+# SIGPIPE(141) on large rulesets and shows SKIP instead of OK/FAIL (#96, #73).
+check_nft-policy-drop() {
+    local rules
+    rules="$(nft list ruleset 2>/dev/null || true)"
+    grep -q 'policy drop' <<<"$rules"
+}
 hint_nft-policy-drop() { echo "nft -f /etc/nftables.conf"; }
 
 desc_nft-localhost-root-only() { echo "API АТС с loopback — только root (skuid на output)"; }
@@ -302,14 +312,21 @@ check_nft-localhost-root-only() {
 hint_nft-localhost-root-only() { echo "проверьте /etc/nftables.conf (chain output: oifname lo meta skuid != 0 drop)"; }
 
 desc_nft-no-testnet() { echo "нет тестовой подсети 10.0.2.0/24 в правилах"; }
-check_nft-no-testnet() { ! nft list ruleset 2>/dev/null | grep -q '10\.0\.2\.0/24'; }
+check_nft-no-testnet() {
+    local rules
+    rules="$(nft list ruleset 2>/dev/null || true)"
+    ! grep -q '10\.0\.2\.0/24' <<<"$rules"
+}
 hint_nft-no-testnet() { echo "проверьте /etc/nftables.conf"; }
 
 desc_ports-listening() { echo "ожидаемые порты слушаются (443 tcp, 5060 udp)"; }
 check_ports-listening() {
-    ss -ltnH "sport = :443" 2>/dev/null | grep -q . || return 1
+    local p443 p5060
+    p443="$(ss -ltnH "sport = :443" 2>/dev/null || true)"
+    [ -n "$p443" ] || return 1
     # SIP 5060 может подняться позже веб-UI; на Alpine/свежем ATC — WARN
-    if ss -lunH "sport = :5060" 2>/dev/null | grep -q .; then
+    p5060="$(ss -lunH "sport = :5060" 2>/dev/null || true)"
+    if [ -n "$p5060" ]; then
         return 0
     fi
     return 3
@@ -333,7 +350,11 @@ check_ssh-service-active() {
 hint_ssh-service-active() { echo "journalctl -u ssh -b || rc-service sshd status"; }
 
 desc_security-root-ssh-denied() { echo "root по SSH запрещён"; }
-check_security-root-ssh-denied() { sshd -T 2>/dev/null | grep -qi '^permitrootlogin no' || grep -rqi '^PermitRootLogin no' /etc/ssh/sshd_config.d/ 2>/dev/null; }
+check_security-root-ssh-denied() {
+    local cfg
+    cfg="$(sshd -T 2>/dev/null || true)"
+    grep -qi '^permitrootlogin no' <<<"$cfg" || grep -rqi '^PermitRootLogin no' /etc/ssh/sshd_config.d/ 2>/dev/null
+}
 hint_security-root-ssh-denied() { echo "PermitRootLogin no в sshd_config.d"; }
 
 desc_security-fail2ban() { echo "fail2ban активен (sshd jail)"; }
@@ -359,7 +380,9 @@ hint_quadlet-service() { echo "systemctl enable mikopbx.service"; }
 desc_mikopbx-service-active() { echo "служба mikopbx активна"; }
 check_mikopbx-service-active() {
     if command -v rc-service >/dev/null 2>&1; then
-        rc-service mikopbx status >/dev/null 2>&1 || podman inspect -f '{{.State.Running}}' mikopbx 2>/dev/null | grep -qx true
+        local running
+        running="$(podman inspect -f '{{.State.Running}}' mikopbx 2>/dev/null || true)"
+        rc-service mikopbx status >/dev/null 2>&1 || [ "$running" = "true" ]
         return $?
     fi
     systemctl is-active --quiet mikopbx.service
@@ -393,7 +416,11 @@ check_apk-upgradable() {
 hint_apk-upgradable() { echo "apk update && apk upgrade"; }
 
 desc_mikopbx-image-version() { echo "образ MikoPBX присутствует (localhost/nida)"; }
-check_mikopbx-image-version() { podman images --format '{{.Repository}}' 2>/dev/null | grep -q 'localhost/nida/mikopbx'; }
+check_mikopbx-image-version() {
+    local imgs
+    imgs="$(podman images --format '{{.Repository}}' 2>/dev/null || true)"
+    grep -q 'localhost/nida/mikopbx' <<<"$imgs"
+}
 hint_mikopbx-image-version() { echo "podman images; импорт из /var/lib/nida/payload"; }
 
 desc_mikopbx-cf-nonempty() { echo "конфигурация MikoPBX создана (/cf не пуст)"; }
@@ -567,16 +594,19 @@ desc_pre-update-snapshot() { echo "есть pre-update снапшот (отка�
 check_pre-update-snapshot() {
     # норма: снапшот создаётся ПЕРЕД обновлением (nida-update). На свежей
     # системе без обновлений его нет — это SKIP, а не FAIL
-    /opt/nida/nida-snapshot list 2>/dev/null | grep -q 'pre-update' || return 2
+    local snaps
+    snaps="$(/opt/nida/nida-snapshot list 2>/dev/null || true)"
+    grep -q 'pre-update' <<<"$snaps" || return 2
 }
 hint_pre-update-snapshot() { echo "/opt/nida/nida-snapshot create manual"; }
 
 desc_mikopbx-image-pin() { echo "образ АТС совпадает с pin build.yaml"; }
 check_mikopbx-image-pin() {
-    local cfg want got
+    local cfg want got imgs
     if [ -f /etc/init.d/mikopbx ] && [ ! -f /etc/containers/systemd/mikopbx.container ]; then
         podman image exists localhost/nida/mikopbx:2026.11.1-amd64 2>/dev/null && return 0
-        podman images --format '{{.Repository}}' 2>/dev/null | grep -q 'nida/mikopbx' || return 1
+        imgs="$(podman images --format '{{.Repository}}' 2>/dev/null || true)"
+        grep -q 'nida/mikopbx' <<<"$imgs" || return 1
         return 0
     fi
     cfg="$(find /var/lib/nida/payload /opt/nida/payload -maxdepth 1 -name build.yaml 2>/dev/null | head -1)"

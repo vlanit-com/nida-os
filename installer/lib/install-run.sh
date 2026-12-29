@@ -16,6 +16,10 @@ install_validate_preflight() {
     [ "${#ADMIN_PASS}" -ge 8 ] || die "$(nida_msg die.pass_short)"
     [ -f "/usr/share/zoneinfo/$TZ_NAME" ] || die "$(nida_msg die.tz "tz=$TZ_NAME")"
     [ -n "$NET_IFACE" ] || die "$(nida_msg die.no_iface)"
+    if [ "${NET_MODE:-dhcp}" != "dhcp" ]; then
+        local net_err
+        net_err="$(network_validate_static "${NET_ADDR:-}" "${NET_GW:-}" "${NET_DNS:-}")" || die "$net_err"
+    fi
     for d in "$TARGET_DISK" ${MIRROR_DISK:-}; do
         [ -n "$d" ] || continue
         size_bytes="$(disk_size_bytes "$d")"
@@ -169,14 +173,12 @@ $(nida_msg fin.mirror "a=$TARGET_DISK" "b=$MIRROR_DISK")"
 $(nida_msg fin.pbx_gen "pass=$PBX_ADMIN_PASS")"
     [ -n "${WG_PUBKEY:-}" ] && text="$text
 $(nida_msg fin.wg "addr=$WG_ADDR" "port=$WG_PORT" "key=$WG_PUBKEY")"
-    if [ -x "$SYS_MNT/opt/nida/nida-onboard" ]; then
-        if [ "${PORTAL_SKIP:-yes}" = "no" ]; then
-            text="$text
+    if [ "${PORTAL_SKIP:-yes}" = "no" ]; then
+        text="$text
 $(nida_msg fin.portal_later)"
-        else
-            text="$text
+    else
+        text="$text
 $(nida_msg fin.portal_skip)"
-        fi
     fi
     text="$text
 

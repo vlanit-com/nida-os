@@ -19,7 +19,7 @@
 ## Инструменты (как есть)
 
 - `make unit` / `scripts/run-unit.sh` — все `tests/unit` + `cargo test` в
-  `onboard/`. Тот же набор гоняет CI `pr-check`.
+  `onboard/` и `installer/tui-cursive/`. Тот же набор гоняет CI `pr-check`.
 - `make check` / `make test` — docker-хост и QEMU.
 - `tests/unit/` — точечные unit (disk, doctor, config-json, quadlet, …).
 - `scripts/test-qemu.sh` — QEMU-сценарии (`-smp 2`). После установки

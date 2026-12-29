@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/run-unit.sh — все tests/unit + cargo test onboard.
+# scripts/run-unit.sh — все tests/unit + cargo test onboard и tui-cursive.
 # Потребители: make unit, CI .github/workflows/pr-check.yml.
 # Не требует docker. Live HTTPS-тест onboard ходит на портал.
 set -u
@@ -36,6 +36,14 @@ if command -v cargo >/dev/null 2>&1; then
 else
     echo "=== onboard cargo test ==="
     echo "FAIL onboard cargo test: нет cargo"
+    fail=1
+fi
+
+if command -v cargo >/dev/null 2>&1; then
+    run_one "tui cargo test" bash -c 'cd installer/tui-cursive && cargo test'
+else
+    echo "=== tui cargo test ==="
+    echo "FAIL tui cargo test: нет cargo"
     fail=1
 fi
 

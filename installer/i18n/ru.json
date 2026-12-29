@@ -72,7 +72,7 @@
   "net.need_iface": "Выберите интерфейс.",
   "net.need_static": "Для static укажите адрес и шлюз.",
   "net.no_ifaces": "Нет сетевых интерфейсов (nida-probe ifaces). Проверьте NIC.",
-  "net.static_hint": "Адрес CIDR / шлюз / DNS (для static)",
+  "net.static_hint": "Пример static: 192.168.1.10/24 (маска обязательна), шлюз 192.168.1.1, DNS 9.9.9.9",
   "sys.hostname": "Hostname",
   "sys.admin": "Администратор",
   "sys.pass": "Пароль (мин. 8)",
@@ -152,7 +152,7 @@
   "fin.mirror": "Зеркало дисков: RAID1 активно ({a} + {b})",
   "fin.pbx_gen": "Пароль веб-админа сгенерирован автоматически, сохраните:\n{pass}",
   "fin.wg": "WireGuard: включён ({addr}, порт {port})\nПубличный ключ устройства (добавьте на пир):\n{key}",
-  "fin.portal_later": "Клиент портала: настройка после первой загрузки\nMAC: sudo nida-onboard mac\nConnect: sudo nida-onboard connect",
+  "fin.portal_later": "Портал: после перезагрузки код подключения появится автоматически на экране и в консоли (введите его в Nida Portal).\nЕсли код не появился, войдите и выполните: sudo nida-onboard connect\nMAC: sudo nida-onboard mac",
   "fin.portal_skip": "Клиент портала: настройка пропущена (позже: sudo nida-onboard unskip)",
   "fin.usb": "Извлеките установочный USB и перезагрузите устройство.",
   "fin.reboot_ask": "Перезагрузить устройство сейчас?",
@@ -286,5 +286,12 @@
   "log.portal_later": "портал: клиент установлен, enrol после первой загрузки ({url})",
   "log.install_start": "=== начало установки на {disk} ===",
   "log.install_done": "=== установка завершена ===",
-  "log.payload_ok": "payload корректен"
+  "log.payload_ok": "payload корректен",
+  "net.addr_cidr": "IP-адрес должен быть IPv4 с префиксом, напр. 10.0.0.10/24 (префикс 1-32 при указании шлюза): {addr}",
+  "net.gw_bad": "Шлюз должен быть корректным IPv4-адресом: {gw}",
+  "net.gw_subnet": "Шлюз {gw} не входит в подсеть адреса {addr}",
+  "net.dns_bad": "DNS должен быть корректными IPv4-адресами через пробел: {dns}",
+  "cfm.net_static": "IP-адрес: {addr}\nШлюз: {gw}\nDNS: {dns}",
+  "cfm.net_dhcp": "IP-адрес, шлюз и DNS: назначаются автоматически (DHCP)",
+  "tui.keys_hint": "Клавиши: Up/Down выбор, Enter — выбрать/продолжить, Tab — кнопки Далее/Назад"
 }

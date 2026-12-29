@@ -11,6 +11,7 @@
   шифров SRTP (issue #95). Обновлены payload, quadlet, OpenRC и OTA-проверки.
 
 ## 1.4.13 (2026-12-29)
+
 - CI `pr-check`: на pull request и push в `master` гоняет `make unit`
   (`tests/unit` + `cargo test` onboard). ISO по-прежнему только с тега.
 - После успешного `scripts/test-qemu.sh` удаляются ISO прошлых версий

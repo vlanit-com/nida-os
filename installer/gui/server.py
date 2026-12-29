@@ -12,6 +12,7 @@ Compat один релиз: VLANIT_BRANDING, если NIDA_BRANDING не зад�
 from __future__ import annotations
 
 import html
+import ipaddress
 import json
 import os
 import subprocess
@@ -375,6 +376,56 @@ def tpm_confirm_line(hw: dict) -> str:
     return t("cfm.tpm", tpm=status)
 
 
+def _ipv4_int(text: str) -> int | None:
+    try:
+        return int(ipaddress.IPv4Address(text))
+    except ValueError:
+        return None
+
+
+def validate_static_network(addr: str, gw: str, dns: str) -> str:
+    parts = addr.split("/")
+    if len(parts) != 2:
+        return t("net.addr_cidr", addr=addr)
+    ip_i = _ipv4_int(parts[0])
+    pfx_s = parts[1]
+    if (
+        ip_i is None
+        or not (pfx_s.isascii() and pfx_s.isdigit())
+        or len(pfx_s) > 2
+        or (len(pfx_s) > 1 and pfx_s[0] == "0")
+    ):
+        return t("net.addr_cidr", addr=addr)
+    pfx = int(pfx_s)
+    if pfx > 32:
+        return t("net.addr_cidr", addr=addr)
+    if not gw:
+        return t("net.need_static")
+    if pfx == 0:
+        return t("net.addr_cidr", addr=addr)
+    gw_i = _ipv4_int(gw)
+    if gw_i is None:
+        return t("net.gw_bad", gw=gw)
+    mask = ((0xFFFFFFFF << (32 - pfx)) & 0xFFFFFFFF) if pfx else 0
+    if (ip_i & mask) != (gw_i & mask):
+        return t("net.gw_subnet", addr=addr, gw=gw)
+    for d in dns.split():
+        if _ipv4_int(d) is None:
+            return t("net.dns_bad", dns=dns)
+    return ""
+
+
+def confirm_net_details() -> str:
+    if state.get("net_mode") == "dhcp":
+        return t("cfm.net_dhcp")
+    return t(
+        "cfm.net_static",
+        addr=state.get("net_addr") or "",
+        gw=state.get("net_gw") or "",
+        dns=state.get("net_dns") or "",
+    )
+
+
 # --- render handlers (id → callable) ---
 
 
@@ -486,6 +537,7 @@ def render_network() -> bytes:
 {form_row(t("net.gw"), f'<input type="text" name="net_gw" value="{esc(state.get("net_gw"))}">')}
 {form_row(t("net.dns"), f'<input type="text" name="net_dns" value="{esc(state.get("net_dns") or "9.9.9.9")}">')}
 </table>
+<p class="muted">{esc(t("net.static_hint"))}</p>
 {nav_buttons()}
 </form>
 """
@@ -586,6 +638,7 @@ def render_confirm() -> bytes:
 {esc(t("cfm.disk", disk=state.get("disk")))}
 {esc(mirror)}
 {esc(t("cfm.net", mode=state.get("net_mode"), iface=state.get("iface")))}
+{esc(confirm_net_details())}
 {esc(t("cfm.hostname", hostname=state.get("hostname")))}
 {esc(t("cfm.tz", tz=state.get("timezone")))}
 {esc(t("cfm.admin", user=state.get("admin_user")))}
@@ -763,17 +816,24 @@ def validate_and_advance(form: dict) -> None:
         return
 
     if sid == "network":
-        state["iface"] = (form.get("iface") or [""])[0]
+        state["iface"] = (form.get("iface") or [""])[0].strip()
         state["net_mode"] = (form.get("net_mode") or ["dhcp"])[0]
-        state["net_addr"] = (form.get("net_addr") or [""])[0]
-        state["net_gw"] = (form.get("net_gw") or [""])[0]
-        state["net_dns"] = (form.get("net_dns") or ["9.9.9.9"])[0]
+        state["net_addr"] = (form.get("net_addr") or [""])[0].strip()
+        state["net_gw"] = (form.get("net_gw") or [""])[0].strip()
+        state["net_dns"] = (form.get("net_dns") or ["9.9.9.9"])[0].strip()
         if not state["iface"]:
             state["error"] = t("net.need_iface")
             return
         if state["net_mode"] == "static" and (not state["net_addr"] or not state["net_gw"]):
             state["error"] = t("net.need_static")
             return
+        if state["net_mode"] != "dhcp":
+            net_err = validate_static_network(
+                state["net_addr"], state["net_gw"], state["net_dns"]
+            )
+            if net_err:
+                state["error"] = net_err
+                return
         go_next(sid)
         return
 
@@ -801,7 +861,9 @@ def validate_and_advance(form: dict) -> None:
         state["wg"] = (form.get("wg") or ["no"])[0]
         state["wg_addr"] = (form.get("wg_addr") or ["10.66.66.1/24"])[0].strip() or "10.66.66.1/24"
         state["wg_port"] = (form.get("wg_port") or ["51820"])[0].strip() or "51820"
-        if state["wg"] == "yes" and not state["wg_port"].isdigit():
+        if state["wg"] == "yes" and not (
+            state["wg_port"].isascii() and state["wg_port"].isdigit()
+        ):
             state["error"] = t("wg.port_bad")
             return
         go_next(sid)

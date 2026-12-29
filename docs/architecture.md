@@ -231,7 +231,10 @@ logind (`/etc/systemd/logind.conf.d/01-nida.conf`, 1.2.4):
   тот же первый шаг; locale live `C.UTF-8`.
   GUI ходит только по `enabled: true` collect; handlers в
   `installer/gui/server.py` (`RENDERERS`).
-  Сводка подтверждения показывает язык, TPM 2.0, диск, сеть и портал.
+  Сводка подтверждения показывает язык, TPM 2.0, диск, сеть (интерфейс,
+  режим; для static — IP с префиксом, шлюз и DNS; для DHCP — строка DHCP)
+  и портал. В TUI у списков есть `on_submit` на Enter, подпись `SSH:` и
+  строка подсказки клавиш; спека `docs/specs/field-wizard-network-96.md`.
 - Шаблоны: `installer/gui/templates/layout.html`.
 - Брендинг: `installer/branding/<profile>/` + `NIDA_BRANDING`
   (default `default`).
@@ -246,4 +249,7 @@ logind (`/etc/systemd/logind.conf.d/01-nida.conf`, 1.2.4):
 - Нет фиксированных `/dev/sda|nvme0n1`.
 - Деструктивные операции — только после явного подтверждения (интерактив)
   или `confirm: yes` (только автоустановка в тестах).
+- Статический сетевой адрес — только IPv4 CIDR с префиксом; проверка в UI
+  и в `install_validate_preflight` до `apply_live_network` и разметки диска
+  (для JSON и autoinstall). Alpine `netmask` вычисляется из префикса.
 - Контрольные суммы payload проверяются перед разметкой.

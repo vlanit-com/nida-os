@@ -151,6 +151,8 @@ install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-lock-atc-data.sh" \
     "$ROOTFS/opt/nida/nida-lock-atc-data.sh"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/lib-checks.sh" \
     "$ROOTFS/opt/nida/lib/checks.sh"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/lib-checks-en.sh" \
+    "$ROOTFS/opt/nida/lib/checks-en.sh"
 # периодический doctor по таймеру (issue #87): каждые 5 минут, только установленная система
 install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-doctor-scheduled.sh" \
     "$ROOTFS/usr/local/sbin/nida-doctor-scheduled"
