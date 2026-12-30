@@ -163,5 +163,13 @@ hardware_warnings() {
     if [ "$HW_TPM_USABLE" != true ]; then
         warnings="${warnings}$(nida_msg hw.warn.tpm "reason=$HW_TPM_REASON")\n"
     fi
+    if declare -F list_candidate_disks >/dev/null; then
+        local dev _size _tran model
+        while IFS='|' read -r dev _size _tran model; do
+            case "$model" in
+                *"Nida OS") warnings="${warnings}$(nida_msg hw.warn.nida "disk=$dev")\n" ;;
+            esac
+        done < <(list_candidate_disks)
+    fi
     echo -e "${warnings:-}"
 }

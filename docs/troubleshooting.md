@@ -95,6 +95,16 @@ ls /var/lib/nida/atc-password-broken 2>/dev/null
 - Пакет: `scripts/build-update-package.sh` (ключ релиза вне репо).
 - Журналы: `/var/log/nida-update.log`, `/var/log/nida-backup.log`.
 
+## Установка поверх прежней Nida OS
+
+- Диск с готовой системой помечен `Nida OS` в списке дисков, на экране
+  оборудования есть предупреждение. Прежний LVM установщик снимает сам.
+- `autoinstall.yaml` готовую систему не стирает: нужен ключ
+  `overwrite: yes`.
+- «остался от прежней Nida OS»: выберите оба диска прежнего зеркала или
+  отключите второй.
+- Журнал установки на готовой системе: `/var/log/nida-install.log` (root).
+
 ## Бэкап на USB
 
 - `nida-backup` — останавливает MikoPBX, пишет tar.zst (cf + storage +
