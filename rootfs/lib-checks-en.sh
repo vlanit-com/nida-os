@@ -57,6 +57,12 @@ hint_en_lvm-mirror-health() { echo "lvs -a -o +health_status; Mirror-Disk-Replac
 desc_en_btrfs-device-stats() { echo "Btrfs device stats report no I/O errors"; }
 hint_en_btrfs-device-stats() { echo "btrfs device stats /; check disks/cables"; }
 
+desc_en_disk-smart() { echo "no disk reports a failure (SMART)"; }
+hint_en_disk-smart() { echo "smartctl -a /dev/<disk>; replace the disk: runbook Mirror-Disk-Replace (wiki)"; }
+
+desc_en_reboot-required() { echo "updates are in effect (no restart is due)"; }
+hint_en_reboot-required() { echo "restart outside working hours; reason: cat /run/reboot-required.pkgs"; }
+
 desc_en_efi-esp() { echo "ESP mounted, EFI bootloader present"; }
 hint_en_efi-esp() { hint_efi-esp; }
 

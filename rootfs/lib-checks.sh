@@ -19,7 +19,7 @@
 if grep -Eq '^ID_LIKE=.*alpine|^NIDA_TRACK=alpine|^ID=alpine' /etc/os-release 2>/dev/null; then
 CHECK_GROUPS=(
     "system:hostname timezone-set chrony-active ntp-synchronized apk-repos tpm2-tools tpm-status"
-    "disks:btrfs-root btrfs-subvol-mikopbx-cf fstab-uuid btrfs-snapshot-list btrfs-device-stats disk-space lvm-layout lvm-mirror-health efi-esp"
+    "disks:btrfs-root btrfs-subvol-mikopbx-cf fstab-uuid btrfs-snapshot-list btrfs-device-stats disk-space lvm-layout lvm-mirror-health disk-smart efi-esp"
     "network:networking-active network-address dns-resolve wireguard-active wireguard-handshake"
     "firewall:nft-active nft-policy-drop nft-no-testnet nft-localhost-root-only ports-listening"
     "ssh:ssh-host-keys ssh-service-active security-root-ssh-denied security-fail2ban bin-login-present"
@@ -30,13 +30,13 @@ CHECK_GROUPS=(
 else
 CHECK_GROUPS=(
     "system:hostname timezone-set timesyncd ntp-synchronized apt-security-source unattended-upgrades tpm2-tools tpm-status"
-    "disks:btrfs-root btrfs-subvol-mikopbx-cf fstab-uuid btrfs-snapshot-list btrfs-device-stats disk-space lvm-layout lvm-mirror-health efi-esp"
+    "disks:btrfs-root btrfs-subvol-mikopbx-cf fstab-uuid btrfs-snapshot-list btrfs-device-stats disk-space lvm-layout lvm-mirror-health disk-smart efi-esp"
     "network:networkd-active network-address dns-resolve wireguard-active wireguard-handshake"
     "firewall:nft-active nft-policy-drop nft-no-testnet nft-localhost-root-only ports-listening"
     "ssh:ssh-host-keys ssh-service-active security-root-ssh-denied security-fail2ban bin-login-present"
     "mikopbx:quadlet-service mikopbx-service-active mikopbx-image-version mikopbx-cf-nonempty atc-ssh-port-23 atc-password-nonempty atc-secret-exists atc-no-plaintext-in-quadlet atc-env-in-container atc-dns-configured atc-db-not-public atc-password-not-in-journal atc-stop-timeout pids-limit mikopbx-webui mikopbx-api-login"
     "logs:journal-persistent journal-last-boot"
-    "updates:apt-upgradable pre-update-snapshot mikopbx-image-pin ota-package-present ota-last-result"
+    "updates:apt-upgradable reboot-required pre-update-snapshot mikopbx-image-pin ota-package-present ota-last-result"
     "portal:onboard-client onboard-secrets onboard-tunnel"
 )
 fi
@@ -181,6 +181,22 @@ check_lvm-mirror-health() {
     return 0
 }
 hint_lvm-mirror-health() { echo "lvs -a -o +health_status; runbook Mirror-Disk-Replace (wiki)"; }
+
+# SMART внутренних дисков. Код smartctl - биты: 0 и 1 - диск не отвечает
+# или SMART нет (виртуальный диск), 3 - диск сам сообщает об отказе.
+desc_disk-smart() { echo "диски не сообщают об отказе (SMART)"; }
+check_disk-smart() {
+    command -v smartctl >/dev/null 2>&1 || return 2
+    local d rc seen=0
+    for d in $(lsblk -dnrpo NAME,TYPE,TRAN 2>/dev/null | awk '$2=="disk" && $3!="usb"{print $1}'); do
+        smartctl -H "$d" >/dev/null 2>&1
+        rc=$?
+        [ $((rc & 8)) -eq 0 ] || return 1
+        [ $((rc & 3)) -ne 0 ] || seen=1
+    done
+    [ "$seen" -eq 1 ] || return 2
+}
+hint_disk-smart() { echo "smartctl -a /dev/<диск>; замените диск: runbook Mirror-Disk-Replace (wiki)"; }
 
 desc_btrfs-device-stats() { echo "Btrfs device stats без ошибок I/O"; }
 check_btrfs-device-stats() {
@@ -589,6 +605,11 @@ check_apt-upgradable() {
     return 3
 }
 hint_apt-upgradable() { echo "apt-get upgrade; unattended-upgrades"; }
+
+# Ядро и библиотеки ставятся сами, перезагрузку выбирает человек.
+desc_reboot-required() { echo "обновления вступили в силу (перезагрузка не ждёт)"; }
+check_reboot-required() { [ ! -e "${NIDA_REBOOT_FLAG:-/run/reboot-required}" ] || return 3; }
+hint_reboot-required() { echo "перезагрузите вне рабочих часов; причина: cat /run/reboot-required.pkgs"; }
 
 desc_pre-update-snapshot() { echo "есть pre-update снапшот (откат)"; }
 check_pre-update-snapshot() {

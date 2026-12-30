@@ -189,6 +189,10 @@ install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-nida-update.conf" \
 # безопасность: автообновления, sshd, fail2ban
 install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-apt-20nida-auto-upgrades" \
     "$ROOTFS/etc/apt/apt.conf.d/20nida-auto-upgrades"
+install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-esp-sync" \
+    "$ROOTFS/usr/local/sbin/nida-esp-sync"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-apt-90nida-esp-sync" \
+    "$ROOTFS/etc/apt/apt.conf.d/90nida-esp-sync"
 # degraded-активация vg0 в initramfs (штатная автоактивация — только
 # когда VG полна; при умершем диске зеркала без хука корень не найден)
 install -D -m 0755 \
