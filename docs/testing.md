@@ -380,6 +380,18 @@ WARN, не FAIL. Спека: `docs/specs/t11-performance-baseline.md`.
   бланк для человека: `docs/hardware-checklist.md`
   (зеркало на двух SSD, проверки после установки, портал/TPM, звонок
   AES-GCM, паритет, выдержка; результаты — сюда вручную).
+- **Приёмка сборки к проду** — бланк `docs/prod-readiness-checklist.md`
+  (подлинность ISO, звонки/AES-GCM, зеркало, 10 снятий питания, откат OTA,
+  restore бэкапа на чистую ОС, выдержка под нагрузкой, подпись портала,
+  решение Go/No-Go с подписями) и полевой помощник
+  `scripts/prod-readiness-check.sh` (запускается на уже установленной
+  ОС, проверяет систему и сценарии без пунктов мастера установки, собирает
+  evidence и `report.md`/`report.json`; интерфейс по умолчанию английский,
+  русский — `--lang ru`). Скрипт: [`scripts/prod-readiness-check.sh`](../scripts/prod-readiness-check.sh),
+  скачать с wiki: [prod-readiness-check.sh](https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh).
+  Инструкция: [`docs/prod-check-guide.md`](prod-check-guide.md) и
+  [`docs/prod-check-guide-en.md`](prod-check-guide-en.md).
+  HTML: [`docs/prod-check-html/index.html`](prod-check-html/index.html).
 
 ## Воспроизводимость сборки
 
