@@ -3,7 +3,8 @@
 #
 # nida-rollback [имя-снапшота]   (без аргумента: список и выбор)
 #
-# Имя без суффикса части: 20261230-101500-pre-update. До остановки АТС
+# Имя без суффикса части: 20261230-101500-pre-update, или одна метка
+# (pre-update): берётся последний полный снапшот с ней. До остановки АТС
 # проверяются все четыре части снапшота (@, @var_log, mikopbx-cf,
 # mikopbx-storage): неполный снапшот ничего не меняет.
 # Записи разговоров, сделанные после снапшота, остаются.
@@ -68,6 +69,13 @@ if [ -z "$SNAP" ]; then
 fi
 SNAP="${SNAP%-@}"
 [[ "$SNAP" =~ ^[a-zA-Z0-9._-]+$ ]] || die "недопустимое имя: $SNAP"
+WANT="$SNAP"
+if [ -n "$(missing_parts "$SNAP")" ]; then
+    # метка без времени, как в nida-snapshot create <имя>
+    while read -r name; do
+        [[ "$name" =~ ^[0-9]{8}-[0-9]{6}-(.+)$ ]] && [ "${BASH_REMATCH[1]}" = "$WANT" ] && SNAP="$name"
+    done < <(list_snapshots)
+fi
 MISSING="$(missing_parts "$SNAP")"
 [ -z "$MISSING" ] || die "в снапшоте $SNAP нет частей: ${MISSING% }. Ничего не изменено, АТС работает"
 

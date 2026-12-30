@@ -56,6 +56,13 @@ out="$(rb 20261230-100000-pre-update-@)"; rc=$?
 { [ "$(cat "$DATA/mikopbx-storage/$REC/2.wav" 2>/dev/null)" = after ] && [ "$(cat "$DATA/mikopbx-storage/$REC/1.wav")" = before ]; } \
     && ok "запись после снапшота осталась" || bad "запись после снапшота потеряна"
 
+fresh; echo newest > "$SYS/@snapshots/20261230-100000-pre-update-@/v"
+out="$(rb pre-update)"; rc=$?
+{ [ "$rc" = 0 ] && [ "$(cat "$SYS/@/v")" = newest ]; } \
+    && ok "метка pre-update: последний снапшот с ней" || bad "метка: rc=$rc $out"
+fresh; out="$(rb update)"; rc=$?
+{ [ "$rc" = 2 ] && [ ! -s "$CALLS" ]; } && ok "чужая метка: АТС не тронута" || bad "чужая метка: rc=$rc $out"
+
 # USB: точка монтирования раздела найдена, путь с пробелом цел
 for tool in nida-backup nida-update; do
     eval "$(sed -n '/^usb_mounts()/,/^}/p' "$ROOT/snapshots/$tool")"
