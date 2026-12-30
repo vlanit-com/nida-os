@@ -95,7 +95,7 @@ LV (оба — `raid1`, по легу на каждый PV):
 
 - `installer/lib/disk.sh` — разметка второго диска, pvcreate/vgcreate/
   lvcreate (тип по режиму).
-- `rootfs/nida-esp-sync` — после каждой установки пакетов (apt
+- `rootfs/nida-esp-sync`: после каждой установки пакетов (apt
   `Post-Invoke`) копирует загрузчик на ESP второго диска и в запасной
   `EFI/BOOT/BOOTX64.EFI`.
 - `installer/lib/deploy.sh` — ESP-B, mkfs.btrfs на LV, fstab (UUID без
