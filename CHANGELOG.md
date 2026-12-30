@@ -6,16 +6,32 @@
 
 ## Unreleased
 
-- Пин образа MikoPBX обновлён с `2026.6.99` до `2026.11.1-amd64`
-  (`sha256:868b61d2…`): в образе нет сбоя звука при AES-GCM первым в списке
-  шифров SRTP (issue #95). Обновлены payload, quadlet, OpenRC и OTA-проверки.
-
-## 1.4.13 (2026-12-29)
+## 1.4.13 (2026-12-30)
 
 - CI `pr-check`: на pull request и push в `master` гоняет `make unit`
-  (`tests/unit` + `cargo test` onboard). ISO по-прежнему только с тега.
+  (`tests/unit` + `cargo test` onboard и TUI). ISO по-прежнему только с тега.
 - После успешного `scripts/test-qemu.sh` удаляются ISO прошлых версий
   из `dist/`. Текущая версия, её суммы и `build/payload` остаются.
+- Пин образа MikoPBX обновлён с `2026.6.99` до `2026.11.1-amd64`
+  (`sha256:868b61d2…`): в образе устранён сбой звука при AES-GCM первым
+  в списке шифров SRTP (issue #95). Обновлены payload, quadlet, OpenRC
+  и OTA-проверки. Спека `docs/specs/mikopbx-pin.md`.
+- `nida-doctor` по расписанию (issue #87): systemd-таймер на Debian
+  (`OnBootSec=2min`, `OnUnitActiveSec=5min`) и cron на Alpine. Результат
+  атомарно пишется в `/var/lib/nida/doctor-last.json` с `checked_at`, в
+  журнал (`-t nida-doctor`) идут только смены статуса проверки
+  (`FAIL`/`WARN` и `RECOVERED`). Спека `docs/specs/doctor-scheduled.md`.
+- Мастер сети и TUI (issue #96): статический IPv4 принимается только с
+  маской префикса и шлюзом — в TUI, GUI и preflight до разметки диска.
+  Enter в списках языка, диска, интерфейса и режима сети продолжает мастер,
+  на экранах TUI есть подсказка клавиш, над `On/Off` подпись `SSH:`.
+  Подтверждение показывает адрес с маской, шлюз и DNS. Текст `fin.portal_later`
+  на финишном экране выводится по `PORTAL_SKIP` и больше не пропадает после
+  размонтирования целевой системы. Спека `docs/specs/field-wizard-network-96.md`.
+- Язык отчёта `nida-doctor` (issue #96): `NIDA_DOCTOR_LANG` → `/etc/nida/lang`
+  → локаль. На English `desc`/`hint` и `SUMMARY` на английском, английский
+  каталог `checks-en.sh` ставится на Debian и Alpine. Проверки без
+  `| grep -q` под `pipefail`: `nft-policy-drop` не уходит в `SKIP` от SIGPIPE.
 - `nida-onboard connect`: туннель после ребута, `up` после handshake,
   повтор службы, 401 только при `gone`, 409 и `Retry-After`, QR полными
   блоками (шрифт консоли без полублоков), запросы хаба по `http://` только
@@ -44,6 +60,15 @@
   а не встроенный список `1.1.1.1`, `8.8.8.8`, `77.88.8.8`. Проверка
   `atc-dns-configured` в doctor и тест-агенте. Issue `#94`, спека
   `docs/specs/mikopbx-dns.md`.
+- Alpine: русский `dialog` в live на шрифте Terminus `ter-v16n` из пакета
+  `terminus-font` (fallback `UniCyr`), `musl-locales` в golden. Локаль
+  проверяется через `setlocale` с переходом процесса на `C.UTF-8` без смены
+  языка интерфейса (`INSTALL_LANG`). Проверено кадрами русского `dialog`
+  в QEMU без потери кириллицы.
+- Открыто для проверки на стенде и железе: живой звонок с AES-GCM первым
+  шифром SRTP на пине `2026.11.1` (issue #95) и вывод кода подключения
+  портала на `tty1` на боксе с рабочим TPM 2.0 (на QEMU без TPM клиент
+  не запускает connect, #85).
 
 ## 1.4.12 (2026-12-25)
 
