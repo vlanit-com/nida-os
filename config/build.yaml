@@ -43,4 +43,6 @@ output:
   iso_size_margin_pct: 5
   # Alpine-трек (check-iso-size.sh при имени *-alpine-*.iso, CI build-iso-alpine).
   # Замер 1.4.4: ~600 MiB. Тот же iso_size_margin_pct.
-  iso_alpine_baseline_mib: 620
+  # 1.4.13 CI: 651,3 MiB (onboard-клиент, TUI, musl-locales, terminus-font) —
+  # порог 620×1,05=651,0 MiB не прошёл на 0,29 MiB; baseline 632 → порог 663,6 MiB.
+  iso_alpine_baseline_mib: 632
