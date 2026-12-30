@@ -255,6 +255,9 @@ install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-onboard-day2.service" \
     "$ROOTFS/etc/systemd/system/nida-onboard-day2.service"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/wg-quick@wg-box.service.d/10-nida.conf" \
     "$ROOTFS/etc/systemd/system/wg-quick@wg-box.service.d/10-nida.conf"
+# часы до старта туннеля (зовёт 10-nida.conf)
+install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-clock" \
+    "$ROOTFS/usr/local/sbin/nida-clock"
 install -d -m 0700 "$ROOTFS/etc/nida/onboard"
 # публичный ключ подписи портала. Нет файла — привязка необязательна.
 # Вернуть жёсткую проверку: файл /etc/nida/onboard/portal-key-required
