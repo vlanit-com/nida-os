@@ -9,5 +9,5 @@
 Критерии issues: [`field-first-box.md`](field-first-box.md) (#42),
 GUI на железе (#49), заставка (#14).
 
-ISO: релиз [v1.4.11](https://github.com/vlanit-com/nida-os/releases/tag/v1.4.11).
-Локальная пересборка для выезда не используется.
+ISO: релиз [v1.4.13](https://github.com/vlanit-com/nida-os/releases/tag/v1.4.13)
+(Debian или Alpine). Локальная пересборка для выезда не используется.
