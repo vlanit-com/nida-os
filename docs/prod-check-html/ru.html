@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Проверка установленной Nida OS перед продом</title>
-  <link rel="stylesheet" href="app.css?v=8">
+  <link rel="stylesheet" href="app.css?v=9">
 </head>
 <body>
   <div class="progress" aria-hidden="true"><span></span></div>
@@ -45,6 +45,7 @@ echo "fa4568a6e725a749f10362c4b7cbfa5160a8a0167e9543d698f7b82d36ec2c53  prod-rea
   <p>Для короткой базовой проверки без перезагрузок достаточно каталога на боксе:</p>
   <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>--out /tmp/prod-check</pre></div>
   <p>Если дальше будут <code>powercut</code> или <code>rollback</code>, сразу пишите <code>--out</code> на смонтированную USB. <code>nida-rollback</code> откатывает корневой subvolume: файлы в <code>/tmp</code> и <code>/home</code>, появившиеся после снапшота, пропадут.</p>
+  <p>Раздел сверьте по <code>lsblk</code>.</p>
   <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo mkdir -p /mnt/usb-bak
 sudo mount /dev/sdX1 /mnt/usb-bak</pre></div>
   <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>--out /mnt/usb-bak/prod-check</pre></div>
@@ -57,10 +58,11 @@ sudo mount /dev/sdX1 /mnt/usb-bak</pre></div>
   <h2><span class="num">3</span>Запустите автопроверки</h2>
   <p>Нужны SSH с <code>sudo</code> и терминал <code>ssh -t</code>. Без <code>sudo</code> скрипт печатает, что субкоманда <code>auto</code> требует root, и выходит с кодом <code>1</code>.</p>
   <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --out /tmp/prod-check'</pre></div>
-  <p>Для бокса с зеркалом добавьте <code>--expect-mirror</code>.</p>
+  <p>Для бокса с зеркалом добавьте <code>--expect-mirror</code>. Без raid1 тогда будет <code>FAIL</code> строки <code>mirror.layout</code>. На однодисковом боксе без этого флага и без файла <code>mirror.expected</code> строка получает <code>SKIP</code>.</p>
   <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --expect-mirror --out /tmp/prod-check'</pre></div>
   <p><code>auto</code> конфигурацию ОС не меняет. Три ручных теста остаются <code>PENDING</code>, пока вы их не отметите. Код <code>1</code> ставится только при <code>FAIL</code>.</p>
   <figure class="shot"><img src="assets/ru/02-auto-run.png" alt="Прогон auto"><figcaption>Пример вывода. Это не снимок живого бокса. Нужны статусы и строка Вердикт.</figcaption></figure>
+  <p>Если удобнее ответить в терминале сразу после <code>auto</code>, добавьте <code>--interactive</code>.</p>
   <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --interactive --out /tmp/prod-check'</pre></div>
 </section>
 
@@ -119,8 +121,9 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru mark sec.ssh-lo
     <summary>Бэкап и восстановление данных</summary>
     <div class="inner">
       <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru backup /mnt/usb-bak --out /mnt/usb-bak/prod-check</pre></div>
-      <p><code>restore-data</code> распаковывает только <code>data.tar.zst</code>. Для продолжения введите <code>RESTORE</code>.</p>
+      <p><code>restore-data</code> принимает каталог бэкапа. Имя выглядит как <code>nida-backup-HOST-ДАТА.tar.zst</code>: это папка, внутри лежит <code>data.tar.zst</code>. Команда распаковывает только данные АТС. Текущие номера, история и настройки, которых нет в бэкапе, пропадут. Для продолжения введите <code>RESTORE</code>.</p>
       <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru restore-data /mnt/usb-bak/nida-backup-HOST-ДАТА.tar.zst --out /mnt/usb-bak/prod-check</pre></div>
+      <p>Имя каталога возьмите из вывода <code>backup</code> или из <code>last-backup-dir.txt</code> в <code>--out</code>.</p>
     </div>
   </details>
   <details class="block">
@@ -144,6 +147,8 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru mark sec.ssh-lo
       <tr><td>mark: статус должен быть ok, no, skip, ок, нет или пропуск</td><td>Передайте один из этих статусов.</td></tr>
       <tr><td>ota: нет файла подписи</td><td>Положите <code>.asc</code> рядом с пакетом.</td></tr>
       <tr><td>нужен терминал</td><td>Запустите <code>ssh -t</code> или добавьте <code>--yes</code>.</td></tr>
+      <tr><td>restore-data: каталог бэкапа невалиден</td><td>Укажите каталог после успешного <code>backup</code>, не отдельный файл.</td></tr>
+      <tr><td>Отменено</td><td>Введите <code>RESTORE</code> целиком или передайте <code>--yes</code>.</td></tr>
       <tr><td>Вердикт ТРЕБУЕТСЯ ПОДТВЕРЖДЕНИЕ</td><td>Выполните звонки и вход по SSH, затем <code>mark</code>.</td></tr>
       <tr><td>Вердикт ПРОВАЛ: есть FAIL</td><td>Откройте ID в скобках. Не закрывайте пункт через <code>mark ок</code>.</td></tr>
     </tbody>
@@ -170,6 +175,6 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru mark sec.ssh-lo
     </main>
   </div>
   <p class="footer">Nida OS · https://github.com/vlanit-com/nida-os · SHA256 fa4568a6e725a749f10362c4b7cbfa5160a8a0167e9543d698f7b82d36ec2c53</p>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

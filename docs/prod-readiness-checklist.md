@@ -98,7 +98,7 @@ ssh-copy-id <user>@<IP_бокса>   # после установки, под п�
 скачать с wiki: [prod-readiness-check.sh](https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh).
 Пошаговая инструкция: [`docs/prod-check-guide.md`](prod-check-guide.md)
 (English: [`docs/prod-check-guide-en.md`](prod-check-guide-en.md)).
-HTML: [`docs/prod-check-html/index.html`](prod-check-html/index.html).
+HTML: [открыть страницы](https://htmlpreview.github.io/?https://github.com/vlanit-com/nida-os/blob/docs/prod-readiness-checklist/docs/prod-check-html/index.html). Файлы: [`docs/prod-check-html/index.html`](prod-check-html/index.html).
 
 ```bash
 scp scripts/prod-readiness-check.sh USER@IP:/tmp/

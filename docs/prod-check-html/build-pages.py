@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SHA = "fa4568a6e725a749f10362c4b7cbfa5160a8a0167e9543d698f7b82d36ec2c53"
 SCRIPT = "https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh"
-CACHE = "8"
+CACHE = "9"
 
 PAGES = {
     "ru": {
@@ -97,6 +97,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
   <p>Для короткой базовой проверки без перезагрузок достаточно каталога на боксе:</p>
   {cmd("--out /tmp/prod-check", c, d)}
   <p>Если дальше будут <code>powercut</code> или <code>rollback</code>, сразу пишите <code>--out</code> на смонтированную USB. <code>nida-rollback</code> откатывает корневой subvolume: файлы в <code>/tmp</code> и <code>/home</code>, появившиеся после снапшота, пропадут.</p>
+  <p>Раздел сверьте по <code>lsblk</code>.</p>
   {cmd("sudo mkdir -p /mnt/usb-bak\nsudo mount /dev/sdX1 /mnt/usb-bak", c, d)}
   {cmd("--out /mnt/usb-bak/prod-check", c, d)}
   <p>Если путь начинается с <code>/mnt/</code> или <code>/media/</code>, скрипт проверяет, что USB смонтирована. Иначе он завершается с кодом <code>3</code> и отчёт на корневой диск не пишет.</p>
@@ -108,10 +109,11 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
   <h2><span class="num">3</span>Запустите автопроверки</h2>
   <p>Нужны SSH с <code>sudo</code> и терминал <code>ssh -t</code>. Без <code>sudo</code> скрипт печатает, что субкоманда <code>auto</code> требует root, и выходит с кодом <code>1</code>.</p>
   {cmd("ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --out /tmp/prod-check'", c, d)}
-  <p>Для бокса с зеркалом добавьте <code>--expect-mirror</code>.</p>
+  <p>Для бокса с зеркалом добавьте <code>--expect-mirror</code>. Без raid1 тогда будет <code>FAIL</code> строки <code>mirror.layout</code>. На однодисковом боксе без этого флага и без файла <code>mirror.expected</code> строка получает <code>SKIP</code>.</p>
   {cmd("ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --expect-mirror --out /tmp/prod-check'", c, d)}
   <p><code>auto</code> конфигурацию ОС не меняет. Три ручных теста остаются <code>PENDING</code>, пока вы их не отметите. Код <code>1</code> ставится только при <code>FAIL</code>.</p>
   {shot(f"{img}/02-auto-run.png", "Прогон auto", "Пример вывода. Это не снимок живого бокса. Нужны статусы и строка Вердикт.")}
+  <p>Если удобнее ответить в терминале сразу после <code>auto</code>, добавьте <code>--interactive</code>.</p>
   {cmd("ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --interactive --out /tmp/prod-check'", c, d)}
 </section>
 
@@ -168,8 +170,9 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
     <summary>Бэкап и восстановление данных</summary>
     <div class="inner">
       {cmd("sudo bash /tmp/prod-readiness-check.sh --lang ru backup /mnt/usb-bak --out /mnt/usb-bak/prod-check", c, d)}
-      <p><code>restore-data</code> распаковывает только <code>data.tar.zst</code>. Для продолжения введите <code>RESTORE</code>.</p>
+      <p><code>restore-data</code> принимает каталог бэкапа. Имя выглядит как <code>nida-backup-HOST-ДАТА.tar.zst</code>: это папка, внутри лежит <code>data.tar.zst</code>. Команда распаковывает только данные АТС. Текущие номера, история и настройки, которых нет в бэкапе, пропадут. Для продолжения введите <code>RESTORE</code>.</p>
       {cmd("sudo bash /tmp/prod-readiness-check.sh --lang ru restore-data /mnt/usb-bak/nida-backup-HOST-ДАТА.tar.zst --out /mnt/usb-bak/prod-check", c, d)}
+      <p>Имя каталога возьмите из вывода <code>backup</code> или из <code>last-backup-dir.txt</code> в <code>--out</code>.</p>
     </div>
   </details>
   <details class="block">
@@ -193,6 +196,8 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
       <tr><td>mark: статус должен быть ok, no, skip, ок, нет или пропуск</td><td>Передайте один из этих статусов.</td></tr>
       <tr><td>ota: нет файла подписи</td><td>Положите <code>.asc</code> рядом с пакетом.</td></tr>
       <tr><td>нужен терминал</td><td>Запустите <code>ssh -t</code> или добавьте <code>--yes</code>.</td></tr>
+      <tr><td>restore-data: каталог бэкапа невалиден</td><td>Укажите каталог после успешного <code>backup</code>, не отдельный файл.</td></tr>
+      <tr><td>Отменено</td><td>Введите <code>RESTORE</code> целиком или передайте <code>--yes</code>.</td></tr>
       <tr><td>Вердикт ТРЕБУЕТСЯ ПОДТВЕРЖДЕНИЕ</td><td>Выполните звонки и вход по SSH, затем <code>mark</code>.</td></tr>
       <tr><td>Вердикт ПРОВАЛ: есть FAIL</td><td>Откройте ID в скобках. Не закрывайте пункт через <code>mark ок</code>.</td></tr>
     </tbody>
@@ -238,6 +243,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
   <p>For a short baseline check with no reboots, a directory on the box is enough:</p>
   {cmd("--out /tmp/prod-check", c, d)}
   <p>If you will run <code>powercut</code> or <code>rollback</code>, put <code>--out</code> on a mounted USB. <code>nida-rollback</code> rolls back the root subvolume. Files that appeared in <code>/tmp</code> and <code>/home</code> after the snapshot disappear.</p>
+  <p>Check the partition with <code>lsblk</code>.</p>
   {cmd("sudo mkdir -p /mnt/usb-bak\nsudo mount /dev/sdX1 /mnt/usb-bak", c, d)}
   {cmd("--out /mnt/usb-bak/prod-check", c, d)}
   <p>If the path starts with <code>/mnt/</code> or <code>/media/</code>, the script checks that the USB is mounted. Otherwise it exits with code <code>3</code> and does not write the report to the root disk.</p>
@@ -249,10 +255,11 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
   <h2><span class="num">3</span>Run the automatic checks</h2>
   <p>You need SSH with <code>sudo</code> and a terminal (<code>ssh -t</code>). Without <code>sudo</code> the script prints that <code>auto</code> requires root and exits with code <code>1</code>.</p>
   {cmd("ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --out /tmp/prod-check'", c, d)}
-  <p>On a mirrored box, add <code>--expect-mirror</code>.</p>
+  <p>On a mirrored box, add <code>--expect-mirror</code>. Missing raid1 then gives <code>FAIL</code> on <code>mirror.layout</code>. On a single-disk box without that flag and without <code>mirror.expected</code>, the row gets <code>SKIP</code>.</p>
   {cmd("ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --expect-mirror --out /tmp/prod-check'", c, d)}
   <p><code>auto</code> does not change OS configuration. The three manual tests stay <code>PENDING</code> until you mark them. Exit code <code>1</code> is set only on <code>FAIL</code>.</p>
   {shot(f"{img}/02-auto-run.png", "auto run", "Sample output. This is not a live-box capture. Statuses and the Verdict line.")}
+  <p>To answer in the terminal right after <code>auto</code>, add <code>--interactive</code>.</p>
   {cmd("ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --interactive --out /tmp/prod-check'", c, d)}
 </section>
 
@@ -264,7 +271,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
   <p><strong>sec.ssh-login.</strong> Log in from the laptop as a normal user. Root SSH is already checked by <code>auto</code>.</p>
   {cmd("ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh mark voice.test-call ok \"call 101-102, two-way audio, CDR row\" --out /tmp/prod-check'\nssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh mark voice.aes-gcm-call ok \"AES-GCM first, two-way audio\" --out /tmp/prod-check'\nssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh mark sec.ssh-login ok \"login from the laptop succeeded\" --out /tmp/prod-check'", c, d)}
   {shot(f"{img}/04-mark-manual.png", "Mark manual tests", "voice.test-call, voice.aes-gcm-call, and sec.ssh-login should be OK.")}
-  <p>Instead of <code>ok</code> you can pass <code>no</code> or <code>skip</code>. Then download the report directory:</p>
+  <p>Instead of <code>ok</code> you can pass <code>no</code> or <code>skip</code>. Russian <code>ок</code>, <code>нет</code>, and <code>пропуск</code> are also accepted. Then download the report directory:</p>
   {cmd("scp -r USER@IP:/tmp/prod-check ./prod-check-report", c, d)}
 </section>
 
@@ -309,8 +316,9 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
     <summary>Backup and data restore</summary>
     <div class="inner">
       {cmd("sudo bash /tmp/prod-readiness-check.sh backup /mnt/usb-bak --out /mnt/usb-bak/prod-check", c, d)}
-      <p><code>restore-data</code> unpacks only <code>data.tar.zst</code>. Type <code>RESTORE</code> to continue.</p>
+      <p><code>restore-data</code> takes the backup directory. The name looks like <code>nida-backup-HOST-DATE.tar.zst</code>: it is a folder, and <code>data.tar.zst</code> sits inside it. The command unpacks only PBX data. Numbers, history, and settings that are not in the backup disappear. Type <code>RESTORE</code> to continue.</p>
       {cmd("sudo bash /tmp/prod-readiness-check.sh restore-data /mnt/usb-bak/nida-backup-HOST-DATE.tar.zst --out /mnt/usb-bak/prod-check", c, d)}
+      <p>Take the directory name from the <code>backup</code> output or from <code>last-backup-dir.txt</code> in <code>--out</code>.</p>
     </div>
   </details>
   <details class="block">
@@ -331,9 +339,11 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
       <tr><td><code>sha256sum</code> did not print OK</td><td>Download the script again and check the hash.</td></tr>
       <tr><td>subcommand requires root</td><td>Run with <code>sudo</code>.</td></tr>
       <tr><td>USB is not mounted</td><td>Mount the USB at the same point and repeat the command.</td></tr>
-      <tr><td>mark: status must be ok, no, or skip</td><td>Pass one of those statuses.</td></tr>
+      <tr><td>mark: status must be ok, no, or skip</td><td>Pass <code>ok</code>, <code>no</code>, or <code>skip</code>. Russian <code>ок</code>, <code>нет</code>, and <code>пропуск</code> are also accepted.</td></tr>
       <tr><td>ota: signature file is missing</td><td>Put <code>.asc</code> next to the package.</td></tr>
       <tr><td>a terminal is required</td><td>Use <code>ssh -t</code> or add <code>--yes</code>.</td></tr>
+      <tr><td>restore-data: backup directory is invalid</td><td>Pass the directory from a successful <code>backup</code>, not a single file.</td></tr>
+      <tr><td>Cancelled</td><td>Type <code>RESTORE</code> in full, or pass <code>--yes</code>.</td></tr>
       <tr><td>Verdict MANUAL TESTS NEED CONFIRMATION</td><td>Place the calls and the SSH login, then <code>mark</code>.</td></tr>
       <tr><td>Verdict FAIL: checks failed</td><td>Open the IDs in parentheses. Do not close the item with <code>mark ok</code>.</td></tr>
     </tbody>

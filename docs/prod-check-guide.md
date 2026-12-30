@@ -3,7 +3,7 @@
 > Актуально для версии **1.4.13** (Debian 13 и Alpine 3.25) · Обновлено: 2026-12-30
 
 English how-to: [prod-check-guide-en.md](prod-check-guide-en.md).
-HTML: [prod-check-html/ru.html](prod-check-html/ru.html).
+HTML: [русская страница](https://htmlpreview.github.io/?https://github.com/vlanit-com/nida-os/blob/docs/prod-readiness-checklist/docs/prod-check-html/ru.html), файлы в репозитории: [prod-check-html/ru.html](prod-check-html/ru.html).
 
 Скрипт: [prod-readiness-check.sh](https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh). Файл в репозитории: [`scripts/prod-readiness-check.sh`](../scripts/prod-readiness-check.sh).
 
@@ -244,7 +244,7 @@ sudo bash /tmp/prod-readiness-check.sh --lang ru backup /mnt/usb-bak --out /mnt/
 sudo bash /tmp/prod-readiness-check.sh --lang ru restore-data /mnt/usb-bak/nida-backup-HOST-ДАТА.tar.zst --out /mnt/usb-bak/prod-check
 ```
 
-Имя каталога бэкапа возьмите из вывода `backup` или из `last-backup-dir.txt` в `--out`. Перед распаковкой скрипт снова проверяет `SHA256SUMS`. При несовпадении он останавливается с кодом `1` и АТС не трогает. Для продолжения нужно ввести `RESTORE`. Без терминала передайте `--yes`. Любой другой ввод печатает `Отменено` и выходит с кодом `3`.
+Путь в команде — каталог бэкапа, не архив: имя выглядит как `nida-backup-….tar.zst`, внутри лежит `data.tar.zst`. Имя возьмите из вывода `backup` или из `last-backup-dir.txt` в `--out`. Перед распаковкой скрипт снова проверяет `SHA256SUMS`. При несовпадении он останавливается с кодом `1` и АТС не трогает. Для продолжения нужно ввести `RESTORE`. Без терминала передайте `--yes`. Любой другой ввод печатает `Отменено` и выходит с кодом `3`.
 
 После восстановления откройте веб АТС: номера, настройки и история звонков должны соответствовать бэкапу. Пароль веб-админа сверяйте с `/etc/nida/atc-admin-password` на боксе.
 

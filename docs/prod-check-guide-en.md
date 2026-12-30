@@ -3,7 +3,7 @@
 > Current for version **1.4.13** (Debian 13 and Alpine 3.25) · Updated: 2026-12-30
 
 Russian how-to: [prod-check-guide.md](prod-check-guide.md).
-HTML: [prod-check-html/en.html](prod-check-html/en.html).
+HTML: [English page](https://htmlpreview.github.io/?https://github.com/vlanit-com/nida-os/blob/docs/prod-readiness-checklist/docs/prod-check-html/en.html). Repository files: [prod-check-html/en.html](prod-check-html/en.html).
 
 Script: [prod-readiness-check.sh](https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh). Repository copy: [`scripts/prod-readiness-check.sh`](../scripts/prod-readiness-check.sh).
 
@@ -244,7 +244,7 @@ Run restore on a lab box after your own backup, or when you need to put data bac
 sudo bash /tmp/prod-readiness-check.sh restore-data /mnt/usb-bak/nida-backup-HOST-DATE.tar.zst --out /mnt/usb-bak/prod-check
 ```
 
-Take the backup directory name from the `backup` output or from `last-backup-dir.txt` in `--out`. Before unpacking, the script checks `SHA256SUMS` again. On mismatch it stops with code `1` and does not touch the PBX. To continue you must type `RESTORE`. Without a terminal, pass `--yes`. Any other input prints `Cancelled` and exits with code `3`.
+The path in the command is the backup directory, not an archive: the name looks like `nida-backup-….tar.zst`, and `data.tar.zst` sits inside it. Take the name from the `backup` output or from `last-backup-dir.txt` in `--out`. Before unpacking, the script checks `SHA256SUMS` again. On mismatch it stops with code `1` and does not touch the PBX. To continue you must type `RESTORE`. Without a terminal, pass `--yes`. Any other input prints `Cancelled` and exits with code `3`.
 
 After restore, open the PBX web UI: numbers, settings, and call history must match the backup. Check the web admin password against `/etc/nida/atc-admin-password` on the box.
 

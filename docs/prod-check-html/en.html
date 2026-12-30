@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Check an installed Nida OS box before production</title>
-  <link rel="stylesheet" href="app.css?v=8">
+  <link rel="stylesheet" href="app.css?v=9">
 </head>
 <body>
   <div class="progress" aria-hidden="true"><span></span></div>
@@ -45,6 +45,7 @@ echo "fa4568a6e725a749f10362c4b7cbfa5160a8a0167e9543d698f7b82d36ec2c53  prod-rea
   <p>For a short baseline check with no reboots, a directory on the box is enough:</p>
   <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>--out /tmp/prod-check</pre></div>
   <p>If you will run <code>powercut</code> or <code>rollback</code>, put <code>--out</code> on a mounted USB. <code>nida-rollback</code> rolls back the root subvolume. Files that appeared in <code>/tmp</code> and <code>/home</code> after the snapshot disappear.</p>
+  <p>Check the partition with <code>lsblk</code>.</p>
   <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo mkdir -p /mnt/usb-bak
 sudo mount /dev/sdX1 /mnt/usb-bak</pre></div>
   <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>--out /mnt/usb-bak/prod-check</pre></div>
@@ -57,10 +58,11 @@ sudo mount /dev/sdX1 /mnt/usb-bak</pre></div>
   <h2><span class="num">3</span>Run the automatic checks</h2>
   <p>You need SSH with <code>sudo</code> and a terminal (<code>ssh -t</code>). Without <code>sudo</code> the script prints that <code>auto</code> requires root and exits with code <code>1</code>.</p>
   <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --out /tmp/prod-check'</pre></div>
-  <p>On a mirrored box, add <code>--expect-mirror</code>.</p>
+  <p>On a mirrored box, add <code>--expect-mirror</code>. Missing raid1 then gives <code>FAIL</code> on <code>mirror.layout</code>. On a single-disk box without that flag and without <code>mirror.expected</code>, the row gets <code>SKIP</code>.</p>
   <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --expect-mirror --out /tmp/prod-check'</pre></div>
   <p><code>auto</code> does not change OS configuration. The three manual tests stay <code>PENDING</code> until you mark them. Exit code <code>1</code> is set only on <code>FAIL</code>.</p>
   <figure class="shot"><img src="assets/en/02-auto-run.png" alt="auto run"><figcaption>Sample output. This is not a live-box capture. Statuses and the Verdict line.</figcaption></figure>
+  <p>To answer in the terminal right after <code>auto</code>, add <code>--interactive</code>.</p>
   <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --interactive --out /tmp/prod-check'</pre></div>
 </section>
 
@@ -74,7 +76,7 @@ sudo mount /dev/sdX1 /mnt/usb-bak</pre></div>
 ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh mark voice.aes-gcm-call ok "AES-GCM first, two-way audio" --out /tmp/prod-check'
 ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh mark sec.ssh-login ok "login from the laptop succeeded" --out /tmp/prod-check'</pre></div>
   <figure class="shot"><img src="assets/en/04-mark-manual.png" alt="Mark manual tests"><figcaption>voice.test-call, voice.aes-gcm-call, and sec.ssh-login should be OK.</figcaption></figure>
-  <p>Instead of <code>ok</code> you can pass <code>no</code> or <code>skip</code>. Then download the report directory:</p>
+  <p>Instead of <code>ok</code> you can pass <code>no</code> or <code>skip</code>. Russian <code>ок</code>, <code>нет</code>, and <code>пропуск</code> are also accepted. Then download the report directory:</p>
   <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>scp -r USER@IP:/tmp/prod-check ./prod-check-report</pre></div>
 </section>
 
@@ -119,8 +121,9 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh mark sec.ssh-login ok "lo
     <summary>Backup and data restore</summary>
     <div class="inner">
       <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh backup /mnt/usb-bak --out /mnt/usb-bak/prod-check</pre></div>
-      <p><code>restore-data</code> unpacks only <code>data.tar.zst</code>. Type <code>RESTORE</code> to continue.</p>
+      <p><code>restore-data</code> takes the backup directory. The name looks like <code>nida-backup-HOST-DATE.tar.zst</code>: it is a folder, and <code>data.tar.zst</code> sits inside it. The command unpacks only PBX data. Numbers, history, and settings that are not in the backup disappear. Type <code>RESTORE</code> to continue.</p>
       <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh restore-data /mnt/usb-bak/nida-backup-HOST-DATE.tar.zst --out /mnt/usb-bak/prod-check</pre></div>
+      <p>Take the directory name from the <code>backup</code> output or from <code>last-backup-dir.txt</code> in <code>--out</code>.</p>
     </div>
   </details>
   <details class="block">
@@ -141,9 +144,11 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh mark sec.ssh-login ok "lo
       <tr><td><code>sha256sum</code> did not print OK</td><td>Download the script again and check the hash.</td></tr>
       <tr><td>subcommand requires root</td><td>Run with <code>sudo</code>.</td></tr>
       <tr><td>USB is not mounted</td><td>Mount the USB at the same point and repeat the command.</td></tr>
-      <tr><td>mark: status must be ok, no, or skip</td><td>Pass one of those statuses.</td></tr>
+      <tr><td>mark: status must be ok, no, or skip</td><td>Pass <code>ok</code>, <code>no</code>, or <code>skip</code>. Russian <code>ок</code>, <code>нет</code>, and <code>пропуск</code> are also accepted.</td></tr>
       <tr><td>ota: signature file is missing</td><td>Put <code>.asc</code> next to the package.</td></tr>
       <tr><td>a terminal is required</td><td>Use <code>ssh -t</code> or add <code>--yes</code>.</td></tr>
+      <tr><td>restore-data: backup directory is invalid</td><td>Pass the directory from a successful <code>backup</code>, not a single file.</td></tr>
+      <tr><td>Cancelled</td><td>Type <code>RESTORE</code> in full, or pass <code>--yes</code>.</td></tr>
       <tr><td>Verdict MANUAL TESTS NEED CONFIRMATION</td><td>Place the calls and the SSH login, then <code>mark</code>.</td></tr>
       <tr><td>Verdict FAIL: checks failed</td><td>Open the IDs in parentheses. Do not close the item with <code>mark ok</code>.</td></tr>
     </tbody>
@@ -170,6 +175,6 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh mark sec.ssh-login ok "lo
     </main>
   </div>
   <p class="footer">Nida OS · https://github.com/vlanit-com/nida-os · SHA256 fa4568a6e725a749f10362c4b7cbfa5160a8a0167e9543d698f7b82d36ec2c53</p>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
