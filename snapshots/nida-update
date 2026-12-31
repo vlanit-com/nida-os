@@ -94,6 +94,7 @@ fi
 log "пакет: $PKG"
 
 # --- 2. доверие: подпись ---
+command -v gpgv >/dev/null || die "нет программы gpgv, подпись проверить нечем: apt-get install gpgv"
 gpgv --keyring "$PUBKEY" "$PKG.asc" "$PKG" 2>/dev/null || die "GPG-подпись пакета НЕВЕРНА — пакет отклонён"
 log "подпись пакета верна"
 
