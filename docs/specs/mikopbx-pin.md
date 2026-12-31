@@ -9,16 +9,20 @@
 образа собрана без AES-GCM, а Asterisk предложение принимает. В MikoPBX
 `2026.11.1` исправлено (подтверждено в #95 на Nida OS 1.4.12 заменой образа).
 
+С `2026.12.32` (30.12.2026) пин поднят ещё раз: исправлен обрыв связи при
+перехвате вызова из голосового меню, обновлён PHP до 8.4.29, ужесточены
+проверки прав ключей API.
+
 ## Решение
 
 | Что | Значение | Файл на устройстве / в сборке | Как проверяется |
 |---|---|---|---|
-| Образ при сборке | `mikopbx/mikopbx:2026.11.1-amd64` | `config/build.yaml` (`mikopbx.image`, `tag`, `local_name`, `digest`), `scripts/pull-mikopbx.sh` | `pull-mikopbx.sh` сверяет `RepoDigests` после `docker pull` |
-| Digest | `sha256:868b61d2cafe6002c9754ff5db2161a1b71fc9b17171f8c29c27cfc974308152` | `config/build.yaml`, `config/release-manifest.yaml`, `scripts/pull-mikopbx.sh` | fail при несовпадении digest |
-| Имя образа на устройстве | `localhost/nida/mikopbx:2026.11.1-amd64` | `quadlet/mikopbx.container` (`Image=`), `/etc/conf.d/mikopbx` (`IMAGE_REF`, Alpine), импорт в `deploy.sh` и `nida-firstboot.sh` | doctor/агент `mikopbx-image-version` |
-| Файл payload | `mikopbx-2026.11.1-amd64.tar.zst` (+ `.sha256`) | `/var/lib/nida/payload/`, `scripts/40-staging.sh`, `install-run.sh` | preflight sha256, QEMU install |
-| Проверка OTA/возврата | `2026.11.1-amd64` | `rootfs/nida-ota-test.sh` | QEMU `ota` |
-| Манифест ISO | `mikopbx.image`, `mikopbx.version` `2026.11.1`, `digest` | `config/release-manifest.yaml` | чтение манифеста установщиком |
+| Образ при сборке | `mikopbx/mikopbx:2026.12.32-amd64` | `config/build.yaml` (`mikopbx.image`, `tag`, `local_name`, `digest`), `scripts/pull-mikopbx.sh` | `pull-mikopbx.sh` сверяет `RepoDigests` после `docker pull` |
+| Digest | `sha256:99ba3c068e4d1a09af33a821a6a24feea72876cbc5ddb8d64a9246888c02e87d` | `config/build.yaml`, `config/release-manifest.yaml`, `scripts/pull-mikopbx.sh` | fail при несовпадении digest |
+| Имя образа на устройстве | `localhost/nida/mikopbx:2026.12.32-amd64` | `quadlet/mikopbx.container` (`Image=`), `/etc/conf.d/mikopbx` (`IMAGE_REF`, Alpine), импорт в `deploy.sh` и `nida-firstboot.sh` | doctor/агент `mikopbx-image-version` |
+| Файл payload | `mikopbx-2026.12.32-amd64.tar.zst` (+ `.sha256`) | `/var/lib/nida/payload/`, `scripts/40-staging.sh`, `install-run.sh` | preflight sha256, QEMU install |
+| Проверка OTA/возврата | `2026.12.32-amd64` | `rootfs/nida-ota-test.sh` | QEMU `ota` |
+| Манифест ISO | `mikopbx.image`, `mikopbx.version` `2026.12.32`, `digest` | `config/release-manifest.yaml` | чтение манифеста установщиком |
 
 Все места с тегом меняются одним коммитом — рассинхрон файла payload и
 `Image=` в quadlet приводит к отказу импорта на установке.
@@ -34,5 +38,5 @@
 1. `scripts/pull-mikopbx.sh` — digest совпадает, экспортирован payload и `.sha256`.
 2. `bash scripts/run-unit.sh` — unit и проверки конфигов зелёные.
 3. ISO `make iso` + QEMU `install` (`-smp 2`): тест-агент `mikopbx-image-version`
-   и `mikopbx-image-pin` PASS, контейнер на `2026.11.1`.
+   и `mikopbx-image-pin` PASS, контейнер на `2026.12.32`.
 4. Полевая проверка звука AES-GCM первым (Linphone) — по критерию #95.
