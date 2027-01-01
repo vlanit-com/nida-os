@@ -109,6 +109,14 @@ grep -q 'TPM_SSH_TRIES=' "$SCRIPT" \
   && ok "SSH-проверка TPM ограничена коротким числом попыток" \
   || bad "SSH-проверка TPM может ждать serial около 15 минут"
 
+python3 - <<'PY' && ok "запись в serial FIFO ограничена по времени" || bad "send_serial может зависнуть, если mux уже вышел"
+from pathlib import Path
+text = Path("scripts/test-qemu.sh").read_text()
+start = text.index("send_serial()")
+end = text.index("\nguest_console_login()", start)
+assert "timeout" in text[start:end]
+PY
+
 # Разбор ответа гостя вызывает сам стенд, не копию проверки.
 ok_report=$'2\n{"present": true, "version": "2", "usable": true}\nGETCAP_OK\n'
 if printf '%s' "$ok_report" | bash "$SCRIPT" parse-tpm-report >/dev/null; then

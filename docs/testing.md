@@ -33,7 +33,8 @@ TPM в QEMU: `NIDA_QEMU_TPM=0` (по умолчанию) — прогон без
 отдельной строкой ответа, не эхом команды. Нет `login:` на
 serial — проверка сразу падает. Нет serial-лога после старта mux —
 стенд сразу завершается. Serial первой загрузки копируется в
-`*_agent_serial.log` до перезапуска T4.
+`*_agent_serial.log` до перезапуска T4. Запись в serial FIFO
+ограничена 5 с; мёртвый mux не держит стенд.
 Debian `nida-test-agent.service`: `TimeoutStartSec=5400`, чтобы TCG-прогон
 не убивал агента на 900 с.
 Опубликованный ISO без `build/iso-staging`: скрипт кладёт `autoinstall.yaml`

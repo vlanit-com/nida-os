@@ -336,7 +336,10 @@ send_serial() {
     local vm="$1" text="$2"
     local fifo="$TESTDIR/${vm}.serial.cmd"
     [ -p "$fifo" ] || return 1
-    printf '%s\n' "$text" > "$fifo"
+    if [ -f "$TESTDIR/${vm}.serial.pid" ] && ! kill -0 "$(cat "$TESTDIR/${vm}.serial.pid")" 2>/dev/null; then
+        return 1
+    fi
+    timeout 5 bash -c 'printf "%s\n" "$1" > "$2"' _ "$text" "$fifo"
 }
 
 guest_console_login() {
