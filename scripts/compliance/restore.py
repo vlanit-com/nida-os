@@ -66,6 +66,11 @@ def find_local(filename: str) -> Path | None:
                     return path
         except OSError:
             continue
+    hist = ROOT / "build/historical"
+    if hist.is_dir():
+        for path in hist.rglob(filename):
+            if path.is_file():
+                return path
     return None
 
 

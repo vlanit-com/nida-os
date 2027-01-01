@@ -35,7 +35,8 @@
   `compliance/policy.yaml` `enforce: report`: BLOCK пишется в
   `check.json` и не останавливает ISO/OTA. `enforce: block` включают
   отдельно. На новый тег кладутся `inventory.json`,
-  `inventory.diff.{json,txt}`, SBOM SPDX, notices и Alpine kit;
+  `inventory.diff.{json,txt}`, SBOM SPDX, notices, `sources-urls.json`
+  и `licences.tar.gz` (Debian и Alpine kit);
   уже опубликованные файлы не заменяются.
   OTA: `scripts/build-update-package.sh` тот же отчёт.
   Спека: `docs/specs/license-compliance.md`.

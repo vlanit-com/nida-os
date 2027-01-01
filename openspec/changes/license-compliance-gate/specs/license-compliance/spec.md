@@ -58,3 +58,19 @@ lock-файлов без сборки ISO.
 #### Scenario: Incomplete kit in block mode
 - **WHEN** check вернул BLOCK и `enforce: block`
 - **THEN** workflow не публикует ISO
+
+### Requirement: Next tag publishes kits and source URLs
+
+CI на новом теге MUST собрать Debian и Alpine `licences.tar.gz` и
+`sources-urls.json`. Уже опубликованные файлы релиза MUST NOT
+заменяться. Индекс исходников MUST содержать URL, а не требовать
+скачивания всех tarball. Лицензии T2 MUST NOT заполняться из текущего
+каталога t2linux.com.
+
+#### Scenario: Next tag kit
+- **WHEN** собирается новый тег Debian или Alpine
+- **THEN** workflow пишет kit и `sources-urls.json` до публикации и не перезаписывает существующие ассеты
+
+#### Scenario: T2 stays unknown without vendor evidence
+- **WHEN** в образе MikoPBX нет пакетной БД и нет `.desc`
+- **THEN** лицензии T2 остаются пустыми, отчёт BLOCK, комплект не выдумывает тексты

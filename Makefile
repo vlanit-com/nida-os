@@ -1,7 +1,9 @@
 # Nida OS — сборка установочного ISO
 
 .PHONY: all iso iso-alpine image test clean clean-old clean-tests help check unit \
-	compliance-inventory compliance-check compliance-bundle compliance-verify compliance-audit
+	compliance-inventory compliance-check compliance-bundle compliance-verify compliance-audit \
+	compliance-alpine-kit compliance-debian-kit compliance-sources \
+	compliance-restore-copyrights
 
 all: iso
 
@@ -97,6 +99,55 @@ compliance-audit:
 	python3 scripts/compliance/audit.py --health
 	python3 scripts/compliance/restore.py
 	python3 scripts/compliance/issues.py
+
+compliance-restore-copyrights:
+	@python3 scripts/compliance/restore_copyrights.py \
+	  --inventory "$${INVENTORY:-build/compliance/inventory.json}" \
+	  --copyright-dir "$${COPYRIGHT_DIR:-build/compliance/copyrights}" \
+	  $(if $(FETCH),--fetch,) \
+	  $(if $(OUT_INVENTORY),--out-inventory "$(OUT_INVENTORY)",); \
+	rc=$$?; \
+	mode=$$(python3 -c 'import sys; sys.path.insert(0,"scripts/compliance"); from common import enforce_mode; print(enforce_mode())'); \
+	if [ $$rc -ne 0 ]; then \
+	  if [ "$$mode" = report ]; then \
+	    echo "WARN compliance-restore-copyrights rc=$$rc enforce=report; отчёт записан, релиз не останавливаем"; \
+	  else \
+	    exit $$rc; \
+	  fi; \
+	fi
+
+compliance-sources:
+	@python3 scripts/compliance/sources.py \
+	  --inventory "$${INVENTORY:-build/compliance/inventory.json}" \
+	  --out "$${OUT:-build/compliance}/sources-urls.json"; \
+	rc=$$?; \
+	mode=$$(python3 -c 'import sys; sys.path.insert(0,"scripts/compliance"); from common import enforce_mode; print(enforce_mode())'); \
+	if [ $$rc -ne 0 ]; then \
+	  if [ "$$mode" = report ]; then \
+	    echo "WARN compliance-sources rc=$$rc enforce=report; отчёт записан, релиз не останавливаем"; \
+	  else \
+	    exit $$rc; \
+	  fi; \
+	fi
+
+compliance-debian-kit:
+	@python3 scripts/compliance/debian_kit.py \
+	  --inventory "$${INVENTORY:-build/compliance-debian/inventory.json}" \
+	  --out "$${OUT:-build/compliance-debian/kit}" \
+	  $(if $(ISO),--iso "$(ISO)",) \
+	  $(if $(COPYRIGHT_DIR),--copyright-dir "$(COPYRIGHT_DIR)",) \
+	  $(if $(LICENSE_MAP),--license-map "$(LICENSE_MAP)",) \
+	  $(if $(ISO_SHA256),--iso-sha256 "$(ISO_SHA256)",) \
+	  $(if $(FONT_LICENSES),--font-licenses "$(FONT_LICENSES)",); \
+	rc=$$?; \
+	mode=$$(python3 -c 'import sys; sys.path.insert(0,"scripts/compliance"); from common import enforce_mode; print(enforce_mode())'); \
+	if [ $$rc -ne 0 ]; then \
+	  if [ "$$mode" = report ]; then \
+	    echo "WARN compliance-debian-kit rc=$$rc enforce=report; отчёт записан, релиз не останавливаем"; \
+	  else \
+	    exit $$rc; \
+	  fi; \
+	fi
 
 compliance-alpine-kit:
 	@python3 scripts/compliance/alpine_kit.py \

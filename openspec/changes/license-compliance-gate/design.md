@@ -25,8 +25,10 @@ T2/Linux без dpkg/apk; в слоях есть LICENSE vendor PHP. Ручно�
 - `policy.enforce: report` — CI и OTA пишут отчёт и не валят релиз.
   `enforce: block` включают после решения по лицензиям MikoPBX.
 - Исходники Debian 1.4.13 сверяются с уже опубликованным
-  `nida-os-sources`. Для Alpine фиксируем origin+aports commit; полный
-  source bundle Alpine — отдельный fetch в `compliance-bundle`.
+  `nida-os-sources`. Для Alpine фиксируем origin+aports commit.
+  `sources.py` пишет URL snapshot/aports/crates.io и не качает
+  многогигабайтные исходники. Debian kit собирается из copyright
+  в образе после slim.
 - Публикация ISO остаётся immutable; отчёт пишется до `gh release create`
   / upload.
 - Владелец правовых решений в политике: VLANIT FOR INFORMATION TECHNOLOGY

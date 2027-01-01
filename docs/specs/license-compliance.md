@@ -21,12 +21,15 @@ VLANIT FOR INFORMATION TECHNOLOGY (Nida), `support@nida.ae`.
 | Инвентарь | dpkg / apk / docker-save / Cargo.lock / boot; live и golden отдельно | `scripts/compliance/inventory.py` | `make compliance-inventory ISO=...` |
 | Политика | unknown = BLOCK в отчёте; `enforce: report` пока не стопит релиз | `compliance/policy.yaml` | `make compliance-check` |
 | Slim | copyright → `/usr/share/licenses/nida/debian/` | `scripts/slim-rootfs.sh` | `tests/unit/test-slim-rootfs.sh` |
-| Отчёт CI | inventory + verify до публикации ISO и OTA; BLOCK пишется в `check.json`; на новый тег кладутся SBOM, notices, diff; Alpine ещё kit | `build-iso.yml`, `build-iso-alpine.yml`, `build-update-package.sh` | workflow на теге |
+| Отчёт CI | inventory + verify до публикации ISO и OTA; BLOCK пишется в `check.json`; на новый тег кладутся SBOM, notices, diff, `sources-urls.json` и kit (`licences.tar.gz`); Alpine и Debian kit собираются локально в workflow | `build-iso.yml`, `build-iso-alpine.yml`, `build-update-package.sh` | workflow на теге |
 | PR | pin/lock/slim scan, карта crate-лицензий, `duration_ms` | `pr-check.yml` | `pr_scan.py` |
 | Diff релиза | `inventory.diff.json` + `inventory.diff.txt` | `diff.py`; upload на новый тег | unit `test-compliance-diff.sh` |
 | Кэш bundle | ключ: inventory+policy+decisions; не reuse при expired | `bundle.py` | unit `test-compliance-check.sh` |
 | Alpine kit | черновик комплекта: PACKAGES.tsv (колонка text), тексты с ISO или SPDX для L:, APKBUILD на pin aports; T2 не заполняется | `scripts/compliance/alpine_kit.py` | `make compliance-alpine-kit`; unit `test-compliance-alpine-kit.sh` |
-| Аудит | weekly URL, матрица, план issue fingerprint, cron health | `compliance-audit.yml` | `make compliance-audit` |
+| Debian kit | черновик комплекта: PACKAGES.tsv, copyright из ISO (`--iso`) или каталога, nida LICENSE, RUST.tsv, OFL; T2 не заполняется | `scripts/compliance/debian_kit.py` | `make compliance-debian-kit ISO=...`; unit `test-compliance-debian-kit.sh` |
+| Restore copyright | для slim ISO без `/usr/share/doc`: copyright с sources.debian.org, иначе из `.deb` на snapshot.debian.org | `scripts/compliance/restore_copyrights.py` | `make compliance-restore-copyrights FETCH=1`; unit `test-compliance-restore-copyrights.sh` |
+| Индекс исходников | URL snapshot.debian.org / aports commit / crates.io; tarball не качается | `scripts/compliance/sources.py` | `make compliance-sources`; unit `test-compliance-sources.sh` |
+| Аудит | weekly URL по всем опубликованным релизам, матрица, план issue fingerprint, cron health; пропуски Alpine/исторических комплектов пишутся как gap и не валят weekly job | `compliance-audit.yml` | `make compliance-audit` |
 | Issues | dry-run; `--apply --store` только локальный файл | `issues.py` | unit fingerprint lifecycle |
 | Матрица | ISO/OTA digest, coverage, local ISO evidence | `restore.py` | `build/compliance-restore-matrix.json` |
 
@@ -45,10 +48,23 @@ VLANIT FOR INFORMATION TECHNOLOGY (Nida), `support@nida.ae`.
   Черновик Alpine 1.4.13 не опубликован: на ISO нет `/usr/share/doc`
   и `/usr/share/licenses`; тексты PSF/MIT есть только у python3 и
   py3-yaml. T2 по-прежнему без лицензий.
+- Черновик Debian kit 1.4.13 собран локально из уже выложенного
+  комплекта copyright: 382/382 пакета с текстом. На опубликованный
+  релиз не кладётся.
+- MikoPBX 2026.12.32: та же дыра T2, что у 2026.11.1. Нет dpkg/apk,
+  нет `.desc`, PSF только у python. php 8.4.28 → 8.4.29. Лицензии
+  T2 из каталога t2linux.com не подставляются.
 - Релизы до 1.4.13: комплектов лицензий/исходников нет.
-- Исторические ISO, которых нет локально под `/home/marvel/projects`,
-  в матрице получают блокер `historical-*-iso-not-local`. ISO не
-  скачиваются и не публикуются поверх неизменяемого релиза.
+- Исторические ISO, которых нет локально, в матрице получают блокер
+  `historical-*-iso-not-local`. ISO не публикуются поверх неизменяемого
+  релиза. Локальный restore 1.4.12: sha256 Debian
+  `dd6e0b30…e235ad`, Alpine `2541c587…888eea`. Slim Debian 1.4.12 уже
+  снял copyright: 712 строк dpkg без лицензии. После
+  `restore_copyrights.py` тексты есть у 379/380 пакетов; нет файла у
+  метапакета `linux-image-amd64`. У 60 пакетов copyright без поля
+  `License:` — лицензия не выводится из прозы, в отчёте BLOCK.
+  Alpine 1.4.12: у apk есть `L:`, BLOCK только T2/pjproject/mikopbx-os
+  (214). Черновики kit 1.4.12 на GitHub не выкладываются.
 - У релизов GitHub сейчас нет ассетов `nida-update-*`: OTA в матрице
   `absent`, digest пустой.
 - Публичного `t2_linux5` нет. GitLab `mikoiot.com/mikopbx/t2_linux5`

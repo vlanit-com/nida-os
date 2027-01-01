@@ -47,7 +47,9 @@ jobs:
           make compliance-inventory ISO="$ISO" OUT=build/compliance-alpine
           make compliance-verify INVENTORY=build/compliance-alpine/inventory.json OUT=build/compliance-alpine
           make compliance-alpine-kit FETCH=1 INVENTORY=build/compliance-alpine/inventory.json OUT=build/compliance-alpine/kit
+          make compliance-sources INVENTORY=build/compliance-alpine/inventory.json OUT=build/compliance-alpine
           test -s build/compliance-alpine/sbom.spdx.json
+          test -s build/compliance-alpine/sources-urls.json
           test -s build/compliance-alpine/bundle/THIRD_PARTY_NOTICES.txt
           test -s build/compliance-alpine/kit/PACKAGES.tsv
           tar -C build/compliance-alpine/kit -czf build/compliance-alpine/licences.tar.gz .
@@ -103,7 +105,7 @@ jobs:
           existing="$(gh release view "$TAG" --json assets -q '.assets[].name')"
           shopt -s nullglob
           files=(dist/*-alpine-amd64.iso dist/*-alpine-amd64.iso.sha256 dist/*-alpine-amd64.iso.sha256.asc)
-          for extra in inventory.json inventory.diff.json inventory.diff.txt sbom.spdx.json sbom-live.spdx.json sbom-golden.spdx.json licences.tar.gz; do
+          for extra in inventory.json inventory.diff.json inventory.diff.txt sbom.spdx.json sbom-live.spdx.json sbom-golden.spdx.json licences.tar.gz sources-urls.json; do
             if [ -f "build/compliance-alpine/$extra" ]; then
               cp "build/compliance-alpine/$extra" "dist/Nida-OS-${VER}-alpine-$extra"
               files+=("dist/Nida-OS-${VER}-alpine-$extra")

@@ -46,9 +46,14 @@ jobs:
           ISO=$(ls dist/Nida-OS-*-amd64.iso | grep -v alpine | head -1)
           make compliance-inventory ISO="$ISO" OUT=build/compliance-debian
           make compliance-verify INVENTORY=build/compliance-debian/inventory.json OUT=build/compliance-debian
+          make compliance-debian-kit ISO="$ISO" INVENTORY=build/compliance-debian/inventory.json OUT=build/compliance-debian/kit
+          make compliance-sources INVENTORY=build/compliance-debian/inventory.json OUT=build/compliance-debian
           test -s build/compliance-debian/sbom.spdx.json
           test -s build/compliance-debian/bundle/THIRD_PARTY_NOTICES.txt
           test -s build/compliance-debian/bundle/compliance-manifest.json
+          test -s build/compliance-debian/kit/PACKAGES.tsv
+          test -s build/compliance-debian/sources-urls.json
+          tar -C build/compliance-debian/kit -czf build/compliance-debian/licences.tar.gz .
           PREV=""
           if [ -f build/compliance-prev/inventory.json ]; then
             PREV=build/compliance-prev/inventory.json
@@ -123,7 +128,9 @@ jobs:
             build/compliance-debian/sbom-golden.spdx.json \
             build/compliance-debian/bundle/THIRD_PARTY_NOTICES.txt \
             build/compliance-debian/bundle/compliance-manifest.json \
-            build/compliance-debian/bundle/sources-index.json
+            build/compliance-debian/bundle/sources-index.json \
+            build/compliance-debian/sources-urls.json \
+            build/compliance-debian/licences.tar.gz
           do
             [ -f "$f" ] || continue
             base="Nida-OS-${VER}-$(basename "$f")"
