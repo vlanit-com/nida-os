@@ -223,6 +223,12 @@ logind (`/etc/systemd/logind.conf.d/01-nida.conf`, 1.2.4):
   rootfs/etc-nida-release.pub --verify <file>.sha256.asc`, затем
   `sha256sum -c <file>.sha256`.
 - Спека: `docs/specs/1.2.6-ci-release.md`.
+- Лицензии: перед публикацией ISO и OTA снимается инвентарь состава и
+  пишется `compliance-verify`. Сейчас `enforce: report`: неизвестная
+  лицензия остаётся в отчёте и не останавливает публикацию. Debian slim
+  кладёт copyright в `/usr/share/licenses/nida/debian/`. На новый тег
+  workflow собирает Debian/Alpine `licences.tar.gz` и индекс URL
+  исходников. Спека: `docs/specs/license-compliance.md`.
 
 ## UI установщика (1.4.0)
 

@@ -39,6 +39,53 @@ jobs:
       - name: Guard размера ISO
         run: bash scripts/check-iso-size.sh
 
+      - name: License compliance report
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-yaml p7zip-full zstd
+          ISO=$(ls dist/Nida-OS-*-amd64.iso | grep -v alpine | head -1)
+          make compliance-inventory ISO="$ISO" OUT=build/compliance-debian
+          make compliance-verify INVENTORY=build/compliance-debian/inventory.json OUT=build/compliance-debian
+          make compliance-debian-kit ISO="$ISO" INVENTORY=build/compliance-debian/inventory.json OUT=build/compliance-debian/kit
+          make compliance-sources INVENTORY=build/compliance-debian/inventory.json OUT=build/compliance-debian
+          test -s build/compliance-debian/sbom.spdx.json
+          test -s build/compliance-debian/bundle/THIRD_PARTY_NOTICES.txt
+          test -s build/compliance-debian/bundle/compliance-manifest.json
+          test -s build/compliance-debian/kit/PACKAGES.tsv
+          test -s build/compliance-debian/sources-urls.json
+          tar -C build/compliance-debian/kit -czf build/compliance-debian/licences.tar.gz .
+          VER=$(basename "$ISO" | sed -n 's/^Nida-OS-\(.*\)-amd64\.iso$/\1/p')
+          mkdir -p build/compliance-prev
+          PREV=""
+          tags="$(gh release list --limit 50 --json tagName -q '.[].tagName')" \
+            || { echo "previous inventory download failed" >&2; exit 1; }
+          while IFS= read -r tag; do
+            [ -n "$tag" ] || continue
+            [ "$tag" = "v${VER}" ] && continue
+            prev_ver="${tag#v}"
+            assets="$(gh release view "$tag" --json assets -q '.assets[].name')" \
+              || { echo "previous inventory download failed" >&2; exit 1; }
+            if printf '%s\n' "$assets" | grep -qx "Nida-OS-${prev_ver}-inventory.json"; then
+              gh release download "$tag" -p "Nida-OS-${prev_ver}-inventory.json" -D build/compliance-prev --clobber \
+                || { echo "previous inventory download failed" >&2; exit 1; }
+              mv "build/compliance-prev/Nida-OS-${prev_ver}-inventory.json" build/compliance-prev/inventory.json
+              PREV=build/compliance-prev/inventory.json
+              break
+            fi
+          done <<< "$tags"
+          if [ -z "$PREV" ] && [ -f build/compliance-prev/inventory.json ]; then
+            PREV=build/compliance-prev/inventory.json
+          fi
+          if [ -n "$PREV" ]; then
+            python3 scripts/compliance/diff.py --old "$PREV" --new build/compliance-debian/inventory.json --out build/compliance-debian
+          else
+            mkdir -p build/compliance-debian
+            printf '%s\n' '{"added":[],"removed":[],"changed":[],"note":"no previous confirmed inventory"}' > build/compliance-debian/inventory.diff.json
+            printf '%s\n' 'no previous confirmed inventory' > build/compliance-debian/inventory.diff.txt
+          fi
+
       - name: Подпись контрольных сумм (GPG)
         env:
           RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
@@ -90,3 +137,27 @@ jobs:
             --title "Nida OS ${VER}" \
             --verify-tag \
             "${NOTES_ARG[@]}"
+          # Diff and inventory go on the new tag only. Published files are not replaced.
+          existing="$(gh release view "$TAG" --json assets -q '.assets[].name')"
+          for f in \
+            build/compliance-debian/inventory.json \
+            build/compliance-debian/inventory.diff.json \
+            build/compliance-debian/inventory.diff.txt \
+            build/compliance-debian/sbom.spdx.json \
+            build/compliance-debian/sbom-live.spdx.json \
+            build/compliance-debian/sbom-golden.spdx.json \
+            build/compliance-debian/bundle/THIRD_PARTY_NOTICES.txt \
+            build/compliance-debian/bundle/compliance-manifest.json \
+            build/compliance-debian/bundle/sources-index.json \
+            build/compliance-debian/sources-urls.json \
+            build/compliance-debian/licences.tar.gz
+          do
+            [ -f "$f" ] || continue
+            base="Nida-OS-${VER}-$(basename "$f")"
+            if printf '%s\n' "$existing" | grep -qx "$base"; then
+              echo "уже в релизе, не перезаписываем: $base"
+              continue
+            fi
+            cp "$f" "/tmp/$base"
+            gh release upload "$TAG" "/tmp/$base"
+          done

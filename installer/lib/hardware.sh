@@ -77,13 +77,24 @@ collect_tpm_info() {
     fi
 
     if command -v tpm2_getcap >/dev/null 2>&1; then
-        if tpm2_getcap properties-fixed >/dev/null 2>&1; then
-            HW_TPM_USABLE=true
-            HW_TPM_REASON="$(nida_msg hw.tpm.ok 2>/dev/null || echo "TPM 2.0 available")"
-        else
-            HW_TPM_USABLE=false
-            HW_TPM_REASON="$(nida_msg hw.tpm.noresp 2>/dev/null || echo "TPM 2.0 did not answer tpm2_getcap")"
+        local tries sleep_s i tcti
+        tries="${NIDA_TPM_GETCAP_TRIES:-5}"
+        sleep_s="${NIDA_TPM_GETCAP_SLEEP:-1}"
+        tcti="device:${HW_TPM_DEVICE}"
+        if command -v udevadm >/dev/null 2>&1; then
+            udevadm settle --timeout=5 >/dev/null 2>&1 || true
         fi
+        for i in $(seq 1 "$tries"); do
+            if TPM2TOOLS_TCTI="$tcti" tpm2_getcap properties-fixed >/dev/null 2>&1 \
+                || tpm2_getcap properties-fixed >/dev/null 2>&1; then
+                HW_TPM_USABLE=true
+                HW_TPM_REASON="$(nida_msg hw.tpm.ok 2>/dev/null || echo "TPM 2.0 available")"
+                return 0
+            fi
+            [ "$i" -lt "$tries" ] && sleep "$sleep_s"
+        done
+        HW_TPM_USABLE=false
+        HW_TPM_REASON="$(nida_msg hw.tpm.noresp 2>/dev/null || echo "TPM 2.0 did not answer tpm2_getcap")"
         return 0
     fi
 

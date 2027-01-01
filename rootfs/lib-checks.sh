@@ -701,6 +701,13 @@ check_tpm-status() {
     usable="$(python3 -c 'import json,sys; print("true" if json.load(open(sys.argv[1])).get("usable") else "false")' "$f" 2>/dev/null || echo "")"
     [ -n "$usable" ] || return 3
     if [ "$usable" != true ]; then
+        # Нет TPM: не FAIL. TPM 2.0 есть, а зонд записал usable=false: WARN.
+        local present version
+        present="$(python3 -c 'import json,sys; print("true" if json.load(open(sys.argv[1])).get("present") else "false")' "$f" 2>/dev/null || echo "")"
+        version="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("version") or "")' "$f" 2>/dev/null || echo "")"
+        if [ "$present" = true ] && [ "$version" = 2 ]; then
+            return 3
+        fi
         return 0
     fi
     if command -v tpm2_getcap >/dev/null 2>&1 && tpm2_getcap properties-fixed >/dev/null 2>&1; then

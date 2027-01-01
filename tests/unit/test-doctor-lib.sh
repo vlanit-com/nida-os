@@ -264,6 +264,9 @@ echo '{"present":false,"version":null,"device":null,"usable":false,"reason":"TPM
 NIDA_TPM_JSON="$WORK/tpm.json"
 check_tpm-status; rc=$?
 [ "$rc" = "0" ] && ok "tpm-status usable=false -> OK" || bad "tpm-status no-tpm rc=$rc"
+echo '{"present":true,"version":"2","device":"/dev/tpmrm0","usable":false,"reason":"TPM 2.0 did not answer tpm2_getcap"}' > "$WORK/tpm.json"
+check_tpm-status; rc=$?
+[ "$rc" = "3" ] && ok "tpm-status TPM 2.0 usable=false -> WARN" || bad "tpm-status tpm2-unusable rc=$rc"
 
 # 17. onboard / portal
 echo "${CHECK_GROUPS[*]}" | grep -q onboard-client \
