@@ -66,6 +66,10 @@ grep -q 'WAIT_SCALE=3' "$SCRIPT" \
   && ok "TCG множитель ожидания равен 3" \
   || bad "TCG WAIT_SCALE не равен 3"
 
+grep -q 'TimeoutStartSec=5400' "$ROOT/rootfs/nida-test-agent.service" \
+  && ok "Debian test-agent ждёт дольше наблюдаемого TCG-прогона" \
+  || bad "TimeoutStartSec агента короче TCG-прогона"
+
 grep -q '_agent_serial.log' "$SCRIPT" \
   && ok "serial первой загрузки сохраняется до T4" \
   || bad "нет копии serial первой загрузки"
@@ -74,19 +78,23 @@ grep -q 'нет login: на serial' "$SCRIPT" \
   && ok "serial-логин без приглашения отвергается" \
   || bad "нет отказа serial-логина без login:"
 
-# JSON tpm.json: version 2 и usable true
-python3 - <<'PY' && ok "разбор ответа гостя принимает version 2 и usable true" || bad "разбор ответа гостя сломан"
-import json
-text = "login\n2\n{\"present\": true, \"version\": \"2\", \"usable\": true}\nGETCAP_OK\n"
-ver = None
-for line in text.splitlines():
-    if line.strip() == "2":
-        ver = "2"
-        break
-info = json.loads(text[text.find("{"):text.rfind("}") + 1])
-assert ver == "2" and str(info.get("version")) == "2" and info.get("usable") is True
-assert "GETCAP_OK" in text
-PY
+grep -q 'host_tcp_open "$QEMU_SSH_PORT"' "$SCRIPT" \
+  && ok "после старта ВМ SSH проверяется по открытому порту" \
+  || bad "проверка TPM после старта ВМ не смотрит открытый SSH-порт"
+
+# Разбор ответа гостя вызывает сам стенд, не копию проверки.
+ok_report=$'2\n{"present": true, "version": "2", "usable": true}\nGETCAP_OK\n'
+if printf '%s' "$ok_report" | bash "$SCRIPT" parse-tpm-report >/dev/null; then
+  ok "разбор ответа гостя принимает version 2, usable true и отдельную строку GETCAP_OK"
+else
+  bad "разбор ответа гостя отверг корректный отчёт"
+fi
+echoed_fail=$'2\n{"present": true, "version": "2", "usable": true}\nprintf ... && echo GETCAP_OK || echo GETCAP_FAIL\nGETCAP_FAIL\n'
+if printf '%s' "$echoed_fail" | bash "$SCRIPT" parse-tpm-report >/dev/null; then
+  bad "эхо команды с GETCAP_OK принято при ответе GETCAP_FAIL"
+else
+  ok "эхо команды с GETCAP_OK не считается успешным tpm2_getcap"
+fi
 
 # Неверное значение — сразу выход, ISO не нужен.
 if NIDA_QEMU_TPM=2 bash "$SCRIPT" install >/tmp/nida-qemu-tpm-bad.out 2>&1; then

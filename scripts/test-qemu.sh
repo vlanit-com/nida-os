@@ -15,6 +15,35 @@ set -Eeuo pipefail
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$PROJECT_ROOT"
 
+parse_tpm_report() {
+    python3 -c '
+import json, sys
+text = sys.stdin.read()
+ver = None
+for line in text.splitlines():
+    s = line.strip()
+    if s == "2":
+        ver = "2"
+        break
+start, end = text.find("{"), text.rfind("}")
+if start < 0 or end < start:
+    raise SystemExit("нет JSON tpm.json")
+info = json.loads(text[start:end + 1])
+if ver != "2":
+    raise SystemExit("tpm_version_major=%s" % ver)
+if str(info.get("version")) != "2" or info.get("usable") is not True:
+    raise SystemExit("tpm.json version=%s usable=%s" % (info.get("version"), info.get("usable")))
+lines = [ln.strip() for ln in text.splitlines()]
+if "GETCAP_FAIL" in lines or "GETCAP_OK" not in lines:
+    raise SystemExit("tpm2_getcap не прошёл")
+'
+}
+
+if [ "${1:-}" = parse-tpm-report ]; then
+    parse_tpm_report
+    exit $?
+fi
+
 # версия — из config/build.yaml (тот же источник, что имя ISO в 50-iso.sh):
 # литералы здесь уже давали рассинхрон при бампе (аудит версий 1.3.2).
 VERSION="$(sed -n 's/^  version: //p' config/build.yaml | head -1 | tr -d '"')"
@@ -158,6 +187,19 @@ mon_cmd() {
         "$(realpath "$mon")" "$cmd"
 }
 
+# hostfwd в user-net слушает порт хоста. После старта ВМ порт уже занят QEMU.
+host_tcp_open() {
+    python3 -c 'import socket,sys
+s=socket.socket(); s.settimeout(1)
+try:
+    s.connect(("127.0.0.1", int(sys.argv[1])))
+except OSError:
+    sys.exit(1)
+finally:
+    s.close()
+' "$1" 2>/dev/null
+}
+
 # hostfwd в user-net слушает порт хоста. В среде без bind порт недоступен.
 host_tcp_free() {
     python3 -c 'import socket,sys
@@ -290,29 +332,6 @@ sys.exit(code)
 PY
 }
 
-parse_tpm_report() {
-    python3 -c '
-import json, sys
-text = sys.stdin.read()
-ver = None
-for line in text.splitlines():
-    s = line.strip()
-    if s == "2":
-        ver = "2"
-        break
-start, end = text.find("{"), text.rfind("}")
-if start < 0 or end < start:
-    raise SystemExit("нет JSON tpm.json")
-info = json.loads(text[start:end + 1])
-if ver != "2":
-    raise SystemExit("tpm_version_major=%s" % ver)
-if str(info.get("version")) != "2" or info.get("usable") is not True:
-    raise SystemExit("tpm.json version=%s usable=%s" % (info.get("version"), info.get("usable")))
-if "GETCAP_OK" not in text:
-    raise SystemExit("tpm2_getcap не прошёл")
-'
-}
-
 send_serial() {
     local vm="$1" text="$2"
     local fifo="$TESTDIR/${vm}.serial.cmd"
@@ -411,7 +430,7 @@ check_guest_tpm() {
     parsed=0
     vm="${tag}_p2"
     log="$TESTDIR/${vm}_serial.log"
-    if host_tcp_free "$QEMU_SSH_PORT"; then
+    if host_tcp_open "$QEMU_SSH_PORT"; then
         for i in $(seq 1 36); do
             if out="$(guest_ssh 'cat /sys/class/tpm/tpm0/tpm_version_major; echo ---; cat /etc/nida/tpm.json; echo ---; printf "%s\n" "'"$(yaml_admin password)"'" | sudo -S tpm2_getcap properties-fixed >/dev/null && echo GETCAP_OK')"; then
                 if printf '%s\n' "$out" | parse_tpm_report; then

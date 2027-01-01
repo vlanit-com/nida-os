@@ -51,7 +51,9 @@ json="$(tpm_status_json)"
 echo "$json" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["usable"] is True and d["present"] is True and d["version"]=="2", d'
 ok "tpm.json поля present/version/usable"
 
-# tpm2_getcap: повтор после временного отказа
+# tpm2_getcap: повтор после временного отказа.
+# В одной попытке зонд зовёт TCTI и запасной getcap, поэтому успех со 2-го
+# вызова ещё не доказывает цикл NIDA_TPM_GETCAP_TRIES.
 export NIDA_TPM_GETCAP_TRIES=3
 export NIDA_TPM_GETCAP_SLEEP=0
 cat > "$WORK/bin/tpm2_getcap" <<'EOF'
@@ -61,15 +63,19 @@ n=0
 [ -f "$nfile" ] && n="$(cat "$nfile")"
 n=$((n + 1))
 echo "$n" > "$nfile"
-[ "$n" -ge 2 ]
+printf '%s\n' "${TPM2TOOLS_TCTI:-}" >> "${NIDA_TPM_GETCAP_TCTI:?}"
+[ "$n" -ge 3 ]
 EOF
 chmod +x "$WORK/bin/tpm2_getcap"
 export NIDA_TPM_GETCAP_COUNT="$WORK/getcap.count"
+export NIDA_TPM_GETCAP_TCTI="$WORK/getcap.tcti"
 PATH="$WORK/bin:/usr/bin:/bin"
 collect_tpm_info
-[ "$HW_TPM_USABLE" = true ] \
+count="$(cat "$WORK/getcap.count" 2>/dev/null || echo 0)"
+[ "$HW_TPM_USABLE" = true ] && [ "$count" -ge 3 ] \
+  && grep -q "device:${NIDA_TPM_DEV_RM}" "$WORK/getcap.tcti" \
   && ok "tpm2_getcap: повтор после отказа даёт usable=true" \
-  || bad "tpm2_getcap retry: usable=$HW_TPM_USABLE reason=$HW_TPM_REASON"
+  || bad "tpm2_getcap retry: usable=$HW_TPM_USABLE count=$count reason=$HW_TPM_REASON"
 
 # постоянный отказ
 cat > "$WORK/bin/tpm2_getcap" <<'EOF'
