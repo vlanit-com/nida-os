@@ -319,11 +319,15 @@ def build_kit(
         dest.mkdir(exist_ok=True)
         shutil.copy2(license_src, dest / "LICENSE")
 
+    if font_licenses is None:
+        default_fonts = ROOT / "compliance/fonts"
+        if default_fonts.is_dir():
+            font_licenses = default_fonts
     if font_licenses and font_licenses.is_dir():
         fonts_out = out / "fonts"
         fonts_out.mkdir(exist_ok=True)
         for src in sorted(font_licenses.iterdir()):
-            if src.is_file():
+            if src.is_file() and src.suffix.lower() in {".txt", ".ofl"}:
                 shutil.copy2(src, fonts_out / src.name)
     elif copyright_dir is not None:
         copy_tree_files(copyright_dir / "fonts", out / "fonts")

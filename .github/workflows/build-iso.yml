@@ -59,16 +59,22 @@ jobs:
           VER=$(basename "$ISO" | sed -n 's/^Nida-OS-\(.*\)-amd64\.iso$/\1/p')
           mkdir -p build/compliance-prev
           PREV=""
+          tags="$(gh release list --limit 50 --json tagName -q '.[].tagName')" \
+            || { echo "previous inventory download failed" >&2; exit 1; }
           while IFS= read -r tag; do
             [ -n "$tag" ] || continue
             [ "$tag" = "v${VER}" ] && continue
             prev_ver="${tag#v}"
-            if gh release download "$tag" -p "Nida-OS-${prev_ver}-inventory.json" -D build/compliance-prev --clobber; then
+            assets="$(gh release view "$tag" --json assets -q '.assets[].name')" \
+              || { echo "previous inventory download failed" >&2; exit 1; }
+            if printf '%s\n' "$assets" | grep -qx "Nida-OS-${prev_ver}-inventory.json"; then
+              gh release download "$tag" -p "Nida-OS-${prev_ver}-inventory.json" -D build/compliance-prev --clobber \
+                || { echo "previous inventory download failed" >&2; exit 1; }
               mv "build/compliance-prev/Nida-OS-${prev_ver}-inventory.json" build/compliance-prev/inventory.json
               PREV=build/compliance-prev/inventory.json
               break
             fi
-          done < <(gh release list --limit 50 --json tagName -q '.[].tagName')
+          done <<< "$tags"
           if [ -z "$PREV" ] && [ -f build/compliance-prev/inventory.json ]; then
             PREV=build/compliance-prev/inventory.json
           fi

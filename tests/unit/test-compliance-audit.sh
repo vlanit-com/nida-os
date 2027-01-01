@@ -165,4 +165,43 @@ assert any(g["reason"] == "debian-license-kit-missing" and g.get("job_fail") for
 print("current debian kit gap fails the job")
 PY
 
+# Next tag publishes sources-urls.json, not a new source tar. That must not fail weekly audit.
+python3 - <<PY
+import json
+from pathlib import Path
+releases = [
+  {
+    "tag_name": "v1.4.14",
+    "draft": False,
+    "assets": [
+      {"name": "Nida-OS-1.4.14-amd64.iso"},
+      {"name": "Nida-OS-1.4.14-amd64.iso.sha256"},
+      {"name": "Nida-OS-1.4.14-licences.tar.gz"},
+      {"name": "Nida-OS-1.4.14-sources-urls.json"},
+    ],
+  }
+]
+http = {
+  "https://github.com/vlanit-com/nida-os/releases/download/v1.4.13/Nida-OS-1.4.13-amd64.iso.sha256": {"status": 200, "body": "abc123  artifact\\n"},
+  "https://github.com/vlanit-com/nida-os/releases/download/v1.4.13/Nida-OS-1.4.13-alpine-amd64.iso.sha256": {"status": 200, "body": "abc123  artifact\\n"},
+  "https://github.com/vlanit-com/nida-os/releases/download/v1.4.13/Nida-OS-1.4.13-licences.tar.gz": {"status": 200, "body": ""},
+  "https://github.com/vlanit-com/nida-os-sources/releases/download/v1.4.13/Nida-OS-1.4.13-source.tar.sha256": {"status": 200, "body": "abc123  artifact\\n"},
+  "https://github.com/vlanit-com/nida-os/releases/download/v1.4.14/Nida-OS-1.4.14-amd64.iso.sha256": {"status": 200, "body": "abc123  artifact\\n"},
+  "https://github.com/vlanit-com/nida-os/releases/download/v1.4.14/Nida-OS-1.4.14-licences.tar.gz": {"status": 200, "body": ""},
+}
+Path("$TMP/releases-next.json").write_text(json.dumps(releases))
+Path("$TMP/sources-next.json").write_text("[]")
+Path("$TMP/http-next.json").write_text(json.dumps(http))
+PY
+python3 "$AUDIT" --offline --releases "$TMP/releases-next.json" --sources "$TMP/sources-next.json" \
+  --http-map "$TMP/http-next.json" --out "$TMP/audit-next.json" --health-file "$TMP/health-next.json"
+python3 - <<PY
+import json
+from pathlib import Path
+data = json.loads(Path("$TMP/audit-next.json").read_text())
+assert data["ok"] is True, data
+assert not any(g.get("job_fail") for g in data["gaps"]), data
+print("next tag with sources-urls does not fail weekly audit")
+PY
+
 echo "PASS test-compliance-audit"

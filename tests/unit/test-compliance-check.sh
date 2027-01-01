@@ -300,4 +300,14 @@ for rel in (".github/workflows/build-iso.yml", ".github/workflows/build-iso-alpi
 print("ISO workflows download previous inventory for diff")
 PY
 
+python3 - <<'PY'
+from pathlib import Path
+import os
+root = os.environ["ROOT"]
+for rel in (".github/workflows/build-iso.yml", ".github/workflows/build-iso-alpine.yml"):
+    text = Path(root, rel).read_text()
+    assert "previous inventory download failed" in text, rel
+print("previous inventory fetch error fails the job")
+PY
+
 echo "PASS test-compliance-check"

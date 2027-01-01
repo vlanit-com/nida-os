@@ -39,8 +39,9 @@
   и `licences.tar.gz` (Debian и Alpine kit);
   уже опубликованные файлы не заменяются.
   Если Alpine ISO этой версии уже лежит в релизе, новые compliance-файлы
-  на тот же тег не добавляются. Diff берёт `inventory.json` предыдущего
-  релиза через `gh release download`; нет файла — stub.
+  на тот же тег не добавляются.   Diff берёт `inventory.json` предыдущего
+  релиза через `gh release download`. Нет ассета — stub. Ошибка
+  скачивания, если ассет уже есть в релизе, валит job.
   OTA: `scripts/build-update-package.sh` тот же отчёт.
   Спека: `docs/specs/license-compliance.md`.
 - **Guard размера ISO** (после `make iso`): `scripts/check-iso-size.sh`

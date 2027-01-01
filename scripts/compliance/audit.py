@@ -354,7 +354,11 @@ def collect_release_checks(
         if debian_isos and not debian_kits:
             gaps.append(gap_row(tag, "debian-license-kit-missing", current))
         if debian_isos and not source_tars:
-            gaps.append(gap_row(tag, "debian-sources-missing", current))
+            row = gap_row(tag, "debian-sources-missing", current)
+            # Next tags publish sources-urls.json; a source tar is not required then.
+            if any(n.endswith("-sources-urls.json") and "alpine" not in n for n in names):
+                row["job_fail"] = False
+            gaps.append(row)
 
     return checks, gaps
 

@@ -57,15 +57,21 @@ jobs:
           tar -C build/compliance-alpine/kit -czf build/compliance-alpine/licences.tar.gz .
           VER=$(basename "$ISO" | sed -n 's/^Nida-OS-\(.*\)-alpine-amd64\.iso$/\1/p')
           mkdir -p build/compliance-prev-alpine
+          tags="$(gh release list --limit 50 --json tagName -q '.[].tagName')" \
+            || { echo "previous inventory download failed" >&2; exit 1; }
           while IFS= read -r tag; do
             [ -n "$tag" ] || continue
             [ "$tag" = "v${VER}" ] && continue
             prev_ver="${tag#v}"
-            if gh release download "$tag" -p "Nida-OS-${prev_ver}-alpine-inventory.json" -D build/compliance-prev-alpine --clobber; then
+            assets="$(gh release view "$tag" --json assets -q '.assets[].name')" \
+              || { echo "previous inventory download failed" >&2; exit 1; }
+            if printf '%s\n' "$assets" | grep -qx "Nida-OS-${prev_ver}-alpine-inventory.json"; then
+              gh release download "$tag" -p "Nida-OS-${prev_ver}-alpine-inventory.json" -D build/compliance-prev-alpine --clobber \
+                || { echo "previous inventory download failed" >&2; exit 1; }
               mv "build/compliance-prev-alpine/Nida-OS-${prev_ver}-alpine-inventory.json" build/compliance-prev-alpine/inventory.json
               break
             fi
-          done < <(gh release list --limit 50 --json tagName -q '.[].tagName')
+          done <<< "$tags"
           if [ -f build/compliance-prev-alpine/inventory.json ]; then
             python3 scripts/compliance/diff.py --old build/compliance-prev-alpine/inventory.json --new build/compliance-alpine/inventory.json --out build/compliance-alpine
           else

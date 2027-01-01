@@ -132,4 +132,16 @@ assert (merged / "usr/share/doc/dialog/copyright").read_text() == "LIVE DIALOG\n
 print("live-only copyright merged")
 PY
 
+# Default kit build must include shipped OFL texts without --font-licenses.
+python3 "$KIT" --inventory "$TMP/inv.json" --out "$TMP/kit-ofl" \
+  --copyright-dir "$TMP/copyrights" --iso-sha256 abc
+python3 - <<PY
+from pathlib import Path
+fonts = Path("$TMP/kit-ofl/fonts")
+assert (fonts / "Inter-OFL.txt").is_file(), fonts
+assert (fonts / "BebasNeue-OFL.txt").is_file(), fonts
+assert "SIL OPEN FONT LICENSE" in (fonts / "Inter-OFL.txt").read_text()
+print("default debian kit includes OFL texts")
+PY
+
 echo "PASS test-compliance-debian-kit"
