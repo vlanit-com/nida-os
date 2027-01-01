@@ -110,6 +110,9 @@ PYEOF
     PBX_ADMIN_PASS="$(yaml_get "$AUTO_FILE" mikopbx.web_admin_password "")"
     KERNEL_ARGS="$(yaml_get "$AUTO_FILE" kernel_args "")"
 
+    AUTO_OVERWRITE="$(yaml_get "$AUTO_FILE" overwrite no | tr 'A-Z' 'a-z')"
+    case "$AUTO_OVERWRITE" in yes|true) AUTO_OVERWRITE="yes" ;; *) AUTO_OVERWRITE="no" ;; esac
+    export AUTO_OVERWRITE
     confirm="$(yaml_get "$AUTO_FILE" confirm "")"
     case "$confirm" in yes|Yes|YES|true|True|TRUE) : ;; *) die "$(nida_msg die.auto_confirm)" ;; esac
     log "$(nida_msg log.auto_ok)"

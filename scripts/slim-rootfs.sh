@@ -17,6 +17,17 @@ if [ -d "$ROOTFS/usr/share/locale" ]; then
 fi
 
 # --- #30 doc + man ---
+# copyright нужен офлайн-комплекту лицензий; остальной doc снимаем.
+if [ -d "$ROOTFS/usr/share/doc" ]; then
+    mkdir -p "$ROOTFS/usr/share/licenses/nida/debian"
+    find "$ROOTFS/usr/share/doc" -mindepth 2 -maxdepth 2 -type f -name copyright \
+        -print | while IFS= read -r copy; do
+        pkg="$(basename "$(dirname "$copy")")"
+        mkdir -p "$ROOTFS/usr/share/licenses/nida/debian/$pkg"
+        cp -a "$copy" "$ROOTFS/usr/share/licenses/nida/debian/$pkg/copyright"
+    done
+    log "copyright сохранены в usr/share/licenses/nida/debian"
+fi
 rm -rf "$ROOTFS/usr/share/doc" "$ROOTFS/usr/share/man"
 # часть пакетов кладёт info/lintian — тоже не нужны на appliance
 rm -rf "$ROOTFS/usr/share/info" "$ROOTFS/usr/share/lintian" 2>/dev/null || true

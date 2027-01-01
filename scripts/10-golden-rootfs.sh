@@ -151,6 +151,8 @@ install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-lock-atc-data.sh" \
     "$ROOTFS/opt/nida/nida-lock-atc-data.sh"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/lib-checks.sh" \
     "$ROOTFS/opt/nida/lib/checks.sh"
+install -D -m 0644 "$PROJECT_ROOT/installer/lib/hardware.sh" \
+    "$ROOTFS/opt/nida/lib/hardware.sh"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/lib-checks-en.sh" \
     "$ROOTFS/opt/nida/lib/checks-en.sh"
 # периодический doctor по таймеру (issue #87): каждые 5 минут, только установленная система
@@ -189,6 +191,10 @@ install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-nida-update.conf" \
 # безопасность: автообновления, sshd, fail2ban
 install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-apt-20nida-auto-upgrades" \
     "$ROOTFS/etc/apt/apt.conf.d/20nida-auto-upgrades"
+install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-esp-sync" \
+    "$ROOTFS/usr/local/sbin/nida-esp-sync"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-apt-90nida-esp-sync" \
+    "$ROOTFS/etc/apt/apt.conf.d/90nida-esp-sync"
 # degraded-активация vg0 в initramfs (штатная автоактивация — только
 # когда VG полна; при умершем диске зеркала без хука корень не найден)
 install -D -m 0755 \
@@ -255,6 +261,9 @@ install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-onboard-day2.service" \
     "$ROOTFS/etc/systemd/system/nida-onboard-day2.service"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/wg-quick@wg-box.service.d/10-nida.conf" \
     "$ROOTFS/etc/systemd/system/wg-quick@wg-box.service.d/10-nida.conf"
+# часы до старта туннеля (зовёт 10-nida.conf)
+install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-clock" \
+    "$ROOTFS/usr/local/sbin/nida-clock"
 install -d -m 0700 "$ROOTFS/etc/nida/onboard"
 # публичный ключ подписи портала. Нет файла — привязка необязательна.
 # Вернуть жёсткую проверку: файл /etc/nida/onboard/portal-key-required

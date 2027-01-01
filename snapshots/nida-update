@@ -21,6 +21,15 @@ atc_restart() {
     fi
 }
 
+# Точки монтирования USB-носителей. TRAN у раздела бывает пустым, поэтому
+# сначала диск, потом всё, что на нём смонтировано.
+usb_mounts() {
+    local d
+    for d in $(lsblk -dnr -o NAME,TRAN | awk '$2=="usb"{print $1}'); do
+        lsblk -nl -o MOUNTPOINT "/dev/$d" | sed 's/^ *//; s/ *$//' | grep . || true
+    done
+}
+
 PKG=""
 ONLINE="no"
 WANT_GUI="no"
@@ -76,13 +85,13 @@ PYEOF
 elif [ -z "$PKG" ]; then
     # сканирование USB-носителей
     CAND_FILES=()
-    mapfile -t CANDS < <(lsblk -n -o TRAN,MOUNTPOINT | awk '$1=="usb" && $2!=""{print $2}')
+    mapfile -t CANDS < <(usb_mounts)
     for m in "${CANDS[@]}"; do
         while read -r f; do
             [ -f "$f" ] && [ -f "$f.asc" ] && CAND_FILES+=("$f")
         done < <(find "$m" -maxdepth 2 -name 'nida-update-*.tar' 2>/dev/null || true)
     done
-    [ "${#CAND_FILES[@]:-0}" -ge 1 ] || die "пакет не найден: подключите USB с nida-update-*.tar (+ .asc) или укажите путь"
+    [ "${#CAND_FILES[@]}" -ge 1 ] || die "пакет не найден: подключите USB с nida-update-*.tar (+ .asc) или укажите путь"
     if [ "${#CAND_FILES[@]}" -gt 1 ]; then
         PS3="Выберите пакет: "
         select PKG in "${CAND_FILES[@]}"; do [ -n "$PKG" ] && break; done
@@ -170,8 +179,14 @@ if [ "$ONLINE" = "yes" ]; then
     else
         log "обновление системных пакетов (apt, security)"
         apt-get update -qq || log "WARN: apt-get update не выполнен (сеть?)"
-        unattended-upgrades --dry-run -d >/dev/null 2>&1 && log "security-обновления применены" \
-            || log "WARN: unattended-upgrades завершился с ошибкой"
+        if unattended-upgrades >/dev/null 2>&1; then
+            log "security-обновления применены"
+        else
+            log "WARN: unattended-upgrades завершился с ошибкой, журнал: /var/log/unattended-upgrades/"
+        fi
+        if [ -e /run/reboot-required ]; then
+            log "обновление системы вступит в силу после перезагрузки"
+        fi
     fi
 fi
 
