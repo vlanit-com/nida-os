@@ -1,0 +1,24 @@
+# Engineering policy, not a legal opinion.
+# Unknown / empty license = BLOCK. Copyleft requires corresponding source.
+owner: unassigned
+distribution: distributed-iso-and-container
+unknown_license: block
+copyleft_requires_source: true
+allow_see_license_file: true
+block_licenses:
+  - AGPL-3.0
+  - AGPL-3.0-only
+  - AGPL-3.0-or-later
+  - SSPL-1.0
+source_required_prefixes:
+  - GPL-
+  - LGPL-
+  - AGPL-
+  - MPL-
+  - APSL-
+  - CDDL-
+  - EPL-
+  - OSL-
+published_kits:
+  debian_1_4_13_licenses: https://github.com/vlanit-com/nida-os/releases/download/v1.4.13/Nida-OS-1.4.13-licences.tar.gz
+  debian_1_4_13_sources: https://github.com/vlanit-com/nida-os-sources/releases/download/v1.4.13/Nida-OS-1.4.13-source.tar

@@ -1,6 +1,7 @@
 # Nida OS — сборка установочного ISO
 
-.PHONY: all iso iso-alpine image test clean clean-old clean-tests help check unit
+.PHONY: all iso iso-alpine image test clean clean-old clean-tests help check unit \
+	compliance-inventory compliance-check compliance-bundle compliance-verify compliance-audit
 
 all: iso
 
@@ -41,6 +42,52 @@ check:
 unit:
 	bash scripts/run-unit.sh
 
+# Инвентаризация: ISO=dist/... или ROOTFS=... или OTA=... OUT=build/compliance
+compliance-inventory:
+	@mkdir -p "$${OUT:-build/compliance}"
+	@if [ -n "$${ISO:-}" ]; then \
+	  python3 scripts/compliance/inventory.py --iso "$$ISO" --out "$${OUT:-build/compliance}" \
+	    $(if $(LICENSE_MAP),--license-map "$(LICENSE_MAP)",); \
+	elif [ -n "$${ROOTFS:-}" ]; then \
+	  python3 scripts/compliance/inventory.py --rootfs "$$ROOTFS" --out "$${OUT:-build/compliance}"; \
+	elif [ -n "$${OTA:-}" ]; then \
+	  python3 scripts/compliance/inventory.py --ota "$$OTA" --out "$${OUT:-build/compliance}"; \
+	else \
+	  echo "укажите ISO=, ROOTFS= или OTA="; exit 1; \
+	fi
+
+compliance-check:
+	python3 scripts/compliance/check.py --inventory "$${INVENTORY:-build/compliance/inventory.json}" \
+	  --write-decisions --decisions "$${OUT:-build/compliance}/decisions.yaml" \
+	  --out "$${OUT:-build/compliance}/check.json" \
+	  $(if $(SOURCES_INDEX),--sources-index "$(SOURCES_INDEX)",) \
+	  $(if $(ROOTFS),--rootfs "$(ROOTFS)",) \
+	  $(if $(ALLOW_MISSING_SOURCE),--allow-missing-source,)
+
+compliance-bundle:
+	python3 scripts/compliance/bundle.py --inventory "$${INVENTORY:-build/compliance/inventory.json}" \
+	  --out "$${OUT:-build/compliance/bundle}"
+
+compliance-verify: compliance-check compliance-bundle
+	@test -s "$${OUT:-build/compliance}/bundle/THIRD_PARTY_NOTICES.txt"
+	@test -s "$${OUT:-build/compliance}/bundle/sources-index.json"
+	@python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); raise SystemExit(0 if not d.get("missing_license") else 1)' \
+	  "$${OUT:-build/compliance}/bundle/sources-index.json"
+
+compliance-audit:
+	python3 scripts/compliance/audit.py
+	python3 scripts/compliance/audit.py --health
+	python3 scripts/compliance/restore.py
+	python3 scripts/compliance/issues.py
+
+compliance-alpine-kit:
+	python3 scripts/compliance/alpine_kit.py \
+	  --inventory "$${INVENTORY:-build/compliance-alpine/inventory.json}" \
+	  --out "$${OUT:-build/compliance-alpine/kit}" \
+	  $(if $(FETCH),--fetch,) \
+	  $(if $(ISO_SHA256),--iso-sha256 "$(ISO_SHA256)",) \
+	  $(if $(FONT_LICENSES),--font-licenses "$(FONT_LICENSES)",)
+
 clean:
 	rm -rf build/rootfs build/live build/iso-staging build/initramfs
 	rm -f build/*.log dist/*.iso dist/*.sha256
@@ -63,6 +110,8 @@ help:
 	@echo "  make iso         — полная сборка Debian ISO (scripts/build.sh)"
 	@echo "  make iso-alpine  — сборка Alpine-трек ISO (scripts/alpine/build.sh)"
 	@echo "  make unit        — tests/unit + cargo test onboard (CI pr-check)"
+	@echo "  make compliance-inventory ISO=dist/....iso — состав ISO для лицензий"
+	@echo "  make compliance-check — политика лицензий по inventory.json"
 	@echo "  make test        — тесты в QEMU/KVM (scripts/test-qemu.sh)"
 	@echo "  make test-alpine — QEMU install для Alpine ISO"
 	@echo "  make clean       — очистка сборочных каталогов (не трогает payload и tools)"

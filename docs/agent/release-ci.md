@@ -30,6 +30,13 @@
   `rootfs/etc-nida-release.pub`; секрет CI —
   `RELEASE_GPG_PRIVATE_KEY`. Проверка подписи обязательна при выкладке
   ISO из любого источника.
+- **License gate** (после size guard, до публикации):
+  `make compliance-inventory` + `make compliance-verify`. BLOCK не
+  публикует ISO. На новый тег кладутся `inventory.json`,
+  `inventory.diff.{json,txt}`, SBOM SPDX, notices и Alpine kit;
+  уже опубликованные файлы не заменяются.
+  OTA: `scripts/build-update-package.sh` тот же гейт.
+  Спека: `docs/specs/license-compliance.md`.
 - **Guard размера ISO** (после `make iso`): `scripts/check-iso-size.sh`
   против `output.iso_baseline_mib` / `iso_size_margin_pct` в
   `config/build.yaml`. Спека: `docs/specs/iso-size-guard.md`. При

@@ -35,6 +35,11 @@ PKG="nida-update-${MIN_VER}+atsc${NEW_VER}-$(date +%Y%m%d).tar"
 tar -C "$STAGE" -cf "$OUTDIR/$PKG" manifest.json "$IMG_NAME"
 rm -f "$STAGE/$IMG_NAME" "$STAGE/manifest.json"
 
+# публикация OTA только после inventory/check/kit
+COMP_OUT="$OUTDIR/compliance-ota"
+make -C "$(dirname "${BASH_SOURCE[0]}")/.." compliance-inventory OTA="$OUTDIR/$PKG" OUT="$COMP_OUT"
+make -C "$(dirname "${BASH_SOURCE[0]}")/.." compliance-verify INVENTORY="$COMP_OUT/inventory.json" OUT="$COMP_OUT"
+
 # общий префикс: GNUPGHOME, импорт ключа из секрета, gpg_release_sign (ponytail #28)
 # shellcheck source=scripts/gpg-release-common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gpg-release-common.sh"

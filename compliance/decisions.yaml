@@ -1,0 +1,5 @@
+# Generated/updated by compliance-check --write-decisions.
+# status: accepted | review | block
+# owner of legal decisions is unassigned; accepted here means engineering triage.
+decisions: []
+exceptions: []

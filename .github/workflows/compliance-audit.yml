@@ -1,0 +1,45 @@
+# Еженедельный аудит доступности опубликованных комплектов лицензий и исходников.
+name: compliance-audit
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Diagnose missing or stale cron
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p /tmp/compliance
+          if python3 scripts/compliance/audit.py --health --health-file /tmp/compliance/health.json; then
+            echo "cron health ok"
+          else
+            echo "CRON DIAG: previous successful audit missing or older than 8 days"
+          fi
+      - name: Check published kits
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/compliance/audit.py --out /tmp/compliance-audit.json --health-file /tmp/compliance-audit-health.json
+          python3 scripts/compliance/restore.py --out /tmp/compliance-restore-matrix.json
+          python3 scripts/compliance/issues.py --matrix /tmp/compliance-restore-matrix.json --out /tmp/compliance-issue-plan.json
+          python3 scripts/compliance/audit.py --health --health-file /tmp/compliance-audit-health.json
+      - name: Audit artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: compliance-audit
+          path: |
+            /tmp/compliance-audit.json
+            /tmp/compliance-audit-health.json
+            /tmp/compliance-restore-matrix.json
+            /tmp/compliance-issue-plan.json
+          retention-days: 30

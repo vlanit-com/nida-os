@@ -39,6 +39,28 @@ jobs:
       - name: Guard размера ISO
         run: bash scripts/check-iso-size.sh
 
+      - name: License compliance gate
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-yaml p7zip-full zstd
+          ISO=$(ls dist/Nida-OS-*-amd64.iso | grep -v alpine | head -1)
+          make compliance-inventory ISO="$ISO" OUT=build/compliance-debian
+          make compliance-verify INVENTORY=build/compliance-debian/inventory.json OUT=build/compliance-debian
+          test -s build/compliance-debian/sbom.spdx.json
+          test -s build/compliance-debian/bundle/THIRD_PARTY_NOTICES.txt
+          test -s build/compliance-debian/bundle/compliance-manifest.json
+          PREV=""
+          if [ -f build/compliance-prev/inventory.json ]; then
+            PREV=build/compliance-prev/inventory.json
+          fi
+          if [ -n "$PREV" ]; then
+            python3 scripts/compliance/diff.py --old "$PREV" --new build/compliance-debian/inventory.json --out build/compliance-debian
+          else
+            mkdir -p build/compliance-debian
+            printf '%s\n' '{"added":[],"removed":[],"changed":[],"note":"no previous confirmed inventory"}' > build/compliance-debian/inventory.diff.json
+            printf '%s\n' 'no previous confirmed inventory' > build/compliance-debian/inventory.diff.txt
+          fi
+
       - name: Подпись контрольных сумм (GPG)
         env:
           RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
@@ -90,3 +112,25 @@ jobs:
             --title "Nida OS ${VER}" \
             --verify-tag \
             "${NOTES_ARG[@]}"
+          # Diff and inventory go on the new tag only. Published files are not replaced.
+          existing="$(gh release view "$TAG" --json assets -q '.assets[].name')"
+          for f in \
+            build/compliance-debian/inventory.json \
+            build/compliance-debian/inventory.diff.json \
+            build/compliance-debian/inventory.diff.txt \
+            build/compliance-debian/sbom.spdx.json \
+            build/compliance-debian/sbom-live.spdx.json \
+            build/compliance-debian/sbom-golden.spdx.json \
+            build/compliance-debian/bundle/THIRD_PARTY_NOTICES.txt \
+            build/compliance-debian/bundle/compliance-manifest.json \
+            build/compliance-debian/bundle/sources-index.json
+          do
+            [ -f "$f" ] || continue
+            base="Nida-OS-${VER}-$(basename "$f")"
+            if printf '%s\n' "$existing" | grep -qx "$base"; then
+              echo "уже в релизе, не перезаписываем: $base"
+              continue
+            fi
+            cp "$f" "/tmp/$base"
+            gh release upload "$TAG" "/tmp/$base"
+          done

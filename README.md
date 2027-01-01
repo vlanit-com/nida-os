@@ -96,6 +96,13 @@ NAME копируют с экрана портала вместе с кодом.
 `docs/specs/gui-installer.md`, шаги: `docs/onboard.md`,
 English: `docs/onboard.en.md`.
 
+**Лицензии Debian (slim).** Что: тексты copyright пакетов. Значение:
+копия до удаления doc. Файл на устройстве:
+`/usr/share/licenses/nida/debian/<pkg>/copyright`. `/usr/share/doc` и
+`/usr/share/man` на образе нет. Проверка:
+`test -f /usr/share/licenses/nida/debian/bash/copyright`. Спека:
+`docs/specs/license-compliance.md`, `docs/specs/iso-size-slim.md`.
+
 **Сеть (nftables, ADR-0003).** Политика `input: default drop`; открыто только
 необходимое (файл `/etc/nftables.conf` на устройстве):
 

@@ -15,7 +15,7 @@ live-initrd с `MODULES=most` (~900 модулей). Аудит 1.2.8 про «e
 | Issue | Механизм |
 |---|---|
 | #29 | `slim-rootfs.sh`: locale только `en*`/`ru*` |
-| #30 | удаление `/usr/share/doc`, `/usr/share/man` (+info/lintian) |
+| #30 | удаление `/usr/share/doc`, `/usr/share/man` (+info/lintian); copyright копируются в `/usr/share/licenses/nida/debian/` |
 | #32 | plymouth: `nida`+`text`+`details` (hook initramfs требует
   `details`); fonts: `*CyrSlav-DejaVu30x16*` |
 | #31 | live: `MODULES=list` + hook nida-live + GPU modules-файл |
@@ -37,6 +37,8 @@ mkdir -p /tmp/slim-t/{usr/share/locale/{de,en_US,ru_RU},usr/share/doc/x,usr/shar
 bash scripts/slim-rootfs.sh /tmp/slim-t
 test ! -d /tmp/slim-t/usr/share/locale/de
 test -d /tmp/slim-t/usr/share/locale/en_US
+test ! -d /tmp/slim-t/usr/share/doc
+# copyright: tests/unit/test-slim-rootfs.sh
 ```
 
 Полный критерий issues: `make iso` → меньше размер; QEMU; agent
