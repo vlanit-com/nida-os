@@ -82,6 +82,33 @@ grep -q 'host_tcp_open "$QEMU_SSH_PORT"' "$SCRIPT" \
   && ok "после старта ВМ SSH проверяется по открытому порту" \
   || bad "проверка TPM после старта ВМ не смотрит открытый SSH-порт"
 
+grep -q 'BlockingIOError' "$SCRIPT" \
+  && ok "serial mux не считает BlockingIOError обрывом" \
+  || bad "serial mux обрывает лог на BlockingIOError"
+
+grep -q 'serial log missing' "$SCRIPT" \
+  && ok "нет serial-лога — стенд сразу падает" \
+  || bad "run_qemu продолжает работу без serial-лога"
+
+python3 - <<'PY' && ok "serial-логин ждёт запрос пароля" || bad "serial-логин шлёт пароль без Password:"
+from pathlib import Path
+text = Path("scripts/test-qemu.sh").read_text()
+start = text.index("guest_console_login()")
+end = text.index("\nsend_console()", start)
+body = text[start:end]
+assert "Password:" in body
+PY
+
+if grep -q 'нужна сеть user для проверки TPM' "$SCRIPT"; then
+  bad "офлайн-сценарий с TPM падает из-за сети user"
+else
+  ok "проверка TPM при net=none идёт через serial"
+fi
+
+grep -q 'TPM_SSH_TRIES=' "$SCRIPT" \
+  && ok "SSH-проверка TPM ограничена коротким числом попыток" \
+  || bad "SSH-проверка TPM может ждать serial около 15 минут"
+
 # Разбор ответа гостя вызывает сам стенд, не копию проверки.
 ok_report=$'2\n{"present": true, "version": "2", "usable": true}\nGETCAP_OK\n'
 if printf '%s' "$ok_report" | bash "$SCRIPT" parse-tpm-report >/dev/null; then

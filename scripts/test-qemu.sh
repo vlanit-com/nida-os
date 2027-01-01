@@ -356,7 +356,18 @@ guest_console_login() {
         return 1
     fi
     send_serial "$vm" "$user" || true
-    sleep 1
+    saw=0
+    for i in $(seq 1 30); do
+        if grep -q "Password:" "$log" 2>/dev/null; then
+            saw=1
+            break
+        fi
+        sleep 1
+    done
+    if [ "$saw" != 1 ]; then
+        echo "нет Password: на serial $vm" >&2
+        return 1
+    fi
     send_serial "$vm" "$passw" || true
     sleep 2
 }
@@ -419,19 +430,18 @@ check_guest_tpm_console() {
     awk '/NIDA_TPM_BEGIN/{p=1;next} /NIDA_TPM_END/{exit} p' "$log"
 }
 
+# Короткий SSH-бюджет: hostfwd слушает порт даже пока sshd ещё не готов.
+TPM_SSH_TRIES="${TPM_SSH_TRIES:-6}"
+
 check_guest_tpm() {
     local tag="$1" net="$2"
-    if [ "$net" != "user" ]; then
-        fail "$tag: NIDA_QEMU_TPM=1 нужна сеть user для проверки TPM"
-        return 1
-    fi
     local i out parsed vm log
     out=""
     parsed=0
     vm="${tag}_p2"
     log="$TESTDIR/${vm}_serial.log"
-    if host_tcp_open "$QEMU_SSH_PORT"; then
-        for i in $(seq 1 36); do
+    if [ "$net" = "user" ] && host_tcp_open "$QEMU_SSH_PORT"; then
+        for i in $(seq 1 "$TPM_SSH_TRIES"); do
             if out="$(guest_ssh 'cat /sys/class/tpm/tpm0/tpm_version_major; echo ---; cat /etc/nida/tpm.json; echo ---; printf "%s\n" "'"$(yaml_admin password)"'" | sudo -S tpm2_getcap properties-fixed >/dev/null && echo GETCAP_OK')"; then
                 if printf '%s\n' "$out" | parse_tpm_report; then
                     parsed=1
@@ -631,11 +641,14 @@ try:
         if s in ready:
             try:
                 chunk = s.recv(4096)
+            except (BlockingIOError, InterruptedError):
+                chunk = None
             except OSError:
                 chunk = b""
-            if not chunk:
+            if chunk == b"":
                 break
-            log.write(chunk)
+            if chunk:
+                log.write(chunk)
         if fd in ready:
             try:
                 cmd = os.read(fd, 4096)
@@ -715,6 +728,12 @@ run_qemu() {
         [ -f "$TESTDIR/${name}_serial.log" ] && break
         sleep 0.1
     done
+    if [ ! -f "$TESTDIR/${name}_serial.log" ]; then
+        die "$name: serial log missing"
+    fi
+    if [ -f "$TESTDIR/${name}.serial.pid" ] && ! kill -0 "$(cat "$TESTDIR/${name}.serial.pid")" 2>/dev/null; then
+        die "$name: serial mux exited"
+    fi
 }
 
 kill_qemu() {
