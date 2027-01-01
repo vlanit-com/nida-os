@@ -11,11 +11,11 @@ debian:
   components: main contrib non-free-firmware
 
 mikopbx:
-  image: mikopbx/mikopbx:2026.11.1-amd64
-  digest: "sha256:868b61d2cafe6002c9754ff5db2161a1b71fc9b17171f8c29c27cfc974308152"
+  image: mikopbx/mikopbx:2026.12.32-amd64
+  digest: "sha256:99ba3c068e4d1a09af33a821a6a24feea72876cbc5ddb8d64a9246888c02e87d"
   # приводится к виду localhost/nida/mikopbx:<tag> при импорте
-  local_name: localhost/nida/mikopbx:2026.11.1-amd64
-  tag: "2026.11.1-amd64"
+  local_name: localhost/nida/mikopbx:2026.12.32-amd64
+  tag: "2026.12.32-amd64"
   container_name: mikopbx
 
 installer:

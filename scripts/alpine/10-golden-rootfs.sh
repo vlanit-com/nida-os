@@ -169,7 +169,7 @@ printf '%s\n' 'consolefont="UniCyr_8x16.psf.gz"' >"$R/etc/conf.d/consolefont"
 [ -f "$R/etc/init.d/consolefont" ] && ln -sf /etc/init.d/consolefont "$R/etc/runlevels/boot/consolefont"
 install -D -m 0440 "$P/rootfs/alpine/etc-sudoers-wheel" "$R/etc/sudoers.d/wheel"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' \
-  'IMAGE_REF=localhost/nida/mikopbx:2026.11.1-amd64' >"$R/etc/conf.d/mikopbx"
+  'IMAGE_REF=localhost/nida/mikopbx:2026.12.32-amd64' >"$R/etc/conf.d/mikopbx"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' >"$R/etc/conf.d/nida-atc-secret"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' >"$R/etc/conf.d/nida-firstboot"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' >"$R/etc/conf.d/nida-test-agent"

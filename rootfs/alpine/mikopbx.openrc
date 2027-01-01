@@ -12,7 +12,7 @@ depend() {
     use dns logger
 }
 
-IMAGE_REF="${IMAGE_REF:-localhost/nida/mikopbx:2026.11.1-amd64}"
+IMAGE_REF="${IMAGE_REF:-localhost/nida/mikopbx:2026.12.32-amd64}"
 CONTAINER_NAME="${CONTAINER_NAME:-mikopbx}"
 ENV_FILE="/etc/nida/mikopbx.env"
 CONF_FILE="/etc/nida/mikopbx-container.conf"

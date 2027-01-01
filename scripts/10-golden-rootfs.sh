@@ -20,7 +20,7 @@ grub-efi-amd64 grub-pc-bin grub-common
 podman crun golang-github-containers-common systemd-resolved
 btrfs-progs dosfstools e2fsprogs lvm2 gdisk efibootmgr
 openssh-server sudo login
-curl ca-certificates jq zstd
+curl ca-certificates jq zstd gpgv
 python3 python3-minimal python3-yaml
 netsurf-fb netsurf-common
 tzdata kbd

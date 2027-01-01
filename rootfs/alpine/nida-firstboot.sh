@@ -60,7 +60,7 @@ else
     chmod 700 /var/spool/mikopbx /var/spool/mikopbx/cf /var/spool/mikopbx/storage
 fi
 
-IMAGE_REF="localhost/nida/mikopbx:2026.11.1-amd64"
+IMAGE_REF="localhost/nida/mikopbx:2026.12.32-amd64"
 mkdir -p /etc/conf.d
 if grep -q '^IMAGE_REF=' /etc/conf.d/mikopbx 2>/dev/null; then
     sed -i "s|^IMAGE_REF=.*|IMAGE_REF=$IMAGE_REF|" /etc/conf.d/mikopbx
