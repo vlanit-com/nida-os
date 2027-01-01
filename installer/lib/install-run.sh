@@ -12,6 +12,16 @@ install_validate_preflight() {
         [ "$MIRROR_DISK" != "$TARGET_DISK" ] || die "$(nida_msg die.mirror_same)"
         disk_is_clean_target "$MIRROR_DISK" || die "$(nida_msg die.mounted "disk=$MIRROR_DISK")"
     fi
+    local d other
+    # Без человека у экрана готовая система не стирается: флешка, забытая
+    # в устройстве, иначе ставила бы её заново при каждой загрузке.
+    if [ -n "${AUTOMODE:-}" ] && [ "${AUTO_OVERWRITE:-no}" != "yes" ]; then
+        for d in "$TARGET_DISK" ${MIRROR_DISK:-}; do
+            disk_has_nida "$d" && die "$(nida_msg die.auto_installed "disk=$d")"
+        done
+    fi
+    other="$(vg0_elsewhere "$TARGET_DISK" ${MIRROR_DISK:-})"
+    [ -z "$other" ] || die "$(nida_msg die.vg0_elsewhere "disk=$other")"
     [ -n "$ADMIN_PASS" ] || die "$(nida_msg die.admin_pass)"
     [ "${#ADMIN_PASS}" -ge 8 ] || die "$(nida_msg die.pass_short)"
     [ -f "/usr/share/zoneinfo/$TZ_NAME" ] || die "$(nida_msg die.tz "tz=$TZ_NAME")"
@@ -119,6 +129,8 @@ install_run_stages() {
         post_install_report "$TARGET_DISK"
         mount -o subvolid=5 LABEL=nida-system /mnt 2>/dev/null && {
             btrfs subvolume snapshot -r /mnt/@ /mnt/@snapshots/post-install-@ 2>/dev/null || true
+            # журнал установки жил только в памяти live-среды
+            install -m 0600 "$LOG_FILE" /mnt/@var_log/nida-install.log || true
             umount /mnt
         } || true
     }

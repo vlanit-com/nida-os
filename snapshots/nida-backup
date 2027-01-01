@@ -15,7 +15,16 @@ atc_do() {
     fi
 }
 
-MNT="$1"
+# Точки монтирования USB-носителей. TRAN у раздела бывает пустым, поэтому
+# сначала диск, потом всё, что на нём смонтировано.
+usb_mounts() {
+    local d
+    for d in $(lsblk -dnr -o NAME,TRAN | awk '$2=="usb"{print $1}'); do
+        lsblk -nl -o MOUNTPOINT "/dev/$d" | sed 's/^ *//; s/ *$//' | grep . || true
+    done
+}
+
+MNT="${1:-}"
 LOG=/var/log/nida-backup.log
 exec >> >(tee -a "$LOG") 2>&1
 
@@ -25,7 +34,7 @@ die()  { echo "nida-backup: ОШИБКА: $*" >&2; exit 2; }
 
 # --- 1. целевой носитель ---
 if [ -z "$MNT" ]; then
-    mapfile -t CANDS < <(lsblk -n -o TRAN,MOUNTPOINT | awk '$1=="usb" && $2!=""{print $2}')
+    mapfile -t CANDS < <(usb_mounts)
     [ "${#CANDS[@]}" -ge 1 ] || die "USB-носитель не найден (смонтируйте или укажите mountpoint)"
     if [ "${#CANDS[@]}" -gt 1 ]; then
         PS3="Выберите носитель: "
