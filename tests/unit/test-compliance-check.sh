@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+export ROOT
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 CHK="$ROOT/scripts/compliance/check.py"
@@ -261,5 +262,19 @@ chk=json.loads(Path("$TMP/verify-report/check.json").read_text())
 assert chk["blocked"] >= 1, chk
 print("report-only verify keeps BLOCK in check.json")
 PY
+
+# Alpine tag publish must name assets with the tag version
+python3 - <<'PY'
+from pathlib import Path
+import os
+root = os.environ["ROOT"]
+text = Path(root, ".github/workflows/build-iso-alpine.yml").read_text()
+assert 'TAG="${GITHUB_REF_NAME}"' in text
+assert 'VER="${TAG#v}"' in text
+print("alpine tag publish sets VER from TAG")
+PY
+
+grep -q 'python3-yaml\|import yaml' "$ROOT/scripts/build-update-package.sh" \
+  || { echo "FAIL: OTA build must require PyYAML before compliance-verify"; exit 1; }
 
 echo "PASS test-compliance-check"

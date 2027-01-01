@@ -200,19 +200,46 @@ def clear_out(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
 
 
+def _copy_missing_copyrights(src_root: Path, dest_root: Path) -> None:
+    for rel in (
+        Path("usr/share/doc"),
+        Path("usr/share/licenses/nida/debian"),
+    ):
+        src = src_root / rel
+        if not src.is_dir():
+            continue
+        for copyright in sorted(src.glob("*/copyright")):
+            dest = dest_root / rel / copyright.parent.name / "copyright"
+            if dest.is_file() and dest.stat().st_size > 0:
+                continue
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(copyright, dest)
+
+
+def merge_rootfs_copyrights(golden: Path, live: Path, dest: Path) -> Path:
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    if golden.is_dir():
+        _copy_missing_copyrights(golden, dest)
+    if live.is_dir():
+        _copy_missing_copyrights(live, dest)
+    return dest
+
+
 def copyright_dir_from_iso(iso: Path, work: Path) -> Path:
     iso_dir = work / "iso"
     _extract_iso(iso, iso_dir)
-    golden = iso_dir / "payload/golden.tar.zst"
+    golden_tar = iso_dir / "payload/golden.tar.zst"
     live_squash = iso_dir / "live/rootfs.squashfs"
-    if golden.is_file():
-        dest = work / "golden"
-        _extract_tar_zst(golden, dest)
-        return dest
+    golden = work / "golden"
+    live = work / "live"
+    if golden_tar.is_file():
+        _extract_tar_zst(golden_tar, golden)
     if live_squash.is_file():
-        dest = work / "live"
-        _extract_squash(live_squash, dest)
-        return dest
+        _extract_squash(live_squash, live)
+    if golden.is_dir() or live.is_dir():
+        return merge_rootfs_copyrights(golden, live, work / "merged")
     return iso_dir
 
 

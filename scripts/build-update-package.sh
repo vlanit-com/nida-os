@@ -36,6 +36,8 @@ tar -C "$STAGE" -cf "$OUTDIR/$PKG" manifest.json "$IMG_NAME"
 rm -f "$STAGE/$IMG_NAME" "$STAGE/manifest.json"
 
 # inventory/check пишут отчёт; enforce=report не останавливает подпись OTA
+python3 -c 'import yaml' >/dev/null 2>&1 \
+  || { echo "нужен python3-yaml для compliance-verify" >&2; exit 1; }
 COMP_OUT="$OUTDIR/compliance-ota"
 make -C "$(dirname "${BASH_SOURCE[0]}")/.." compliance-inventory OTA="$OUTDIR/$PKG" OUT="$COMP_OUT"
 make -C "$(dirname "${BASH_SOURCE[0]}")/.." compliance-verify INVENTORY="$COMP_OUT/inventory.json" OUT="$COMP_OUT"

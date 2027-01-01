@@ -108,4 +108,28 @@ assert by["bsdutils"][6] == ""
 print("empty license returns non-zero")
 PY
 
+# --iso must keep live-only copyrights, not golden alone
+python3 - <<PY
+import importlib.util
+from pathlib import Path
+spec = importlib.util.spec_from_file_location(
+    "debian_kit", "$ROOT/scripts/compliance/debian_kit.py"
+)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+golden = Path("$TMP/golden")
+live = Path("$TMP/live")
+merged = Path("$TMP/merged")
+(golden / "usr/share/doc/adduser").mkdir(parents=True)
+(golden / "usr/share/doc/adduser/copyright").write_text("GOLDEN ADDUSER\n")
+(live / "usr/share/doc/adduser").mkdir(parents=True)
+(live / "usr/share/doc/adduser/copyright").write_text("LIVE ADDUSER\n")
+(live / "usr/share/doc/dialog").mkdir(parents=True)
+(live / "usr/share/doc/dialog/copyright").write_text("LIVE DIALOG\n")
+mod.merge_rootfs_copyrights(golden, live, merged)
+assert (merged / "usr/share/doc/adduser/copyright").read_text() == "GOLDEN ADDUSER\n"
+assert (merged / "usr/share/doc/dialog/copyright").read_text() == "LIVE DIALOG\n"
+print("live-only copyright merged")
+PY
+
 echo "PASS test-compliance-debian-kit"

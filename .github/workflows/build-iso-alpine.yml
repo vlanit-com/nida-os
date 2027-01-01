@@ -90,6 +90,7 @@ jobs:
             VER=$(grep -oP 'version:\s*"\K[0-9.]+' config/build.yaml | head -1)
             TAG="v${VER}"
           fi
+          VER="${TAG#v}"
           # build-iso создаёт релиз. Ждём его, не создаём второй и не
           # перезаписываем уже опубликованные файлы.
           ready=0
