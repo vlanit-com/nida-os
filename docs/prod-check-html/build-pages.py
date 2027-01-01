@@ -3,7 +3,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SHA = "fa4568a6e725a749f10362c4b7cbfa5160a8a0167e9543d698f7b82d36ec2c53"
+SHA = "40bc7212d6478e1b8afad1b973539ca681d9f677bdc50e44bd5ac268dbf8da1e"
 SCRIPT = "https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh"
 CACHE = "9"
 
@@ -109,7 +109,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
   <h2><span class="num">3</span>Запустите автопроверки</h2>
   <p>Нужны SSH с <code>sudo</code> и терминал <code>ssh -t</code>. Без <code>sudo</code> скрипт печатает, что субкоманда <code>auto</code> требует root, и выходит с кодом <code>1</code>.</p>
   {cmd("ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --out /tmp/prod-check'", c, d)}
-  <p>Для бокса с зеркалом добавьте <code>--expect-mirror</code>. Без raid1 тогда будет <code>FAIL</code> строки <code>mirror.layout</code>. На однодисковом боксе без этого флага и без файла <code>mirror.expected</code> строка получает <code>SKIP</code>.</p>
+  <p>Для бокса с зеркалом добавьте <code>--expect-mirror</code>. Без raid1 тогда будет <code>FAIL</code> строки <code>mirror.layout</code>. Деградированное зеркало, например без одного диска, даёт <code>FAIL</code> и без флага. На однодисковом боксе без этого флага и без файла <code>mirror.expected</code> строка получает <code>SKIP</code>.</p>
   {cmd("ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --expect-mirror --out /tmp/prod-check'", c, d)}
   <p><code>auto</code> конфигурацию ОС не меняет. Три ручных теста остаются <code>PENDING</code>, пока вы их не отметите. Код <code>1</code> ставится только при <code>FAIL</code>.</p>
   {shot(f"{img}/02-auto-run.png", "Прогон auto", "Пример вывода. Это не снимок живого бокса. Нужны статусы и строка Вердикт.")}
@@ -148,7 +148,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
   <details class="block" open>
     <summary>Отключение питания (powercut)</summary>
     <div class="inner">
-      <p>Между циклами выдёргивайте питание. Скрипт питание не снимает. Если цикл дал FAIL, остановите серию.</p>
+      <p>Между циклами выдёргивайте питание. Скрипт питание не снимает. Повторный запуск без перезагрузки цикл не засчитывает. Если цикл дал FAIL, остановите серию.</p>
       {cmd("sudo bash /tmp/prod-readiness-check.sh --lang ru powercut --out /mnt/usb-bak/prod-check", c, d)}
       <p>По умолчанию 10 циклов. На цикле 1, на середине и в конце скрипт спрашивает вход в веб прежним паролем.</p>
     </div>
@@ -161,6 +161,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
       <p>Сначала проверяется отказ битой подписи со строкой <code>GPG-подпись пакета НЕВЕРНА</code>, затем штатный <code>nida-update</code>.</p>
       {cmd('sudo bash /tmp/prod-readiness-check.sh --lang ru mark ota.post-update-call ок "голос в обе стороны, образ новый" --out /mnt/usb-bak/prod-check', c, d)}
       {cmd("sudo bash /tmp/prod-readiness-check.sh --lang ru rollback pre-update --out /mnt/usb-bak/prod-check", c, d)}
+      <p>Скрипт берёт последний снапшот <code>pre-update</code> и проверяет все четыре его части. Если чего-то нет, откат не начинается.</p>
       {cmd("sudo bash /tmp/prod-readiness-check.sh --lang ru post-rollback --out /mnt/usb-bak/prod-check", c, d)}
       {cmd('sudo bash /tmp/prod-readiness-check.sh --lang ru mark ota.rollback ок "голос есть, прежняя конфигурация на месте" --out /mnt/usb-bak/prod-check', c, d)}
       <p>После отката закрывайте именно <code>mark ota.rollback</code>. Отметка <code>ota.rollback-call</code> эту строку не закрывает.</p>
@@ -255,7 +256,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
   <h2><span class="num">3</span>Run the automatic checks</h2>
   <p>You need SSH with <code>sudo</code> and a terminal (<code>ssh -t</code>). Without <code>sudo</code> the script prints that <code>auto</code> requires root and exits with code <code>1</code>.</p>
   {cmd("ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --out /tmp/prod-check'", c, d)}
-  <p>On a mirrored box, add <code>--expect-mirror</code>. Missing raid1 then gives <code>FAIL</code> on <code>mirror.layout</code>. On a single-disk box without that flag and without <code>mirror.expected</code>, the row gets <code>SKIP</code>.</p>
+  <p>On a mirrored box, add <code>--expect-mirror</code>. Missing raid1 then gives <code>FAIL</code> on <code>mirror.layout</code>. A degraded mirror, for example with one disk missing, gives <code>FAIL</code> even without the flag. On a single-disk box without that flag and without <code>mirror.expected</code>, the row gets <code>SKIP</code>.</p>
   {cmd("ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --expect-mirror --out /tmp/prod-check'", c, d)}
   <p><code>auto</code> does not change OS configuration. The three manual tests stay <code>PENDING</code> until you mark them. Exit code <code>1</code> is set only on <code>FAIL</code>.</p>
   {shot(f"{img}/02-auto-run.png", "auto run", "Sample output. This is not a live-box capture. Statuses and the Verdict line.")}
@@ -294,7 +295,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
   <details class="block" open>
     <summary>Power cut (powercut)</summary>
     <div class="inner">
-      <p>Unplug power between cycles. The script does not cut power itself. If a cycle gives FAIL, stop the series.</p>
+      <p>Unplug power between cycles. The script does not cut power itself. A repeated run without a reboot does not count as a cycle. If a cycle gives FAIL, stop the series.</p>
       {cmd("sudo bash /tmp/prod-readiness-check.sh powercut --out /mnt/usb-bak/prod-check", c, d)}
       <p>The default series is 10 cycles. On cycle 1, the middle cycle, and the last cycle the script asks about web login with the previous password.</p>
     </div>
@@ -307,6 +308,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
       <p>The script first checks that a bad signature is rejected with <code>GPG-подпись пакета НЕВЕРНА</code>, then runs stock <code>nida-update</code>.</p>
       {cmd('sudo bash /tmp/prod-readiness-check.sh mark ota.post-update-call ok "two-way audio, image is new" --out /mnt/usb-bak/prod-check', c, d)}
       {cmd("sudo bash /tmp/prod-readiness-check.sh rollback pre-update --out /mnt/usb-bak/prod-check", c, d)}
+      <p>The script picks the latest <code>pre-update</code> snapshot and checks all four of its parts. If anything is missing, rollback does not start.</p>
       {cmd("sudo bash /tmp/prod-readiness-check.sh post-rollback --out /mnt/usb-bak/prod-check", c, d)}
       {cmd('sudo bash /tmp/prod-readiness-check.sh mark ota.rollback ok "audio present, previous configuration is in place" --out /mnt/usb-bak/prod-check', c, d)}
       <p>After rollback, close <code>mark ota.rollback</code>. The <code>ota.rollback-call</code> mark does not close that row.</p>

@@ -25,7 +25,7 @@ HTML: [русская страница](https://htmlpreview.github.io/?https://g
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh -o prod-readiness-check.sh
-echo "fa4568a6e725a749f10362c4b7cbfa5160a8a0167e9543d698f7b82d36ec2c53  prod-readiness-check.sh" | sha256sum -c
+echo "40bc7212d6478e1b8afad1b973539ca681d9f677bdc50e44bd5ac268dbf8da1e  prod-readiness-check.sh" | sha256sum -c
 ```
 
 Ожидаемый ответ второй команды: `prod-readiness-check.sh: OK`. Если сумма не совпала, файл на бокс не копируйте: скачайте заново.
@@ -85,7 +85,7 @@ sudo mount /dev/sdX1 /mnt/usb-bak
 ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --out /tmp/prod-check'
 ```
 
-Для бокса с зеркалом добавьте `--expect-mirror`. Тогда отсутствие raid1 даёт `FAIL` строки `mirror.layout`. Без флага тот же `FAIL` появляется, если в `--out` уже есть `mirror.expected`. На однодисковом боксе без этого файла и без флага строка получает `SKIP`.
+Для бокса с зеркалом добавьте `--expect-mirror`. Тогда отсутствие raid1 даёт `FAIL` строки `mirror.layout`. Без флага тот же `FAIL` появляется, если в `--out` уже есть `mirror.expected`. Деградированное зеркало (непустой `lv_health_status`, например `partial` без одного диска) даёт `FAIL` и без флага. На однодисковом боксе без этого файла и без флага строка получает `SKIP`.
 
 ```bash
 ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --expect-mirror --out /tmp/prod-check'
@@ -176,9 +176,9 @@ sudo bash /tmp/prod-readiness-check.sh --lang ru powercut --out /mnt/usb-bak/pro
 
 По умолчанию серия рассчитана на 10 циклов (`--cycles 10`). Скрипт проверяет `nida-doctor`, счётчики ошибок Btrfs, активность АТС и, если ожидалось зеркало, raid1. На цикле 1, на середине и на последнем цикле спрашивает, вошли ли вы в веб прежним паролем. Если вход сразу не прошёл, подождите до 5 минут, пока сработает восстановление пароля, и ответьте снова.
 
-Без терминала вопрос про веб не задаётся, контрольный цикл получает `WARN` с `web_ok=PENDING`, серия остаётся `PENDING`. Сводка пишется в `powercut.summary`. Счётчик лежит в файле `powercut.count` внутри `--out`.
+Без терминала вопрос про веб не задаётся, контрольный цикл получает `WARN` с `web_ok=PENDING`, серия остаётся `PENDING`. Сводка пишется в `powercut.summary`. Счётчик лежит в файле `powercut.count` внутри `--out`. Там же в `powercut.boot_id` хранится идентификатор загрузки. Повторный запуск в той же загрузке завершается с кодом `1` и цикл не засчитывает.
 
-Флаг `--expect-mirror` действует и на `powercut`: отсутствие raid1 тогда валит цикл.
+Флаг `--expect-mirror` действует и на `powercut`: отсутствие raid1 тогда валит цикл. Деградированное зеркало валит цикл с `mirror=DEGRADED_RAID`.
 
 ### Обновление и откат АТС (`ota`, `rollback`, `post-rollback`)
 
@@ -206,7 +206,7 @@ sudo bash /tmp/prod-readiness-check.sh --lang ru mark ota.post-update-call ок 
 sudo bash /tmp/prod-readiness-check.sh --lang ru rollback pre-update --out /mnt/usb-bak/prod-check
 ```
 
-Без терминала и без `--yes` `rollback` завершается с кодом `3`. После загрузки смонтируйте USB в ту же точку и выполните:
+По метке вроде `pre-update` скрипт берёт последний снапшот с этой меткой. Можно указать и полное имя, например `20261230-101500-pre-update`. Скрипт проверяет все четыре части снапшота (`@`, `@var_log`, `mikopbx-cf`, `mikopbx-storage`) и передаёт полное имя в `nida-rollback`. Если снапшота или любой его части нет, `rollback` завершается с кодом `1` и ничего не меняет. Без терминала и без `--yes` `rollback` завершается с кодом `3`. После загрузки смонтируйте USB в ту же точку и выполните:
 
 ```bash
 sudo bash /tmp/prod-readiness-check.sh --lang ru post-rollback --out /mnt/usb-bak/prod-check
@@ -278,6 +278,8 @@ sudo bash /tmp/prod-readiness-check.sh --lang ru soak-eval --out /mnt/usb-bak/pr
 | `mark: статус должен быть ok, no, skip, ок, нет или пропуск` | Передайте `ok`/`ок`, `no`/`нет` или `skip`/`пропуск`. |
 | `ota: нет файла подписи` | Положите `.asc` рядом с пакетом `.tar`. Имя файла подписи: `ПАКЕТ.tar.asc`. |
 | `ota: пакет не применён — нужен терминал…` | Запустите `ssh -t` или добавьте `--yes`. |
+| `powercut: после цикла … бокс не перезагружался` | Цикл не засчитан. Снимите питание, загрузите бокс и повторите `powercut`. |
+| `rollback: в снапшоте … нет частей` | Ничего не изменено. Проверьте список: `sudo /opt/nida/nida-snapshot list`. |
 | `rollback: требуется терминал (или --yes)` | То же: терминал или `--yes`. Перед повтором проверьте, что `--out` на USB. |
 | `restore-data: каталог бэкапа невалиден…` | Укажите каталог после успешного `backup`, не отдельный файл. Журнал сверки: `backup-sha256.log`. |
 | `Отменено` | На вопрос введите `RESTORE` целиком или передайте `--yes`. Данные в этом случае не менялись. |
@@ -330,7 +332,7 @@ sudo bash /tmp/prod-readiness-check.sh --lang ru soak-eval --out /mnt/usb-bak/pr
 | Код | Когда |
 |---|---|
 | `0` | Среди проведённых проверок нет `FAIL`. Строки `PENDING` код не меняют |
-| `1` | Есть `FAIL`, либо субкоманда, которой нужен root, запущена без `sudo` |
+| `1` | Есть `FAIL`, либо субкоманда, которой нужен root, запущена без `sudo`; либо `powercut` повторён без перезагрузки; либо `rollback` не нашёл полный снапшот |
 | `2` | Неверные аргументы |
 | `3` | `--out` указывает на несмонтированную точку `/mnt` или `/media`; либо `ota` / `rollback` / `restore-data` отменены без терминала и без `--yes` |
 

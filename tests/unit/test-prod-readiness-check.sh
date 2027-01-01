@@ -190,9 +190,13 @@ cat > "$BIN/nft" <<'EOF'
 #!/usr/bin/env bash
 cat "$STUB_DIR/nft.txt"
 EOF
+printf '  \n  \n' > "$STUB/lvs-health.txt"
 cat > "$BIN/lvs" <<'EOF'
 #!/usr/bin/env bash
-cat "$STUB_DIR/lvs.txt"
+case "$*" in
+    *lv_health_status*) cat "$STUB_DIR/lvs-health.txt" ;;
+    *) cat "$STUB_DIR/lvs.txt" ;;
+esac
 EOF
 cat > "$BIN/btrfs" <<'EOF'
 #!/usr/bin/env bash
@@ -306,20 +310,45 @@ PATH="$BIN:$PATH" bash "$SCRIPT" auto --out "$AUTO_OUT" --expect-mirror >/dev/nu
 [ "$(item_status "$AUTO_OUT" sec.pw-journal)" = "FAIL" ] || fail "sec.pw-journal должен быть FAIL"
 printf 'normal log line\n' > "$STUB/journal.txt"
 
+# Зеркало без одного диска: lv_layout остаётся raid1, но lv_health_status непустой.
+printf '  partial\n  partial\n' > "$STUB/lvs-health.txt"
+M_OUT="$TMP/mirror-degraded"
+rc=0
+PATH="$BIN:$PATH" bash "$SCRIPT" auto --out "$M_OUT" >/dev/null 2>&1 || rc=$?
+[ "$(item_status "$M_OUT" mirror.layout)" = "FAIL" ] || fail "деградированное зеркало: mirror.layout должен быть FAIL"
+[ "$rc" -eq 1 ] || fail "деградированное зеркало не дало rc=1"
+printf '  \n  \n' > "$STUB/lvs-health.txt"
+
 # 4. powercut без терминала: циклы считаются, но серия не объявляется OK без подтверждения веб.
+BOOT_ID="$FAKE/proc/sys/kernel/random/boot_id"
+mkdir -p "$(dirname "$BOOT_ID")"
 PC_OUT="$TMP/pc-out"
+echo boot-1 > "$BOOT_ID"
 PATH="$BIN:$PATH" bash "$SCRIPT" powercut --cycles 2 --out "$PC_OUT" </dev/null >/dev/null
+rc=0
+PATH="$BIN:$PATH" bash "$SCRIPT" powercut --cycles 2 --out "$PC_OUT" </dev/null >/dev/null 2>&1 || rc=$?
+[ "$rc" -ne 0 ] || fail "powercut без перезагрузки должен отказать"
+[ "$(cat "$PC_OUT/powercut.count")" = "1" ] || fail "powercut засчитал цикл без перезагрузки"
+! grep -q '^powercut.c002' "$PC_OUT/results.tsv" || fail "записан цикл без перезагрузки"
+echo boot-2 > "$BOOT_ID"
 PATH="$BIN:$PATH" bash "$SCRIPT" powercut --cycles 2 --out "$PC_OUT" </dev/null >/dev/null
 [ "$(item_status "$PC_OUT" powercut.summary)" = "PENDING" ] || fail "powercut без подтверждения веб не должен быть OK"
 
+echo boot-3 > "$BOOT_ID"
 STUB_DOCTOR_RC=1 PATH="$BIN:$PATH" bash "$SCRIPT" powercut --cycles 3 --out "$PC_OUT" </dev/null >/dev/null || true
 # третий цикл запустится с fail doctor, но --cycles поменялся на 3; проверяем падение цикла
 [ "$(item_status "$PC_OUT" powercut.c003)" = "FAIL" ] || fail "powercut при doctor_rc!=0 должен дать FAIL цикла"
+
+printf '  partial\n  partial\n' > "$STUB/lvs-health.txt"
+PATH="$BIN:$PATH" bash "$SCRIPT" powercut --cycles 2 --out "$TMP/pc-degraded" </dev/null >/dev/null || true
+[ "$(item_status "$TMP/pc-degraded" powercut.c001)" = "FAIL" ] || fail "powercut при деградированном зеркале должен дать FAIL цикла"
+printf '  \n  \n' > "$STUB/lvs-health.txt"
 
 # 5. OTA негатив и позитив.
 cat > "$BIN/nida-snapshot" <<'EOF'
 #!/usr/bin/env bash
 if [ "${1:-}" = "list" ]; then
+    [ ! -f "$STUB_DIR/snap-list.txt" ] || { cat "$STUB_DIR/snap-list.txt"; exit 0; }
     [ -f "$STUB_DIR/snap-created" ] && echo pre-update
 fi
 exit 0
@@ -354,6 +383,47 @@ STUB_ACCEPT_BAD_SIG=1 PATH="$BIN:$PATH" bash "$SCRIPT" ota "$PKG" --yes --out "$
     fail "ota не дал FAIL при принятии битой подписи"
 }
 [ "$(item_status "$OTA_BAD" ota.bad-sig)" = "FAIL" ] || fail "ota.bad-sig должен быть FAIL"
+
+# rollback: по метке берётся последний снапшот, в nida-rollback уходит полное имя.
+cat > "$BIN/nida-rollback" <<'EOF'
+#!/usr/bin/env bash
+echo "$1" > "$STUB_DIR/rollback-arg"
+EOF
+chmod +x "$BIN/nida-rollback"
+snap_list() {  # snap_list <имя> [часть для пропуска]
+    local name="$1" part skip="${2:-}"
+    for part in @snapshots/"$name"-@ @snapshots/"$name"-@var_log \
+                .snapshots/"$name"-mikopbx-cf .snapshots/"$name"-mikopbx-storage; do
+        [ "$part" = "$skip" ] || echo "ID 260 gen 30 cgen 30 top level 258 otime 2026-12-30 10:15:00 path $part"
+    done
+}
+OLD=20261201-090000-pre-update
+NEW=20261230-101500-pre-update
+RB_OUT="$TMP/rb-out"
+run_rb() {
+    rm -f "$STUB/rollback-arg"
+    PATH="$BIN:$PATH" bash "$SCRIPT" rollback "$@" --yes --out "$RB_OUT" >/dev/null 2>&1
+}
+{ snap_list "$NEW"; snap_list "$OLD"; snap_list 20261231-000000-pre-update-x; } > "$STUB/snap-list.txt"
+run_rb pre-update || fail "rollback pre-update вернул rc!=0"
+[ "$(cat "$STUB/rollback-arg")" = "$NEW" ] || fail "rollback pre-update не выбрал последний снапшот: $(cat "$STUB/rollback-arg")"
+[ "$(cat "$RB_OUT/ota-rollback-target.txt")" = "$NEW" ] || fail "в ota-rollback-target.txt не полное имя"
+run_rb || fail "rollback без аргумента вернул rc!=0"
+[ "$(cat "$STUB/rollback-arg")" = "$NEW" ] || fail "rollback без аргумента не выбрал последний pre-update"
+run_rb "$OLD" || fail "rollback по полному имени вернул rc!=0"
+[ "$(cat "$STUB/rollback-arg")" = "$OLD" ] || fail "rollback по полному имени выбрал другой снапшот"
+
+rm -f "$RB_OUT/ota-rollback-target.txt"
+for part in "@snapshots/$NEW-@" "@snapshots/$NEW-@var_log" ".snapshots/$NEW-mikopbx-cf" ".snapshots/$NEW-mikopbx-storage"; do
+    { snap_list "$OLD"; snap_list "$NEW" "$part"; } > "$STUB/snap-list.txt"
+    ! run_rb pre-update || fail "rollback принял снапшот без $part"
+    ! run_rb "$NEW" || fail "rollback по полному имени принял снапшот без $part"
+    [ ! -e "$STUB/rollback-arg" ] || fail "nida-rollback вызван без части $part"
+done
+snap_list "$OLD" > "$STUB/snap-list.txt"
+! run_rb no-such || fail "rollback принял несуществующий снапшот"
+[ ! -e "$STUB/rollback-arg" ] || fail "nida-rollback вызван для несуществующего снапшота"
+[ ! -e "$RB_OUT/ota-rollback-target.txt" ] || fail "отклонённый rollback записал target"
 
 # 6. restore-data на установленной ОС (фейковый корень): данные восстанавливаются,
 # system-etc.tar.zst НЕ применяется, при битой сумме — отказ до остановки АТС.

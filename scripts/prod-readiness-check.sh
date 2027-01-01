@@ -186,6 +186,8 @@ t() {
         ru:mirror_ok) fmt='lv_layout содержит raid1' ;;
         en:mirror_fail) fmt='mirror expected, raid1 not found' ;;
         ru:mirror_fail) fmt='ожидалось зеркало, raid1 не найден' ;;
+        en:mirror_degraded) fmt='mirror degraded, lv_health_status: %s' ;;
+        ru:mirror_degraded) fmt='зеркало деградировано, lv_health_status: %s' ;;
         en:mirror_skip) fmt='raid1 not found (single-disk box)' ;;
         ru:mirror_skip) fmt='raid1 не обнаружен (однодисковый бокс)' ;;
         en:srtp_title) fmt='No SRTP policies errors in logs' ;;
@@ -238,6 +240,10 @@ t() {
         ru:rb_call_title) fmt='Звонок после отката АТС' ;;
         en:rb_call_hint) fmt='two-way audio and the previous configuration is in place' ;;
         ru:rb_call_hint) fmt='голос в обе стороны и прежняя конфигурация на месте' ;;
+        en:pc_no_boot_id) fmt='powercut: cannot read boot_id' ;;
+        ru:pc_no_boot_id) fmt='powercut: не удалось прочитать boot_id' ;;
+        en:pc_no_reboot) fmt='powercut: the box has not rebooted since cycle %s; cycle not counted' ;;
+        ru:pc_no_reboot) fmt='powercut: после цикла %s бокс не перезагружался; цикл не засчитан' ;;
         en:pc_prompt) fmt='Power-cut cycle %s of %s: check web PBX login with the previous password (wait up to 5 min for heal).
 Login works? [ok/no]: ' ;;
         ru:pc_prompt) fmt='Power-cut цикл %s из %s: проверьте вход в веб-АТС прежним паролем (подождите до 5 мин heal).
@@ -288,6 +294,8 @@ Login works? [ok/no]: ' ;;
         ru:ota_call_pending) fmt='подтвердить вручную: mark ota.post-update-call ok' ;;
         en:rb_missing) fmt='rollback: nida-rollback was not found' ;;
         ru:rb_missing) fmt='rollback: nida-rollback не найден' ;;
+        en:rb_no_snap) fmt='rollback: snapshot %s is missing parts: %s; nothing changed (see nida-snapshot list)' ;;
+        ru:rb_no_snap) fmt='rollback: в снапшоте %s нет частей: %s; ничего не изменено (см. nida-snapshot list)' ;;
         en:rb_warn) fmt='WARNING: nida-rollback will roll back and reboot the box. After boot, run post-rollback with the same --out' ;;
         ru:rb_warn) fmt='ВНИМАНИЕ: nida-rollback выполнит откат и перезагрузит бокс. После загрузки выполните post-rollback с тем же --out' ;;
         en:rb_need_tty) fmt='rollback: a terminal (or --yes) is required' ;;
@@ -590,7 +598,14 @@ btrfs_err_count() {
 }
 
 raid1_present() {
-    lvs --noheadings -o lv_layout 2>/dev/null | grep -q raid1
+    local layout
+    layout=$(lvs --noheadings -o lv_layout 2>/dev/null || true)
+    [[ "$layout" == *raid1* ]]
+}
+
+# Непустой lv_health_status (partial и т.п.): зеркало деградировано.
+raid1_health() {
+    lvs --noheadings -o lv_health_status 2>/dev/null | awk 'NF && $1 != "-" {$1 = $1; print}' | sort -u | paste -sd, -
 }
 
 DOCTOR_JSON_OK=0
@@ -1033,7 +1048,13 @@ sys.exit(0 if not bad else 1)'; then
     fi
 
     if raid1_present; then
-        record "mirror.layout" OK "$(t mirror_title)" "$(t mirror_ok)"
+        local health
+        health=$(raid1_health)
+        if [ -n "$health" ]; then
+            record "mirror.layout" FAIL "$(t mirror_title)" "$(t mirror_degraded "$health")"
+        else
+            record "mirror.layout" OK "$(t mirror_title)" "$(t mirror_ok)"
+        fi
         touch "$OUT/mirror.expected"
     elif [ "$EXPECT_MIRROR" -eq 1 ] || [ -f "$OUT/mirror.expected" ]; then
         record "mirror.layout" FAIL "$(t mirror_title)" "$(t mirror_fail)"
@@ -1142,8 +1163,15 @@ cmd_powercut() {
     local cf="$OUT/powercut.count" prev=0 n
     [ -f "$cf" ] && prev=$(cat "$cf" 2>/dev/null || echo 0)
     case "$prev" in (*[!0-9]*|"") prev=0 ;; esac
+    local boot_id
+    boot_id=$(cat "$FS_ROOT/proc/sys/kernel/random/boot_id" 2>/dev/null || true)
+    [ -n "$boot_id" ] || { echo "$(t pc_no_boot_id)" >&2; exit 1; }
+    if [ "$prev" -gt 0 ] && [ "$boot_id" = "$(cat "$OUT/powercut.boot_id" 2>/dev/null || true)" ]; then
+        echo "$(t pc_no_reboot "$prev")" >&2; exit 1
+    fi
     n=$(( prev + 1 ))
     echo "$n" > "$cf"
+    echo "$boot_id" > "$OUT/powercut.boot_id"
     echo "$CYCLES" > "$OUT/powercut.target"
 
     local d_rc b_err svc mirror_info cyc_ok=1
@@ -1152,7 +1180,9 @@ cmd_powercut() {
     if atc_active; then svc=active; else svc=inactive; cyc_ok=0; fi
     mirror_info="single"
     if [ -f "$OUT/mirror.expected" ] || [ "$EXPECT_MIRROR" -eq 1 ] || raid1_present; then
-        if raid1_present; then mirror_info="raid1"; else mirror_info="MISSING_RAID"; cyc_ok=0; fi
+        if ! raid1_present; then mirror_info="MISSING_RAID"; cyc_ok=0
+        elif [ -n "$(raid1_health)" ]; then mirror_info="DEGRADED_RAID"; cyc_ok=0
+        else mirror_info="raid1"; fi
     fi
     if [ "$d_rc" -ne 0 ] || [ "$b_err" -ne 0 ]; then cyc_ok=0; fi
     if [ "$n" -gt "$CYCLES" ]; then cyc_ok=0; fi
@@ -1265,10 +1295,33 @@ cmd_ota() {
 
 cmd_rollback() {
     need_root
-    local rb snap
+    local rb snap want nsnap parts part name names="" missing=""
     rb="$(find_bin nida-rollback || true)"
     [ -x "$rb" ] || { echo "$(t rb_missing)" >&2; exit 1; }
-    snap="${POS1:-pre-update}"
+    want="${POS1:-pre-update}"
+    snap="$want"
+    # nida-rollback 1.4.13 ждёт полное имя и останавливает АТС до проверки снапшота.
+    nsnap="$(find_bin nida-snapshot || true)"
+    parts=$(bash "$nsnap" list 2>/dev/null | awk 'NF > 1 && $(NF-1) == "path" {print $NF}')
+    while IFS= read -r part; do
+        case "$part" in
+            @snapshots/*-@) name="${part%-@}" ;;
+            @snapshots/*-@var_log) name="${part%-@var_log}" ;;
+            .snapshots/*-mikopbx-cf) name="${part%-mikopbx-cf}" ;;
+            .snapshots/*-mikopbx-storage) name="${part%-mikopbx-storage}" ;;
+            *) continue ;;
+        esac
+        names="$names${name#*/}"$'\n'
+    done <<< "$parts"
+    if ! grep -Fxq -- "$want" <<< "$names"; then
+        while IFS= read -r name; do
+            [[ "$name" =~ ^[0-9]{8}-[0-9]{6}-(.+)$ ]] && [ "${BASH_REMATCH[1]}" = "$want" ] && snap="$name"
+        done < <(LC_ALL=C sort -u <<< "$names")
+    fi
+    for part in "@snapshots/$snap-@" "@snapshots/$snap-@var_log" ".snapshots/$snap-mikopbx-cf" ".snapshots/$snap-mikopbx-storage"; do
+        grep -Fxq -- "$part" <<< "$parts" || missing="${missing:+$missing, }${part#*/"$snap"-}"
+    done
+    [ -z "$missing" ] || { echo "$(t rb_no_snap "$snap" "$missing")" >&2; exit 1; }
     t rb_warn; echo
     echo "$snap" > "$OUT/ota-rollback-target.txt"
     sync

@@ -32,7 +32,7 @@
   <h2><span class="num">1</span>Скачайте скрипт и сверьте сумму</h2>
   <p>Файл: <a href="https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh">prod-readiness-check.sh</a>. На ноутбуке с сетью:</p>
   <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>curl -fsSL https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh -o prod-readiness-check.sh
-echo "fa4568a6e725a749f10362c4b7cbfa5160a8a0167e9543d698f7b82d36ec2c53  prod-readiness-check.sh" | sha256sum -c</pre></div>
+echo "40bc7212d6478e1b8afad1b973539ca681d9f677bdc50e44bd5ac268dbf8da1e  prod-readiness-check.sh" | sha256sum -c</pre></div>
   <p>Вторая команда должна напечатать <code>prod-readiness-check.sh: OK</code>. Если сумма не совпала, не копируйте файл на бокс. Скачайте заново.</p>
   <figure class="shot"><img src="assets/ru/01-download-and-hash.png" alt="Скачивание скрипта и сверка SHA256"><figcaption>Прогон на ноутбуке. После sha256sum -c нужна строка prod-readiness-check.sh: OK.</figcaption></figure>
   <p>Скопируйте проверенный файл на бокс. Подставьте логин и адрес в виде <code>USER@IP</code>, например <code>admin@192.168.1.10</code>.</p>
@@ -58,7 +58,7 @@ sudo mount /dev/sdX1 /mnt/usb-bak</pre></div>
   <h2><span class="num">3</span>Запустите автопроверки</h2>
   <p>Нужны SSH с <code>sudo</code> и терминал <code>ssh -t</code>. Без <code>sudo</code> скрипт печатает, что субкоманда <code>auto</code> требует root, и выходит с кодом <code>1</code>.</p>
   <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --out /tmp/prod-check'</pre></div>
-  <p>Для бокса с зеркалом добавьте <code>--expect-mirror</code>. Без raid1 тогда будет <code>FAIL</code> строки <code>mirror.layout</code>. На однодисковом боксе без этого флага и без файла <code>mirror.expected</code> строка получает <code>SKIP</code>.</p>
+  <p>Для бокса с зеркалом добавьте <code>--expect-mirror</code>. Без raid1 тогда будет <code>FAIL</code> строки <code>mirror.layout</code>. Деградированное зеркало, например без одного диска, даёт <code>FAIL</code> и без флага. На однодисковом боксе без этого флага и без файла <code>mirror.expected</code> строка получает <code>SKIP</code>.</p>
   <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --expect-mirror --out /tmp/prod-check'</pre></div>
   <p><code>auto</code> конфигурацию ОС не меняет. Три ручных теста остаются <code>PENDING</code>, пока вы их не отметите. Код <code>1</code> ставится только при <code>FAIL</code>.</p>
   <figure class="shot"><img src="assets/ru/02-auto-run.png" alt="Прогон auto"><figcaption>Пример вывода. Это не снимок живого бокса. Нужны статусы и строка Вердикт.</figcaption></figure>
@@ -99,7 +99,7 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru mark sec.ssh-lo
   <details class="block" open>
     <summary>Отключение питания (powercut)</summary>
     <div class="inner">
-      <p>Между циклами выдёргивайте питание. Скрипт питание не снимает. Если цикл дал FAIL, остановите серию.</p>
+      <p>Между циклами выдёргивайте питание. Скрипт питание не снимает. Повторный запуск без перезагрузки цикл не засчитывает. Если цикл дал FAIL, остановите серию.</p>
       <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru powercut --out /mnt/usb-bak/prod-check</pre></div>
       <p>По умолчанию 10 циклов. На цикле 1, на середине и в конце скрипт спрашивает вход в веб прежним паролем.</p>
     </div>
@@ -112,6 +112,7 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru mark sec.ssh-lo
       <p>Сначала проверяется отказ битой подписи со строкой <code>GPG-подпись пакета НЕВЕРНА</code>, затем штатный <code>nida-update</code>.</p>
       <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru mark ota.post-update-call ок "голос в обе стороны, образ новый" --out /mnt/usb-bak/prod-check</pre></div>
       <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru rollback pre-update --out /mnt/usb-bak/prod-check</pre></div>
+      <p>Скрипт берёт последний снапшот <code>pre-update</code> и проверяет все четыре его части. Если чего-то нет, откат не начинается.</p>
       <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru post-rollback --out /mnt/usb-bak/prod-check</pre></div>
       <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru mark ota.rollback ок "голос есть, прежняя конфигурация на месте" --out /mnt/usb-bak/prod-check</pre></div>
       <p>После отката закрывайте именно <code>mark ota.rollback</code>. Отметка <code>ota.rollback-call</code> эту строку не закрывает.</p>
@@ -174,7 +175,7 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru mark sec.ssh-lo
 
     </main>
   </div>
-  <p class="footer">Nida OS · https://github.com/vlanit-com/nida-os · SHA256 fa4568a6e725a749f10362c4b7cbfa5160a8a0167e9543d698f7b82d36ec2c53</p>
+  <p class="footer">Nida OS · https://github.com/vlanit-com/nida-os · SHA256 40bc7212d6478e1b8afad1b973539ca681d9f677bdc50e44bd5ac268dbf8da1e</p>
   <script src="app.js?v=9"></script>
 </body>
 </html>

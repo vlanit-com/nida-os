@@ -25,7 +25,7 @@ On a laptop with network access:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh -o prod-readiness-check.sh
-echo "fa4568a6e725a749f10362c4b7cbfa5160a8a0167e9543d698f7b82d36ec2c53  prod-readiness-check.sh" | sha256sum -c
+echo "40bc7212d6478e1b8afad1b973539ca681d9f677bdc50e44bd5ac268dbf8da1e  prod-readiness-check.sh" | sha256sum -c
 ```
 
 The second command must print `prod-readiness-check.sh: OK`. If the hash does not match, do not copy the file to the box. Download it again.
@@ -85,7 +85,7 @@ From the laptop:
 ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --out /tmp/prod-check'
 ```
 
-On a mirrored box, add `--expect-mirror`. Missing raid1 then gives `FAIL` on `mirror.layout`. Without the flag, the same `FAIL` appears if `--out` already contains `mirror.expected`. On a single-disk box without that file and without the flag, the row gets `SKIP`.
+On a mirrored box, add `--expect-mirror`. Missing raid1 then gives `FAIL` on `mirror.layout`. Without the flag, the same `FAIL` appears if `--out` already contains `mirror.expected`. A degraded mirror (non-empty `lv_health_status`, for example `partial` with one disk missing) gives `FAIL` even without the flag. On a single-disk box without that file and without the flag, the row gets `SKIP`.
 
 ```bash
 ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --expect-mirror --out /tmp/prod-check'
@@ -176,9 +176,9 @@ sudo bash /tmp/prod-readiness-check.sh powercut --out /mnt/usb-bak/prod-check
 
 The default series is 10 cycles (`--cycles 10`). The script checks `nida-doctor`, Btrfs error counters, PBX activity, and raid1 if a mirror was expected. On cycle 1, the middle cycle, and the last cycle it asks whether you logged into the web UI with the previous password. If login fails at first, wait up to 5 minutes for password heal, then answer again.
 
-Without a terminal the web question is not asked. The control cycle gets `WARN` with `web_ok=PENDING`, and the series stays `PENDING`. The summary is written to `powercut.summary`. The counter lives in `powercut.count` inside `--out`.
+Without a terminal the web question is not asked. The control cycle gets `WARN` with `web_ok=PENDING`, and the series stays `PENDING`. The summary is written to `powercut.summary`. The counter lives in `powercut.count` inside `--out`. The script also stores the boot ID in `powercut.boot_id`. A second run in the same boot exits with code `1` and does not count a cycle.
 
-`--expect-mirror` also applies to `powercut`: missing raid1 then fails the cycle.
+`--expect-mirror` also applies to `powercut`: missing raid1 then fails the cycle. A degraded mirror fails the cycle with `mirror=DEGRADED_RAID`.
 
 ### PBX update and rollback (`ota`, `rollback`, `post-rollback`)
 
@@ -206,7 +206,7 @@ Rollback reboots the box. Before the command, download the report directory to t
 sudo bash /tmp/prod-readiness-check.sh rollback pre-update --out /mnt/usb-bak/prod-check
 ```
 
-Without a terminal and without `--yes`, `rollback` exits with code `3`. After boot, mount the USB at the same point and run:
+For a label such as `pre-update`, the script picks the latest snapshot with that label. A full name such as `20261230-101500-pre-update` also works. The script checks all four parts of the snapshot (`@`, `@var_log`, `mikopbx-cf`, `mikopbx-storage`) and passes the full name to `nida-rollback`. If the snapshot or any part is missing, `rollback` exits with code `1` and changes nothing. Without a terminal and without `--yes`, `rollback` exits with code `3`. After boot, mount the USB at the same point and run:
 
 ```bash
 sudo bash /tmp/prod-readiness-check.sh post-rollback --out /mnt/usb-bak/prod-check
@@ -278,6 +278,8 @@ If `soak.csv` has fewer than two valid samples, the command exits with code `2`.
 | `mark: status must be ok, no, or skip` | Pass `ok`, `no`, or `skip`. Russian `ок`, `нет`, and `пропуск` are also accepted. |
 | `ota: signature file … is missing` | Put `.asc` next to the `.tar` package. The signature file name is `PACKAGE.tar.asc`. |
 | `ota: package not applied; a terminal for YES or --yes is required` | Use `ssh -t` or add `--yes`. |
+| `powercut: the box has not rebooted since cycle …` | The cycle was not counted. Cut power, boot the box, and run `powercut` again. |
+| `rollback: snapshot … is missing parts` | Nothing was changed. Check the list with `sudo /opt/nida/nida-snapshot list`. |
 | `rollback: a terminal (or --yes) is required` | Same: a terminal or `--yes`. Before you retry, check that `--out` is on USB. |
 | `restore-data: backup directory is invalid…` | Pass the directory from a successful `backup`, not a single file. Read `backup-sha256.log`. |
 | `Cancelled` | Type `RESTORE` in full, or pass `--yes`. Data was not changed in that case. |
@@ -330,7 +332,7 @@ An unknown flag and an unknown subcommand exit with code `2`.
 | Code | When |
 |---|---|
 | `0` | No `FAIL` among executed checks. `PENDING` rows do not change the code |
-| `1` | There is a `FAIL`, or a subcommand that needs root was run without `sudo` |
+| `1` | There is a `FAIL`, or a subcommand that needs root was run without `sudo`; or `powercut` was repeated without a reboot; or `rollback` found no complete snapshot |
 | `2` | Invalid arguments |
 | `3` | `--out` points at an unmounted `/mnt` or `/media` path; or `ota` / `rollback` / `restore-data` was cancelled with no terminal and no `--yes` |
 

@@ -32,7 +32,7 @@
   <h2><span class="num">1</span>Download the script and check the hash</h2>
   <p>File: <a href="https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh">prod-readiness-check.sh</a>. On a laptop with network access:</p>
   <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>curl -fsSL https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh -o prod-readiness-check.sh
-echo "fa4568a6e725a749f10362c4b7cbfa5160a8a0167e9543d698f7b82d36ec2c53  prod-readiness-check.sh" | sha256sum -c</pre></div>
+echo "40bc7212d6478e1b8afad1b973539ca681d9f677bdc50e44bd5ac268dbf8da1e  prod-readiness-check.sh" | sha256sum -c</pre></div>
   <p>The second command must print <code>prod-readiness-check.sh: OK</code>. If the hash does not match, do not copy the file to the box. Download it again.</p>
   <figure class="shot"><img src="assets/en/01-download-and-hash.png" alt="Download and SHA256 check"><figcaption>Laptop run. After sha256sum -c the line should read prod-readiness-check.sh: OK.</figcaption></figure>
   <p>Copy the verified file to the box. Use <code>USER@IP</code>, for example <code>admin@192.168.1.10</code>.</p>
@@ -58,7 +58,7 @@ sudo mount /dev/sdX1 /mnt/usb-bak</pre></div>
   <h2><span class="num">3</span>Run the automatic checks</h2>
   <p>You need SSH with <code>sudo</code> and a terminal (<code>ssh -t</code>). Without <code>sudo</code> the script prints that <code>auto</code> requires root and exits with code <code>1</code>.</p>
   <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --out /tmp/prod-check'</pre></div>
-  <p>On a mirrored box, add <code>--expect-mirror</code>. Missing raid1 then gives <code>FAIL</code> on <code>mirror.layout</code>. On a single-disk box without that flag and without <code>mirror.expected</code>, the row gets <code>SKIP</code>.</p>
+  <p>On a mirrored box, add <code>--expect-mirror</code>. Missing raid1 then gives <code>FAIL</code> on <code>mirror.layout</code>. A degraded mirror, for example with one disk missing, gives <code>FAIL</code> even without the flag. On a single-disk box without that flag and without <code>mirror.expected</code>, the row gets <code>SKIP</code>.</p>
   <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --expect-mirror --out /tmp/prod-check'</pre></div>
   <p><code>auto</code> does not change OS configuration. The three manual tests stay <code>PENDING</code> until you mark them. Exit code <code>1</code> is set only on <code>FAIL</code>.</p>
   <figure class="shot"><img src="assets/en/02-auto-run.png" alt="auto run"><figcaption>Sample output. This is not a live-box capture. Statuses and the Verdict line.</figcaption></figure>
@@ -99,7 +99,7 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh mark sec.ssh-login ok "lo
   <details class="block" open>
     <summary>Power cut (powercut)</summary>
     <div class="inner">
-      <p>Unplug power between cycles. The script does not cut power itself. If a cycle gives FAIL, stop the series.</p>
+      <p>Unplug power between cycles. The script does not cut power itself. A repeated run without a reboot does not count as a cycle. If a cycle gives FAIL, stop the series.</p>
       <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh powercut --out /mnt/usb-bak/prod-check</pre></div>
       <p>The default series is 10 cycles. On cycle 1, the middle cycle, and the last cycle the script asks about web login with the previous password.</p>
     </div>
@@ -112,6 +112,7 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh mark sec.ssh-login ok "lo
       <p>The script first checks that a bad signature is rejected with <code>GPG-подпись пакета НЕВЕРНА</code>, then runs stock <code>nida-update</code>.</p>
       <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh mark ota.post-update-call ok "two-way audio, image is new" --out /mnt/usb-bak/prod-check</pre></div>
       <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh rollback pre-update --out /mnt/usb-bak/prod-check</pre></div>
+      <p>The script picks the latest <code>pre-update</code> snapshot and checks all four of its parts. If anything is missing, rollback does not start.</p>
       <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh post-rollback --out /mnt/usb-bak/prod-check</pre></div>
       <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh mark ota.rollback ok "audio present, previous configuration is in place" --out /mnt/usb-bak/prod-check</pre></div>
       <p>After rollback, close <code>mark ota.rollback</code>. The <code>ota.rollback-call</code> mark does not close that row.</p>
@@ -174,7 +175,7 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh mark sec.ssh-login ok "lo
 
     </main>
   </div>
-  <p class="footer">Nida OS · https://github.com/vlanit-com/nida-os · SHA256 fa4568a6e725a749f10362c4b7cbfa5160a8a0167e9543d698f7b82d36ec2c53</p>
+  <p class="footer">Nida OS · https://github.com/vlanit-com/nida-os · SHA256 40bc7212d6478e1b8afad1b973539ca681d9f677bdc50e44bd5ac268dbf8da1e</p>
   <script src="app.js?v=9"></script>
 </body>
 </html>
