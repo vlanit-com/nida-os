@@ -115,6 +115,15 @@ if [ -x /opt/nida/nida-onboard ]; then
     fi
 fi
 
+# Live-зонд мог записать usable=false до готовности tpm2_getcap.
+if [ -f /opt/nida/lib/hardware.sh ]; then
+    # shellcheck disable=SC1091
+    . /opt/nida/lib/hardware.sh
+    install -d -m 0755 /etc/nida
+    tpm_status_json > /etc/nida/tpm.json || log "WARN: TPM status refresh failed"
+    chmod 644 /etc/nida/tpm.json 2>/dev/null || true
+fi
+
 mkdir -p /var/lib/nida
 date -Is > /var/lib/nida/firstboot-done
 

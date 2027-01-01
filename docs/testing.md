@@ -20,6 +20,19 @@ bash scripts/test-qemu.sh all
 (`apt-get download ovmf && dpkg -x ovmf_*.deb tools/root`), образ
 `dist/Nida-OS-1.0-amd64.iso`. QEMU: два ядра (`-smp 2`).
 
+TPM в QEMU: `NIDA_QEMU_TPM=0` (по умолчанию) — прогон без TPM, как раньше.
+`NIDA_QEMU_TPM=1` поднимает `swtpm` (`--tpm2`, устройство `tpm-crb`).
+Нет `/dev/kvm`: QEMU идёт на TCG, ожидание serial умножается на 3.
+Принудительно: `QEMU_ACCEL=kvm` или `QEMU_ACCEL=tcg`.
+Состояние TPM общее для фаз сценария. Нет `swtpm`, сокет не открылся,
+в госте нет TPM 2.0, `usable` не `true` или `tpm2_getcap` не отвечает —
+сценарий падает. Проверка идёт по SSH после первой загрузки; если порт
+хоста занять нельзя, те же команды уходят в serial. Нет `login:` на
+serial — проверка сразу падает. Serial первой загрузки копируется в
+`*_agent_serial.log` до перезапуска T4.
+Опубликованный ISO без `build/iso-staging`: скрипт кладёт `autoinstall.yaml`
+в копию образа.
+
 Сценарии используют профиль `tests/integration/autoinstall.yaml`
 (автоустановка на /dev/vda, 64 GiB, DHCP, тест-агент `NIDA_TEST=1`).
 Каждый прогон изолируется в `build/qemu/<timestamp>_<pid>/`.
@@ -373,7 +386,9 @@ WARN, не FAIL. Спека: `docs/specs/t11-performance-baseline.md`.
   Звонок с AES-GCM первым шифром SRTP на образе MikoPBX `2026.11.1`
   (issue #95) снимают на установленной АТС.
 - Показ кода подключения на `tty1` при рабочем TPM 2.0 (issue #85):
-  QEMU без TPM клиент не запускает `connect`.
+  QEMU без TPM клиент не запускает `connect`. Стенд с TPM:
+  `NIDA_QEMU_TPM=1 bash scripts/test-qemu.sh install`. Портал на этом
+  срезе ещё не подключён.
 - Загрузка Legacy BIOS (не поддерживается в v1; fallback `EFI/BOOT/BOOTX64.EFI` на целевом ESP добавлен).
 - Secure Boot (не входит в v1).
 - **Полевой первый бокс (#42)** — чеклист: `docs/specs/field-first-box.md`;
