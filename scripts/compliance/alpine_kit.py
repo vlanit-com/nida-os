@@ -446,10 +446,14 @@ def build_kit(
         shutil.copy2(license_src, dest / "LICENSE")
 
     fonts_out = out / "fonts"
+    if font_licenses is None:
+        default_fonts = ROOT / "compliance/fonts"
+        if default_fonts.is_dir():
+            font_licenses = default_fonts
     if font_licenses and font_licenses.is_dir():
         fonts_out.mkdir(exist_ok=True)
         for src in sorted(font_licenses.iterdir()):
-            if src.is_file():
+            if src.is_file() and src.suffix.lower() in {".txt", ".ofl"}:
                 shutil.copy2(src, fonts_out / src.name)
     elif font_rows:
         ofl = fetch_spdx(cache, "OFL-1.1", fetch)

@@ -238,12 +238,9 @@ def load_releases(
         releases, remaining = fetch_json(OS_RELEASES_API)
         if remaining == "0":
             note = "rate-limited"
-        try:
-            sources_list, src_remaining = fetch_json(SRC_RELEASES_API)
-            if src_remaining == "0":
-                note = "rate-limited"
-        except Exception:
-            sources_list = []
+        sources_list, src_remaining = fetch_json(SRC_RELEASES_API)
+        if src_remaining == "0":
+            note = "rate-limited"
     sources = {r["tag_name"]: r for r in sources_list}
     published = [r for r in releases if not r.get("draft")]
     return published, sources, note

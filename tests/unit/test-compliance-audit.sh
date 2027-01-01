@@ -204,4 +204,29 @@ assert not any(g.get("job_fail") for g in data["gaps"]), data
 print("next tag with sources-urls does not fail weekly audit")
 PY
 
+# Sources API failure must fail the job as transport, not as missing 1.4.13 source tar.
+python3 - <<PY
+import importlib.util
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("audit", "$AUDIT")
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+def boom(url):
+    if "nida-os-sources" in url:
+        raise OSError("sources api down")
+    return ([{"tag_name": "v1.4.13", "draft": False, "assets": [
+        {"name": "Nida-OS-1.4.13-amd64.iso"},
+        {"name": "Nida-OS-1.4.13-licences.tar.gz"},
+    ]}], "1")
+
+mod.fetch_json = boom
+try:
+    mod.load_releases(None, None)
+except Exception as exc:
+    print("sources api failure raised", type(exc).__name__)
+else:
+    raise SystemExit("sources API failure was treated as empty sources")
+PY
+
 echo "PASS test-compliance-audit"

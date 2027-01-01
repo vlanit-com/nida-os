@@ -79,4 +79,17 @@ assert "nginx" not in (kit / "PACKAGES.tsv").read_text()
 print("alpine kit fixture ok")
 PY
 
+# Default kit build must ship Inter/Bebas notices, not generic SPDX OFL.
+python3 "$KIT" --inventory "$TMP/inv.json" --out "$TMP/kit-ofl" \
+  --rootfs "$TMP/rootfs" --cache "$TMP/cache" --iso-sha256 abc
+python3 - <<PY
+from pathlib import Path
+fonts = Path("$TMP/kit-ofl/fonts")
+inter = (fonts / "Inter-OFL.txt").read_text()
+bebas = (fonts / "BebasNeue-OFL.txt").read_text()
+assert "The Inter Project Authors" in inter, inter[:80]
+assert "Dharma Type" in bebas, bebas[:80]
+print("default alpine kit includes Inter/Bebas OFL notices")
+PY
+
 echo "PASS test-compliance-alpine-kit"

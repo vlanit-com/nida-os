@@ -25,11 +25,11 @@ VLANIT FOR INFORMATION TECHNOLOGY (Nida), `support@nida.ae`.
 | PR | pin/lock/slim scan, карта crate-лицензий, `duration_ms` | `pr-check.yml` | `pr_scan.py` |
 | Diff релиза | `inventory.diff.json` + `inventory.diff.txt`; CI качает inventory предыдущего релиза | `diff.py`; upload на новый тег | unit `test-compliance-diff.sh`, `test-compliance-check.sh` |
 | Кэш bundle | ключ: inventory+policy+decisions; не reuse при expired | `bundle.py` | unit `test-compliance-check.sh` |
-| Alpine kit | черновик комплекта: PACKAGES.tsv (колонка text), тексты с ISO или SPDX для L:, APKBUILD на pin aports; T2 не заполняется | `scripts/compliance/alpine_kit.py` | `make compliance-alpine-kit`; unit `test-compliance-alpine-kit.sh` |
+| Alpine kit | черновик комплекта: PACKAGES.tsv (колонка text), тексты с ISO или SPDX для L:, OFL из `compliance/fonts/`, APKBUILD на pin aports; T2 не заполняется | `scripts/compliance/alpine_kit.py` | `make compliance-alpine-kit`; unit `test-compliance-alpine-kit.sh` |
 | Debian kit | черновик комплекта: PACKAGES.tsv, copyright из ISO (`--iso`, golden и live) или каталога, nida LICENSE, RUST.tsv, OFL из `compliance/fonts/`; T2 не заполняется | `scripts/compliance/debian_kit.py` | `make compliance-debian-kit ISO=...`; unit `test-compliance-debian-kit.sh` |
 | Restore copyright | для slim ISO без `/usr/share/doc`: copyright с sources.debian.org, иначе из `.deb` на snapshot.debian.org | `scripts/compliance/restore_copyrights.py` | `make compliance-restore-copyrights FETCH=1`; unit `test-compliance-restore-copyrights.sh` |
 | Индекс исходников | URL snapshot.debian.org / aports commit / crates.io; tarball не качается | `scripts/compliance/sources.py` | `make compliance-sources`; unit `test-compliance-sources.sh` |
-| Аудит | weekly URL по всем опубликованным релизам, матрица, план issue fingerprint, cron health; пропуски Alpine/исторических комплектов пишутся как gap и не валят weekly job | `compliance-audit.yml` | `make compliance-audit` |
+| Аудит | weekly URL по всем опубликованным релизам, матрица, план issue fingerprint, cron health; пропуски Alpine/исторических комплектов пишутся как gap и не валят weekly job; ошибка API `nida-os-sources` валит job, а не считается пропавшим source tar | `compliance-audit.yml` | `make compliance-audit` |
 | Issues | dry-run; `--apply --store` только локальный файл | `issues.py` | unit fingerprint lifecycle |
 | Матрица | ISO/OTA digest, coverage, local ISO evidence | `restore.py` | `build/compliance-restore-matrix.json` |
 
