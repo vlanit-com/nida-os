@@ -34,13 +34,46 @@ if ver != "2":
 if str(info.get("version")) != "2" or info.get("usable") is not True:
     raise SystemExit("tpm.json version=%s usable=%s" % (info.get("version"), info.get("usable")))
 lines = [ln.strip() for ln in text.splitlines()]
-if "GETCAP_FAIL" in lines or "GETCAP_OK" not in lines:
+getcap_ok = False
+for ln in lines:
+    if ln == "GETCAP_OK":
+        getcap_ok = True
+    elif ln.endswith(" GETCAP_OK") and "[sudo] password" in ln.lower():
+        getcap_ok = True
+if "GETCAP_FAIL" in lines or not getcap_ok:
     raise SystemExit("tpm2_getcap не прошёл")
 '
 }
 
 if [ "${1:-}" = parse-tpm-report ]; then
     parse_tpm_report
+    exit $?
+fi
+
+filter_guest_ssh_output() {
+    python3 -c '
+import os, sys
+password = os.environ.get("GUEST_SSH_PASS", "")
+text = sys.stdin.read()
+lines = []
+for line in text.splitlines():
+    low = line.lower()
+    if low.startswith("[sudo] password"):
+        rest = line.split(":", 1)[-1].strip()
+        if rest:
+            lines.append(rest)
+        continue
+    if "password:" in low or "warning: permanently added" in low:
+        continue
+    if password and line.strip() == password:
+        continue
+    lines.append(line)
+sys.stdout.write("\n".join(lines) + ("\n" if lines else ""))
+'
+}
+
+if [ "${1:-}" = filter-guest-ssh ]; then
+    filter_guest_ssh_output
     exit $?
 fi
 
@@ -249,11 +282,11 @@ PY
 
 # SSH в гостя. Пароль из autoinstall, на диск не пишем.
 guest_ssh() {
-    local user pass cmd
+    local user pass cmd out rc
     user="$(yaml_admin user)"
     pass="$(yaml_admin password)"
     cmd="$1"
-    GUEST_SSH_USER="$user" GUEST_SSH_PASS="$pass" GUEST_SSH_PORT="$QEMU_SSH_PORT" \
+    if out="$(GUEST_SSH_USER="$user" GUEST_SSH_PASS="$pass" GUEST_SSH_PORT="$QEMU_SSH_PORT" \
         GUEST_SSH_CMD="$cmd" python3 - <<'PY'
 import os, pty, select, sys, time
 user = os.environ["GUEST_SSH_USER"]
@@ -317,19 +350,18 @@ while True:
         break
     buf += chunk
 text = buf.decode("utf-8", "replace")
-# убрать echo пароля и служебные строки ssh
-lines = []
-for line in text.splitlines():
-    low = line.lower()
-    if "password:" in low or "warning: permanently added" in low:
-        continue
-    if line.strip() == password:
-        continue
-    lines.append(line)
-sys.stdout.write("\n".join(lines) + ("\n" if lines else ""))
 code = os.WEXITSTATUS(status) if os.WIFEXITED(status) else 1
+sys.stdout.write(text)
 sys.exit(code)
 PY
+)"; then
+        printf '%s' "$out" | GUEST_SSH_PASS="$pass" filter_guest_ssh_output
+        return 0
+    else
+        rc=$?
+        printf '%s' "$out" | GUEST_SSH_PASS="$pass" filter_guest_ssh_output
+        return "$rc"
+    fi
 }
 
 send_serial() {
@@ -437,11 +469,10 @@ check_guest_tpm_console() {
 TPM_SSH_TRIES="${TPM_SSH_TRIES:-6}"
 
 check_guest_tpm() {
-    local tag="$1" net="$2"
-    local i out parsed vm log
+    local tag="$1" net="$2" vm="${3:-${1}_p2}"
+    local i out parsed log
     out=""
     parsed=0
-    vm="${tag}_p2"
     log="$TESTDIR/${vm}_serial.log"
     if [ "$net" = "user" ] && host_tcp_open "$QEMU_SSH_PORT"; then
         for i in $(seq 1 "$TPM_SSH_TRIES"); do
@@ -1032,6 +1063,12 @@ run_usb_scenario() {
         -device usb-storage,drive=usbstick
     local rc=0
     if wait_serial "$TESTDIR/${p2}_serial.log" "$marker" 2400; then
+        if [ "$NIDA_QEMU_TPM" = 1 ]; then
+            if ! check_guest_tpm "$tag" user; then
+                kill_qemu "$p2"
+                return 1
+            fi
+        fi
         pass "$tag: сценарий завершён ($marker)"
     elif grep -q "_TEST_FAIL" "$TESTDIR/${p2}_serial.log"; then
         while read -r l; do fail "$tag: $l"; done < <(
@@ -1188,6 +1225,9 @@ test_mirror() {
             || fail "$tag: ESP-B не найден"
         sleep 5
         check_installed_console "${tag}_p2"
+        if [ "$NIDA_QEMU_TPM" = 1 ]; then
+            check_guest_tpm "$tag" user || fail "$tag: проверка TPM после зеркала не прошла"
+        fi
     else
         report_failures "$log_p"
         fail "$tag: полное зеркло — проверки агента не пройдены"
@@ -1202,6 +1242,9 @@ test_mirror() {
     log_p="$TESTDIR/${tag}_p3_serial.log"
     if wait_serial "$log_p" "NIDA_TEST_PASS" 2400 \
        && grep -q "PASS mirror-degraded-boot" "$log_p"; then
+        if [ "$NIDA_QEMU_TPM" = 1 ]; then
+            check_guest_tpm "$tag" user "${tag}_p3" || fail "$tag: проверка TPM на degraded-загрузке не прошла"
+        fi
         pass "$tag: загрузка со второго диска при отсутствующем диске A (degraded), АТС работает"
     else
         report_failures "$log_p"
@@ -1217,6 +1260,9 @@ test_mirror() {
         -drive "file=$diskN,if=virtio,format=qcow2"
     log_p="$TESTDIR/${tag}_p4_serial.log"
     if wait_serial "$log_p" "NIDA_MIRROR: REPLACE_PASS" 2400; then
+        if [ "$NIDA_QEMU_TPM" = 1 ]; then
+            check_guest_tpm "$tag" user "${tag}_p4" || fail "$tag: проверка TPM после замены диска не прошла"
+        fi
         pass "$tag: замена диска (repair + resync), зеркло восстановлено"
     elif grep -q "NIDA_MIRROR: REPLACE_FAIL" "$log_p"; then
         fail "$tag: замена диска завершилась сбоем (см. $log_p)"

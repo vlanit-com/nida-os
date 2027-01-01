@@ -130,6 +130,39 @@ if printf '%s' "$echoed_fail" | bash "$SCRIPT" parse-tpm-report >/dev/null; then
 else
   ok "эхо команды с GETCAP_OK не считается успешным tpm2_getcap"
 fi
+sudo_glued=$'2\n{"present": true, "version": "2", "usable": true}\n[sudo] password for nida: GETCAP_OK\n'
+if printf '%s' "$sudo_glued" | bash "$SCRIPT" parse-tpm-report >/dev/null; then
+  ok "GETCAP_OK после sudo-приглашения без перевода строки принимается"
+else
+  bad "sudo-приглашение склеило GETCAP_OK и ложно отвергло успешный tpm2_getcap"
+fi
+
+ssh_glued=$'nida@127.0.0.1\'s password:\n2\n{"present": true, "version": "2", "usable": true}\n[sudo] password for nida: GETCAP_OK\n'
+ssh_out="$(printf '%s' "$ssh_glued" | GUEST_SSH_PASS=secret bash "$SCRIPT" filter-guest-ssh || true)"
+if printf '%s\n' "$ssh_out" | grep -qx 'GETCAP_OK' \
+  && ! printf '%s\n' "$ssh_out" | grep -q 'password'; then
+  ok "SSH-фильтр оставляет GETCAP_OK после sudo-приглашения на той же строке"
+else
+  bad "SSH-фильтр съел GETCAP_OK вместе с sudo-приглашением"
+fi
+
+python3 - <<'PY' && ok "ota, backup и mirror проверяют TPM гостя" || bad "ota/backup/mirror не вызывают check_guest_tpm"
+from pathlib import Path
+text = Path("scripts/test-qemu.sh").read_text()
+usb_start = text.index("run_usb_scenario()")
+usb_end = text.index("\ntest_ota()", usb_start)
+assert "check_guest_tpm" in text[usb_start:usb_end], "run_usb_scenario"
+for name, nxt in (
+    ("test_ota()", "test_backup()"),
+    ("test_backup()", "test_errors()"),
+):
+    start = text.index(name)
+    end = text.index(nxt, start)
+    assert "run_usb_scenario" in text[start:end], name
+start = text.index("test_mirror()")
+end = text.index("cleanup_runs", start)
+assert "check_guest_tpm" in text[start:end], "test_mirror"
+PY
 
 # Неверное значение — сразу выход, ISO не нужен.
 if NIDA_QEMU_TPM=2 bash "$SCRIPT" install >/tmp/nida-qemu-tpm-bad.out 2>&1; then
