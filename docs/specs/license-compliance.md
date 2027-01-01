@@ -2,7 +2,7 @@
 
 Статус: **каркас в ветке `feat/license-compliance`**. Юридическое
 заключение этим документом не является. Владелец правовых решений:
-`unassigned`.
+VLANIT FOR INFORMATION TECHNOLOGY (Nida), `support@nida.ae`.
 
 ## Корень
 
@@ -19,9 +19,9 @@
 | Что | Значение | Файл | Проверка |
 |---|---|---|---|
 | Инвентарь | dpkg / apk / docker-save / Cargo.lock / boot; live и golden отдельно | `scripts/compliance/inventory.py` | `make compliance-inventory ISO=...` |
-| Политика | unknown = BLOCK; hash/version mismatch = BLOCK | `compliance/policy.yaml` | `make compliance-check` |
+| Политика | unknown = BLOCK в отчёте; `enforce: report` пока не стопит релиз | `compliance/policy.yaml` | `make compliance-check` |
 | Slim | copyright → `/usr/share/licenses/nida/debian/` | `scripts/slim-rootfs.sh` | `tests/unit/test-slim-rootfs.sh` |
-| Гейт CI | inventory + verify до публикации ISO и OTA; на новый тег кладутся SBOM, notices, diff; Alpine ещё kit | `build-iso.yml`, `build-iso-alpine.yml`, `build-update-package.sh` | workflow на теге |
+| Отчёт CI | inventory + verify до публикации ISO и OTA; BLOCK пишется в `check.json`; на новый тег кладутся SBOM, notices, diff; Alpine ещё kit | `build-iso.yml`, `build-iso-alpine.yml`, `build-update-package.sh` | workflow на теге |
 | PR | pin/lock/slim scan, карта crate-лицензий, `duration_ms` | `pr-check.yml` | `pr_scan.py` |
 | Diff релиза | `inventory.diff.json` + `inventory.diff.txt` | `diff.py`; upload на новый тег | unit `test-compliance-diff.sh` |
 | Кэш bundle | ключ: inventory+policy+decisions; не reuse при expired | `bundle.py` | unit `test-compliance-check.sh` |
@@ -55,8 +55,9 @@
   требует вход. Исходники Core 2026.11.1 не содержат `.desc`.
 - В образе есть PSF LICENSE только у `python`. Остальные T2 без лицензии.
 
-Гейт следующего релиза останется BLOCK, пока у пакетов T2 нет
-лицензий и доказательств. Черновик Alpine-комплекта на релиз 1.4.13
+Отчёт следующего релиза останется BLOCK, пока у пакетов T2 нет
+лицензий и доказательств. Пока `enforce: report`, этот BLOCK не
+останавливает публикацию. Черновик Alpine-комплекта на релиз 1.4.13
 не публикуется.
 
 ## Отклонённые

@@ -1,8 +1,9 @@
 ## Purpose
 
 Релиз Nida OS сверяет фактический состав Debian ISO, Alpine ISO, OTA и
-контейнера MikoPBX с лицензиями и точными исходниками. Неполный комплект
-не публикуется.
+контейнера MikoPBX с лицензиями и точными исходниками. Пока
+`compliance/policy.yaml` `enforce: report`, CI пишет отчёт и не
+останавливает публикацию. Режим `enforce: block` включают отдельно.
 
 ## ADDED Requirements
 
@@ -44,10 +45,16 @@
 
 ### Requirement: Publish waits for a complete kit
 
-Публикация ISO и OTA MUST выполняться только после inventory, check и
-сверки комплекта. pr-check MUST проверять изменения pin и lock-файлов
-без сборки ISO.
+Публикация ISO и OTA MUST сначала выполнить inventory, check и сверку
+комплекта и записать отчёт. Пока `enforce: report`, BLOCK в отчёте MUST
+NOT останавливать публикацию. При `enforce: block` неполный комплект
+MUST останавливать публикацию. pr-check MUST проверять изменения pin и
+lock-файлов без сборки ISO.
 
-#### Scenario: Incomplete kit
-- **WHEN** check вернул BLOCK
+#### Scenario: Incomplete kit in report mode
+- **WHEN** check вернул BLOCK и `enforce: report`
+- **THEN** workflow пишет `check.json` и продолжает публикацию
+
+#### Scenario: Incomplete kit in block mode
+- **WHEN** check вернул BLOCK и `enforce: block`
 - **THEN** workflow не публикует ISO

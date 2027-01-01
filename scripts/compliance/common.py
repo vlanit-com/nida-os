@@ -70,6 +70,14 @@ def load_yaml(path: Path) -> Any:
         return yaml.safe_load(fh) or {}
 
 
+def enforce_mode(path: Path | None = None) -> str:
+    data = load_yaml(path or (ROOT / "compliance/policy.yaml"))
+    mode = str(data.get("enforce") or "block").strip().lower()
+    if mode not in {"report", "block"}:
+        return "block"
+    return mode
+
+
 def dump_yaml(path: Path, data: Any) -> None:
     import yaml
 

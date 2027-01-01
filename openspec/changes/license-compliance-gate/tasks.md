@@ -15,7 +15,7 @@
 ## 3. CI gate (#123)
 
 - [x] 3.1 Makefile: inventory/check/bundle/verify.
-- [x] 3.2 build-iso и build-iso-alpine не публикуют при BLOCK.
+- [x] 3.2 build-iso и build-iso-alpine пишут отчёт; при `enforce: report` BLOCK не останавливает публикацию.
 - [x] 3.3 pr-check: быстрый pin/lock/license scan без ISO.
 - [x] 3.4 Негативные unit: unknown, missing copyright path, digest mismatch.
 

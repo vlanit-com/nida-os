@@ -1,7 +1,10 @@
 # Engineering policy, not a legal opinion.
-# Unknown / empty license = BLOCK. Copyleft requires corresponding source.
-owner: unassigned
+# Unknown / empty license = BLOCK in the report.
+# enforce: report — CI writes the report and does not stop the release.
+# enforce: block — CI stops ISO/OTA publish on BLOCK. Flip after the MikoPBX call.
+owner: VLANIT FOR INFORMATION TECHNOLOGY (Nida), support@nida.ae
 distribution: distributed-iso-and-container
+enforce: report
 unknown_license: block
 copyleft_requires_source: true
 allow_see_license_file: true

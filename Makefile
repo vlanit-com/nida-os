@@ -57,22 +57,40 @@ compliance-inventory:
 	fi
 
 compliance-check:
-	python3 scripts/compliance/check.py --inventory "$${INVENTORY:-build/compliance/inventory.json}" \
+	@python3 scripts/compliance/check.py --inventory "$${INVENTORY:-build/compliance/inventory.json}" \
 	  --write-decisions --decisions "$${OUT:-build/compliance}/decisions.yaml" \
 	  --out "$${OUT:-build/compliance}/check.json" \
 	  $(if $(SOURCES_INDEX),--sources-index "$(SOURCES_INDEX)",) \
 	  $(if $(ROOTFS),--rootfs "$(ROOTFS)",) \
-	  $(if $(ALLOW_MISSING_SOURCE),--allow-missing-source,)
+	  $(if $(ALLOW_MISSING_SOURCE),--allow-missing-source,); \
+	rc=$$?; \
+	mode=$$(python3 -c 'import sys; sys.path.insert(0,"scripts/compliance"); from common import enforce_mode; print(enforce_mode())'); \
+	if [ $$rc -ne 0 ]; then \
+	  if [ "$$mode" = report ]; then \
+	    echo "WARN compliance-check rc=$$rc enforce=report; отчёт записан, релиз не останавливаем"; \
+	  else \
+	    exit $$rc; \
+	  fi; \
+	fi
 
 compliance-bundle:
 	python3 scripts/compliance/bundle.py --inventory "$${INVENTORY:-build/compliance/inventory.json}" \
-	  --out "$${OUT:-build/compliance/bundle}"
+	  --out "$${OUT:-build/compliance}/bundle"
 
 compliance-verify: compliance-check compliance-bundle
 	@test -s "$${OUT:-build/compliance}/bundle/THIRD_PARTY_NOTICES.txt"
 	@test -s "$${OUT:-build/compliance}/bundle/sources-index.json"
 	@python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); raise SystemExit(0 if not d.get("missing_license") else 1)' \
-	  "$${OUT:-build/compliance}/bundle/sources-index.json"
+	  "$${OUT:-build/compliance}/bundle/sources-index.json"; \
+	rc=$$?; \
+	mode=$$(python3 -c 'import sys; sys.path.insert(0,"scripts/compliance"); from common import enforce_mode; print(enforce_mode())'); \
+	if [ $$rc -ne 0 ]; then \
+	  if [ "$$mode" = report ]; then \
+	    echo "WARN compliance-verify missing_license enforce=report; отчёт записан, релиз не останавливаем"; \
+	  else \
+	    exit $$rc; \
+	  fi; \
+	fi
 
 compliance-audit:
 	python3 scripts/compliance/audit.py
@@ -81,12 +99,21 @@ compliance-audit:
 	python3 scripts/compliance/issues.py
 
 compliance-alpine-kit:
-	python3 scripts/compliance/alpine_kit.py \
+	@python3 scripts/compliance/alpine_kit.py \
 	  --inventory "$${INVENTORY:-build/compliance-alpine/inventory.json}" \
 	  --out "$${OUT:-build/compliance-alpine/kit}" \
 	  $(if $(FETCH),--fetch,) \
 	  $(if $(ISO_SHA256),--iso-sha256 "$(ISO_SHA256)",) \
-	  $(if $(FONT_LICENSES),--font-licenses "$(FONT_LICENSES)",)
+	  $(if $(FONT_LICENSES),--font-licenses "$(FONT_LICENSES)",); \
+	rc=$$?; \
+	mode=$$(python3 -c 'import sys; sys.path.insert(0,"scripts/compliance"); from common import enforce_mode; print(enforce_mode())'); \
+	if [ $$rc -ne 0 ]; then \
+	  if [ "$$mode" = report ]; then \
+	    echo "WARN compliance-alpine-kit rc=$$rc enforce=report; отчёт записан, релиз не останавливаем"; \
+	  else \
+	    exit $$rc; \
+	  fi; \
+	fi
 
 clean:
 	rm -rf build/rootfs build/live build/iso-staging build/initramfs

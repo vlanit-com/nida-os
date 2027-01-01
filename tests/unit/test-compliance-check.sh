@@ -243,4 +243,23 @@ PY
 
 python3 "$ROOT/scripts/compliance/pr_scan.py" | tee "$TMP/pr-scan.log"
 grep -q '^duration_ms=' "$TMP/pr-scan.log"
+
+# CI verify follows policy.enforce: report keeps going after BLOCK
+python3 - <<PY
+import json
+from pathlib import Path
+inv={"components":[
+  {"id":"pkg:deb/debian/bar@1","name":"bar","version":"1","kind":"deb","where":"debian-golden","license":"","source":"bar"},
+]}
+Path("$TMP/inv-report.json").write_text(json.dumps(inv))
+PY
+make -C "$ROOT" compliance-verify INVENTORY="$TMP/inv-report.json" OUT="$TMP/verify-report" ALLOW_MISSING_SOURCE=1
+python3 - <<PY
+import json
+from pathlib import Path
+chk=json.loads(Path("$TMP/verify-report/check.json").read_text())
+assert chk["blocked"] >= 1, chk
+print("report-only verify keeps BLOCK in check.json")
+PY
+
 echo "PASS test-compliance-check"

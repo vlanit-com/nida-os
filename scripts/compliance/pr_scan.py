@@ -24,6 +24,8 @@ def main(argv: list[str] | None = None) -> int:
         data = load_yaml(policy)
         if data.get("unknown_license") != "block":
             errors.append("policy.unknown_license должен быть block")
+        if data.get("enforce") not in {"report", "block"}:
+            errors.append("policy.enforce должен быть report или block")
     build = (ROOT / "config/build.yaml").read_text(encoding="utf-8")
     if "digest:" not in build or "mikopbx" not in build:
         errors.append("config/build.yaml без pin MikoPBX")

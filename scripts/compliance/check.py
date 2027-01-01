@@ -76,7 +76,10 @@ def generate_decisions(rows: list[dict[str, Any]], policy: dict[str, Any]) -> di
                 "license": lic,
                 "source_required": needs_source(lic, prefixes),
                 "status": status,
-                "owner": policy.get("owner", "unassigned"),
+                "owner": policy.get(
+                    "owner",
+                    "VLANIT FOR INFORMATION TECHNOLOGY (Nida), support@nida.ae",
+                ),
                 "reason": reason,
             }
         )

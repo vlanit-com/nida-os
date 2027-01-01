@@ -1,5 +1,6 @@
 # Generated/updated by compliance-check --write-decisions.
 # status: accepted | review | block
-# owner of legal decisions is unassigned; accepted here means engineering triage.
+# owner of legal decisions: VLANIT FOR INFORMATION TECHNOLOGY (Nida), support@nida.ae
+# accepted here means engineering triage, not a legal opinion.
 decisions: []
 exceptions: []

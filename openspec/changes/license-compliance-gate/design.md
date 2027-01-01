@@ -7,8 +7,9 @@ T2/Linux без dpkg/apk; в слоях есть LICENSE vendor PHP. Ручно�
 
 ## Goals / Non-Goals
 
-**Goals:** воспроизводимая инвентаризация, BLOCK на неизвестном,
-офлайн copyright после slim, гейт публикации, аудит ссылок.
+**Goals:** воспроизводимая инвентаризация, BLOCK на неизвестном в
+отчёте, офлайн copyright после slim, CI пишет отчёт, аудит ссылок.
+Сейчас `enforce: report`.
 
 **Non-Goals:** юридическое заключение; пересборка 1.4.13; Syft как
 обязательный сканер.
@@ -20,13 +21,17 @@ T2/Linux без dpkg/apk; в слоях есть LICENSE vendor PHP. Ручно�
 - SPDX JSON пишется из инвентаря. Syft не добавляем: нет потребителя
   сверх своего SPDX.
 - Решения `compliance/decisions.yaml` генерируются из инвентаря;
-  неизвестное остаётся BLOCK.
+  неизвестное остаётся BLOCK в `check.json`.
+- `policy.enforce: report` — CI и OTA пишут отчёт и не валят релиз.
+  `enforce: block` включают после решения по лицензиям MikoPBX.
 - Исходники Debian 1.4.13 сверяются с уже опубликованным
   `nida-os-sources`. Для Alpine фиксируем origin+aports commit; полный
   source bundle Alpine — отдельный fetch в `compliance-bundle`.
-- Публикация ISO остаётся immutable; гейт стоит до `gh release create`
+- Публикация ISO остаётся immutable; отчёт пишется до `gh release create`
   / upload.
-- Владелец правовых решений в политике: `unassigned`. Это не PASS.
+- Владелец правовых решений в политике: VLANIT FOR INFORMATION TECHNOLOGY
+  (Nida), `support@nida.ae`. Назначение владельца не является юридическим
+  заключением.
 
 Rejected: полный юридический allowlist «все GPL запрещены» — ISO сам
 состоит из GPL-системы. Rejected: хранить copyright в `/usr/share/doc`

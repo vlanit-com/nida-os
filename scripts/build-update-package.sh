@@ -35,7 +35,7 @@ PKG="nida-update-${MIN_VER}+atsc${NEW_VER}-$(date +%Y%m%d).tar"
 tar -C "$STAGE" -cf "$OUTDIR/$PKG" manifest.json "$IMG_NAME"
 rm -f "$STAGE/$IMG_NAME" "$STAGE/manifest.json"
 
-# публикация OTA только после inventory/check/kit
+# inventory/check пишут отчёт; enforce=report не останавливает подпись OTA
 COMP_OUT="$OUTDIR/compliance-ota"
 make -C "$(dirname "${BASH_SOURCE[0]}")/.." compliance-inventory OTA="$OUTDIR/$PKG" OUT="$COMP_OUT"
 make -C "$(dirname "${BASH_SOURCE[0]}")/.." compliance-verify INVENTORY="$COMP_OUT/inventory.json" OUT="$COMP_OUT"
