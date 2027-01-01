@@ -137,6 +137,16 @@ else
   bad "sudo-приглашение склеило GETCAP_OK и ложно отвергло успешный tpm2_getcap"
 fi
 
+selftest_fail=0
+for _ in $(seq 1 20); do
+  bash "$SCRIPT" guest-ssh-selftest >/dev/null || selftest_fail=1
+done
+if [ "$selftest_fail" = 0 ]; then
+  ok "SSH-сессия не считает закрытый pty ошибкой до waitpid"
+else
+  bad "SSH-проверка TPM ложно падает, когда pty закрывается раньше waitpid"
+fi
+
 ssh_glued=$'nida@127.0.0.1\'s password:\n2\n{"present": true, "version": "2", "usable": true}\n[sudo] password for nida: GETCAP_OK\n'
 ssh_out="$(printf '%s' "$ssh_glued" | GUEST_SSH_PASS=secret bash "$SCRIPT" filter-guest-ssh || true)"
 if printf '%s\n' "$ssh_out" | grep -qx 'GETCAP_OK' \

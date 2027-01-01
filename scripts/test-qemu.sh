@@ -77,6 +77,50 @@ if [ "${1:-}" = filter-guest-ssh ]; then
     exit $?
 fi
 
+if [ "${1:-}" = guest-ssh-selftest ]; then
+    python3 - <<'PY'
+import os, pty, select, sys, time
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp("/bin/echo", ["/bin/echo", "GETCAP_OK"])
+    os._exit(127)
+buf = b""
+deadline = time.time() + 5
+status = None
+while time.time() < deadline:
+    ready, _, _ = select.select([fd], [], [], 0.3)
+    if fd in ready:
+        try:
+            chunk = os.read(fd, 4096)
+        except OSError:
+            chunk = b""
+        if not chunk:
+            break
+        buf += chunk
+    waited = os.waitpid(pid, os.WNOHANG)
+    if waited[0] == pid:
+        status = waited[1]
+        break
+if status is None:
+    if time.time() >= deadline:
+        try:
+            os.kill(pid, 9)
+        except OSError:
+            pass
+        os.waitpid(pid, 0)
+        sys.exit(1)
+    try:
+        status = os.waitpid(pid, 0)[1]
+    except ChildProcessError:
+        status = 0
+text = buf.decode("utf-8", "replace")
+if "GETCAP_OK" not in text:
+    sys.exit(1)
+sys.exit(0 if os.WIFEXITED(status) and os.WEXITSTATUS(status) == 0 else 1)
+PY
+    exit $?
+fi
+
 # версия — из config/build.yaml (тот же источник, что имя ISO в 50-iso.sh):
 # литералы здесь уже давали рассинхрон при бампе (аудит версий 1.3.2).
 VERSION="$(sed -n 's/^  version: //p' config/build.yaml | head -1 | tr -d '"')"
@@ -330,13 +374,18 @@ while time.time() < deadline:
         status = waited[1]
         break
 if status is None:
+    if time.time() >= deadline:
+        try:
+            os.kill(pid, 9)
+        except OSError:
+            pass
+        os.waitpid(pid, 0)
+        sys.stderr.write(buf.decode("utf-8", "replace"))
+        sys.exit(1)
     try:
-        os.kill(pid, 9)
-    except OSError:
-        pass
-    os.waitpid(pid, 0)
-    sys.stderr.write(buf.decode("utf-8", "replace"))
-    sys.exit(1)
+        status = os.waitpid(pid, 0)[1]
+    except ChildProcessError:
+        status = 0
 # drain
 while True:
     ready, _, _ = select.select([fd], [], [], 0.1)
