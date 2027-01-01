@@ -17,8 +17,23 @@ grep -q 'tpm2-tools' "$ROOT/scripts/20-live-rootfs.sh" \
   || bad "Debian live без tpm2-tools/tpm-udev"
 
 grep -q 'tpm2-tools' "$ROOT/scripts/alpine/10-golden-rootfs.sh" \
-  && ok "Alpine golden: tpm2-tools" \
-  || bad "Alpine golden без tpm2-tools"
+  && grep -q 'tpm2-tss-tcti-device' "$ROOT/scripts/alpine/10-golden-rootfs.sh" \
+  && ok "Alpine golden: tpm2-tools tpm2-tss-tcti-device" \
+  || bad "Alpine golden без tpm2-tools или tpm2-tss-tcti-device"
+
+grep -q 'installer/lib/hardware.sh' "$ROOT/scripts/10-golden-rootfs.sh" \
+  && grep -q 'installer/lib/hardware.sh' "$ROOT/scripts/alpine/10-golden-rootfs.sh" \
+  && ok "hardware.sh ставится в Debian и Alpine golden" \
+  || bad "hardware.sh не копируется в golden"
+
+grep -q 'ttyS0::respawn:/sbin/getty' "$ROOT/scripts/alpine/10-golden-rootfs.sh" \
+  && ok "Alpine golden включает serial getty ttyS0" \
+  || bad "Alpine golden без serial getty ttyS0"
+
+grep -q 'tpm_status_json' "$ROOT/rootfs/nida-firstboot.sh" \
+  && grep -q 'tpm_status_json' "$ROOT/rootfs/alpine/nida-firstboot.sh" \
+  && ok "firstboot переписывает tpm.json" \
+  || bad "firstboot не обновляет tpm.json"
 
 if grep -q 'tpm2-abrmd' "$ROOT/scripts/10-golden-rootfs.sh" \
     "$ROOT/scripts/20-live-rootfs.sh" \

@@ -14,6 +14,7 @@ Merge в `master` проходил без GitHub checks. Unit и `cargo test` ж
 | Rust | 1.85.0 | workflow шаг «Rust 1.85» | `rustc --version` в логе |
 | Python | `python3-pil`, `python3-yaml` | workflow шаг «Python deps» | `test-console-login-brand.sh`, `test-installer-lang.sh` |
 | ISO | на PR не собирается | тег `v*` → `build-iso` | `docs/specs/1.2.6-ci-release.md` |
+| Лицензии | pin MikoPBX, lock-файлы, slim copyright; длительность `duration_ms` | `scripts/compliance/pr_scan.py` | шаг `License pin/lock scan` |
 
 Гейт охоты по diff — `docs/agent/verification.md`, не CI.
 
