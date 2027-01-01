@@ -277,4 +277,27 @@ PY
 grep -q 'python3-yaml\|import yaml' "$ROOT/scripts/build-update-package.sh" \
   || { echo "FAIL: OTA build must require PyYAML before compliance-verify"; exit 1; }
 
+# Published Alpine ISO means the release is immutable: do not add new assets.
+python3 - <<'PY'
+from pathlib import Path
+import os
+root = os.environ["ROOT"]
+text = Path(root, ".github/workflows/build-iso-alpine.yml").read_text()
+assert "alpine-amd64.iso" in text
+assert "skip_compliance_upload" in text
+print("alpine publish skips new assets on a published ISO")
+PY
+
+# Next tag must fetch the previous inventory instead of always writing a stub.
+python3 - <<'PY'
+from pathlib import Path
+import os
+root = os.environ["ROOT"]
+for rel in (".github/workflows/build-iso.yml", ".github/workflows/build-iso-alpine.yml"):
+    text = Path(root, rel).read_text()
+    assert "gh release download" in text, rel
+    assert "inventory.json" in text, rel
+print("ISO workflows download previous inventory for diff")
+PY
+
 echo "PASS test-compliance-check"

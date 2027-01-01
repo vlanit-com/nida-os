@@ -40,6 +40,8 @@ jobs:
         run: bash scripts/check-iso-size.sh
 
       - name: License compliance report
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends python3-yaml p7zip-full zstd
@@ -54,8 +56,20 @@ jobs:
           test -s build/compliance-debian/kit/PACKAGES.tsv
           test -s build/compliance-debian/sources-urls.json
           tar -C build/compliance-debian/kit -czf build/compliance-debian/licences.tar.gz .
+          VER=$(basename "$ISO" | sed -n 's/^Nida-OS-\(.*\)-amd64\.iso$/\1/p')
+          mkdir -p build/compliance-prev
           PREV=""
-          if [ -f build/compliance-prev/inventory.json ]; then
+          while IFS= read -r tag; do
+            [ -n "$tag" ] || continue
+            [ "$tag" = "v${VER}" ] && continue
+            prev_ver="${tag#v}"
+            if gh release download "$tag" -p "Nida-OS-${prev_ver}-inventory.json" -D build/compliance-prev --clobber; then
+              mv "build/compliance-prev/Nida-OS-${prev_ver}-inventory.json" build/compliance-prev/inventory.json
+              PREV=build/compliance-prev/inventory.json
+              break
+            fi
+          done < <(gh release list --limit 50 --json tagName -q '.[].tagName')
+          if [ -z "$PREV" ] && [ -f build/compliance-prev/inventory.json ]; then
             PREV=build/compliance-prev/inventory.json
           fi
           if [ -n "$PREV" ]; then

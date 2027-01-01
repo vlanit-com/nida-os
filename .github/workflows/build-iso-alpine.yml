@@ -40,6 +40,8 @@ jobs:
         run: bash scripts/check-iso-size.sh dist/*-alpine-amd64.iso
 
       - name: License compliance report
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends python3-yaml p7zip-full zstd
@@ -53,6 +55,17 @@ jobs:
           test -s build/compliance-alpine/bundle/THIRD_PARTY_NOTICES.txt
           test -s build/compliance-alpine/kit/PACKAGES.tsv
           tar -C build/compliance-alpine/kit -czf build/compliance-alpine/licences.tar.gz .
+          VER=$(basename "$ISO" | sed -n 's/^Nida-OS-\(.*\)-alpine-amd64\.iso$/\1/p')
+          mkdir -p build/compliance-prev-alpine
+          while IFS= read -r tag; do
+            [ -n "$tag" ] || continue
+            [ "$tag" = "v${VER}" ] && continue
+            prev_ver="${tag#v}"
+            if gh release download "$tag" -p "Nida-OS-${prev_ver}-alpine-inventory.json" -D build/compliance-prev-alpine --clobber; then
+              mv "build/compliance-prev-alpine/Nida-OS-${prev_ver}-alpine-inventory.json" build/compliance-prev-alpine/inventory.json
+              break
+            fi
+          done < <(gh release list --limit 50 --json tagName -q '.[].tagName')
           if [ -f build/compliance-prev-alpine/inventory.json ]; then
             python3 scripts/compliance/diff.py --old build/compliance-prev-alpine/inventory.json --new build/compliance-alpine/inventory.json --out build/compliance-alpine
           else
@@ -104,21 +117,28 @@ jobs:
           done
           [ "$ready" = 1 ] || { echo "релиз $TAG не появился" >&2; exit 1; }
           existing="$(gh release view "$TAG" --json assets -q '.assets[].name')"
+          skip_compliance_upload=0
+          if printf '%s\n' "$existing" | grep -qx "Nida-OS-${VER}-alpine-amd64.iso"; then
+            skip_compliance_upload=1
+            echo "Alpine ISO уже в релизе $TAG, новые файлы не добавляем"
+          fi
           shopt -s nullglob
           files=(dist/*-alpine-amd64.iso dist/*-alpine-amd64.iso.sha256 dist/*-alpine-amd64.iso.sha256.asc)
-          for extra in inventory.json inventory.diff.json inventory.diff.txt sbom.spdx.json sbom-live.spdx.json sbom-golden.spdx.json licences.tar.gz sources-urls.json; do
-            if [ -f "build/compliance-alpine/$extra" ]; then
-              cp "build/compliance-alpine/$extra" "dist/Nida-OS-${VER}-alpine-$extra"
-              files+=("dist/Nida-OS-${VER}-alpine-$extra")
+          if [ "$skip_compliance_upload" = 0 ]; then
+            for extra in inventory.json inventory.diff.json inventory.diff.txt sbom.spdx.json sbom-live.spdx.json sbom-golden.spdx.json licences.tar.gz sources-urls.json; do
+              if [ -f "build/compliance-alpine/$extra" ]; then
+                cp "build/compliance-alpine/$extra" "dist/Nida-OS-${VER}-alpine-$extra"
+                files+=("dist/Nida-OS-${VER}-alpine-$extra")
+              fi
+            done
+            if [ -f build/compliance-alpine/bundle/THIRD_PARTY_NOTICES.txt ]; then
+              cp build/compliance-alpine/bundle/THIRD_PARTY_NOTICES.txt "dist/Nida-OS-${VER}-alpine-THIRD_PARTY_NOTICES.txt"
+              files+=("dist/Nida-OS-${VER}-alpine-THIRD_PARTY_NOTICES.txt")
             fi
-          done
-          if [ -f build/compliance-alpine/bundle/THIRD_PARTY_NOTICES.txt ]; then
-            cp build/compliance-alpine/bundle/THIRD_PARTY_NOTICES.txt "dist/Nida-OS-${VER}-alpine-THIRD_PARTY_NOTICES.txt"
-            files+=("dist/Nida-OS-${VER}-alpine-THIRD_PARTY_NOTICES.txt")
-          fi
-          if [ -f build/compliance-alpine/bundle/compliance-manifest.json ]; then
-            cp build/compliance-alpine/bundle/compliance-manifest.json "dist/Nida-OS-${VER}-alpine-compliance-manifest.json"
-            files+=("dist/Nida-OS-${VER}-alpine-compliance-manifest.json")
+            if [ -f build/compliance-alpine/bundle/compliance-manifest.json ]; then
+              cp build/compliance-alpine/bundle/compliance-manifest.json "dist/Nida-OS-${VER}-alpine-compliance-manifest.json"
+              files+=("dist/Nida-OS-${VER}-alpine-compliance-manifest.json")
+            fi
           fi
           [ "${#files[@]}" -gt 0 ] || { echo "нет alpine-артефактов в dist/" >&2; exit 1; }
           for f in "${files[@]}"; do

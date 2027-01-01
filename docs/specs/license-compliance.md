@@ -23,7 +23,7 @@ VLANIT FOR INFORMATION TECHNOLOGY (Nida), `support@nida.ae`.
 | Slim | copyright → `/usr/share/licenses/nida/debian/` | `scripts/slim-rootfs.sh` | `tests/unit/test-slim-rootfs.sh` |
 | Отчёт CI | inventory + verify до публикации ISO и OTA; BLOCK пишется в `check.json`; на новый тег кладутся SBOM, notices, diff, `sources-urls.json` и kit (`licences.tar.gz`); Alpine и Debian kit собираются локально в workflow | `build-iso.yml`, `build-iso-alpine.yml`, `build-update-package.sh` | workflow на теге |
 | PR | pin/lock/slim scan, карта crate-лицензий, `duration_ms` | `pr-check.yml` | `pr_scan.py` |
-| Diff релиза | `inventory.diff.json` + `inventory.diff.txt` | `diff.py`; upload на новый тег | unit `test-compliance-diff.sh` |
+| Diff релиза | `inventory.diff.json` + `inventory.diff.txt`; CI качает inventory предыдущего релиза | `diff.py`; upload на новый тег | unit `test-compliance-diff.sh`, `test-compliance-check.sh` |
 | Кэш bundle | ключ: inventory+policy+decisions; не reuse при expired | `bundle.py` | unit `test-compliance-check.sh` |
 | Alpine kit | черновик комплекта: PACKAGES.tsv (колонка text), тексты с ISO или SPDX для L:, APKBUILD на pin aports; T2 не заполняется | `scripts/compliance/alpine_kit.py` | `make compliance-alpine-kit`; unit `test-compliance-alpine-kit.sh` |
 | Debian kit | черновик комплекта: PACKAGES.tsv, copyright из ISO (`--iso`, golden и live) или каталога, nida LICENSE, RUST.tsv, OFL; T2 не заполняется | `scripts/compliance/debian_kit.py` | `make compliance-debian-kit ISO=...`; unit `test-compliance-debian-kit.sh` |
