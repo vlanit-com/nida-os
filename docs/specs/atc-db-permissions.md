@@ -30,6 +30,7 @@
 | `umask` контейнера | не переопределяется (обычный `0022`) | quadlet, `mikopbx.openrc` | unit-тест отсутствия `umask 0077` |
 | Вывод контейнера | `LogDriver=k8s-file`, `LogOpt=max-size=10m` (`ctr.log` внутри `/var/lib/containers/storage/...`, каталоги root-only) | quadlet `mikopbx.container`; Alpine `mikopbx.openrc` (`--log-driver k8s-file --log-opt max-size=10m`) | `journalctl` и `podman logs` доступны, пароль в `journalctl` не ищется |
 | Запуск закрытия прав | firstboot, `start_pre` (Alpine), heal после старта | `/opt/nida/nida-lock-atc-data.sh` | `test-atc-db-lock.sh` |
+| Повтор после restart АТС | MikoPBX при старте возвращает базе `0644`, heal запускается заново: `PartOf=mikopbx.service` (Debian), `start_post` перезапускает heal (Alpine) | `/etc/systemd/system/nida-atc-password-heal.service`, `/etc/init.d/mikopbx` | после restart и готовности АТС `atc-db-not-public` = OK |
 
 `podman logs mikopbx` продолжает работать с `k8s-file` — heal использует его
 для ожидания баннера готовности.

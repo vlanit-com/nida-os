@@ -42,8 +42,9 @@ CHECK_GROUPS=(
 fi
 
 # ============ system ============
-desc_hostname() { echo "hostname задан (nida)"; }
-check_hostname() { hostname | grep -qi nida; }
+desc_hostname() { echo "hostname задан"; }
+# Мастер установки принимает любое имя, поэтому проверяем только наличие (issue #115).
+check_hostname() { [ -n "$(hostname 2>/dev/null)" ]; }
 hint_hostname() { echo "hostnamectl set-hostname nida-pbx-001"; }
 
 desc_timezone-set() { echo "часовой пояс задан (/etc/timezone)"; }
@@ -621,18 +622,17 @@ check_pre-update-snapshot() {
 }
 hint_pre-update-snapshot() { echo "/opt/nida/nida-snapshot create manual"; }
 
-desc_mikopbx-image-pin() { echo "образ АТС совпадает с pin build.yaml"; }
+desc_mikopbx-image-pin() { echo "образ АТС совпадает с закреплённой версией"; }
 check_mikopbx-image-pin() {
-    local cfg want got imgs
+    local want got imgs
     if [ -f /etc/init.d/mikopbx ] && [ ! -f /etc/containers/systemd/mikopbx.container ]; then
         podman image exists localhost/nida/mikopbx:2026.12.32-amd64 2>/dev/null && return 0
         imgs="$(podman images --format '{{.Repository}}' 2>/dev/null || true)"
         grep -q 'nida/mikopbx' <<<"$imgs" || return 1
         return 0
     fi
-    cfg="$(find /var/lib/nida/payload /opt/nida/payload -maxdepth 1 -name build.yaml 2>/dev/null | head -1)"
-    [ -n "$cfg" ] || return 2
-    want="$(sed -n 's/^  local_name: //p' "$cfg" | head -1 | tr -d '"')"
+    # Пин пишет сборка golden из config/build.yaml, обновляет nida-update.
+    want="$(cat /etc/nida/mikopbx-image-pin 2>/dev/null || true)"
     [ -n "$want" ] || return 2
     [ -f /etc/containers/systemd/mikopbx.container ] || return 2
     got="$(sed -n 's/^Image=//p' /etc/containers/systemd/mikopbx.container | head -1)"

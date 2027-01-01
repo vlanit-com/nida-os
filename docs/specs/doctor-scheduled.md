@@ -70,6 +70,12 @@
   один прогон обёртки и разбор `doctor-last.json` через `python3`
   (`checked_at`, `status` ∈ OK/WARN/FAIL, `exit_code` int, `checks` list).
   Статус `OK` не требуется — на стенде зеркало может быть деградировано.
+- **Ожидание в тест-агенте.** Если блокировку уже держит прогон по
+  расписанию (на Debian первый — через 2 мин после загрузки), обёртка
+  выходит с 0 без записи. Первый прогон doctor занимает 50–115 с, поэтому
+  агент ждёт `doctor-last.json` до 240 с, проверяя файл каждые 5 с. Если
+  файла так и нет, агент запускает обёртку ещё один раз. Ожидание сделано
+  простым циклом `test -s` + `sleep` и одинаково работает на Debian и Alpine.
 
 ### Параметры
 
@@ -79,6 +85,7 @@
 | Интервал проверки (Alpine) | `*/5 * * * * /usr/local/sbin/nida-doctor-scheduled` | `/etc/crontabs/root` (и `/etc/runlevels/default/crond`) | `cat /etc/crontabs/root`; `rc-service crond status` |
 | Обёртка | bash, `flock -n`, `timeout 180` | `/usr/local/sbin/nida-doctor-scheduled` (`0755`) | `ls -l /usr/local/sbin/nida-doctor-scheduled` |
 | Последний результат | JSON с `checked_at`, `status`, `exit_code`, `checks`, режим `0644` | `/var/lib/nida/doctor-last.json` | `python3 -m json.tool /var/lib/nida/doctor-last.json`; `stat -c %a ...` |
+| Ожидание результата в тест-агенте | до 240 с, шаг 5 с, затем один повторный запуск | `/opt/nida/nida-test-agent.sh` | `NIDA_TEST: PASS doctor-scheduled` в serial; `tests/unit/test-agent-doctor.sh` |
 | Журнал переходов | `FAIL <id>: <desc>` / `WARN <id>: <desc>` / `RECOVERED <id> (was …)` | journald (`journalctl -t nida-doctor` или `-u nida-doctor-scheduled`) / syslog | `journalctl -t nida-doctor --no-pager \| tail` |
 
 ## Отклонённые варианты
@@ -104,6 +111,9 @@
   дублей, `RECOVERED` на возврат, валидность и режим `0644`
   `doctor-last.json`, невалидный вывод doctor, блокировка параллельного
   прогона через `flock`, наличие таймера/cron, preset и отсутствие в live.
+- Unit: `tests/unit/test-agent-doctor.sh` — агент дожидается результата
+  параллельного прогона через 115 с, а без результата через 240 с
+  запускает обёртку ещё раз.
 - Поле / QEMU (отдельная сессия ISO+QEMU): установка на зеркале из двух
   дисков → `systemctl list-timers` / `crontab -l`-файл активен → вынуть
   один диск из зеркала → в течение 5 минут в

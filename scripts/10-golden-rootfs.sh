@@ -128,6 +128,12 @@ install -D -m 0644 "$BUILD_DIR/motd.ru" "$ROOTFS/etc/nida/motd.ru"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-nida-mikopbx-container.conf" \
     "$ROOTFS/etc/nida/mikopbx-container.conf"
 
+# Пин образа АТС для проверки mikopbx-image-pin (issue #115). Лежит в /etc,
+# чтобы откат и бэкап переносили его вместе с quadlet.
+MIKOPBX_PIN="$(sed -n 's/^  local_name: //p' "$PROJECT_ROOT/config/build.yaml" | head -1 | tr -d '"')"
+[ -n "$MIKOPBX_PIN" ] || { echo "[golden] ОШИБКА: local_name не найден в config/build.yaml" >&2; exit 1; }
+printf '%s\n' "$MIKOPBX_PIN" > "$ROOTFS/etc/nida/mikopbx-image-pin"
+
 # OTA: команды обновления/отката, ключ релиза, конфиг канала
 install -D -m 0755 "$PROJECT_ROOT/snapshots/nida-update" \
     "$ROOTFS/usr/local/sbin/nida-update"
