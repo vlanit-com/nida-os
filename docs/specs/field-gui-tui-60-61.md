@@ -28,7 +28,8 @@ Nida). QEMU headless часто не удерживает netsurf (`sdl`+fbcon) 
    `/run/nida/gui-netsurf.log`, grace ~1.2 с, один retry при ранней
    смерти (`nida_fb_serve_browser`).
 3. Ожидание: смерть netsurf до done → exit ≠0 → `ui-select` fallback
-   TUI/dialog. То же в doctor/update launchers.
+   TUI/dialog. То же в doctor/update launchers. Если сервер записал
+   done-файл и успел выйти, ожидание завершается успехом.
 4. Лог: `UI primary=gui; fallback=tui|dialog`; `GUI fail → fallback tui`.
 
 **Проверка:**

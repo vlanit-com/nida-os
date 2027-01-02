@@ -13,7 +13,7 @@ ISO `Nida-OS-*.iso`, labels `NIDA_*` (+ compat `VLANIT_*` на чтение).
 |---|---|---|---|
 | product_name | Nida OS | `installer/branding/nida/branding.yaml`, os-release | GUI heading, `PRETTY_NAME` |
 | UI palette | `#0a0a0a` / `#141414` / `#F6F7FA` / `#6D9B0A` / `#BAD52A` | `theme.css`, `*/gui/static/style.css` | shots GUI |
-| Branding env | `NIDA_BRANDING` (+ `VLANIT_BRANDING`) | `installer/gui/server.py` | unit / ручной GUI |
+| Branding env | `NIDA_BRANDING` (+ `VLANIT_BRANDING`) | `rust/nida-gui/src/app.rs` | unit / ручной GUI |
 | Paths | `/opt/nida`, `/etc/nida`, `/run/nida` | rootfs/installer/scripts | agent checks |
 | Binaries | `nida-installer`, `nida-doctor`, … | `/usr/local/sbin`, `/opt/nida` | `command -v` |
 | ISO | `Nida-OS-<ver>-amd64.iso` | `config/build.yaml` | `ls dist/` |

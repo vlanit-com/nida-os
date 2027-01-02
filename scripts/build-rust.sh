@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # scripts/build-rust.sh — сборка workspace rust/.
 #   (без аргумента) glibc → installer/bin/nida-probe,
-#                   installer/bin/nida-validate, rust/bin/nida-doctor,
+#                   installer/bin/nida-validate,
+#                   installer/bin/nida-gui, rust/bin/nida-doctor,
 #                   rust/bin/nida-doctor-scheduled:
 #                   docker nida-rust:1.85 или NIDA_RUST_IMAGE,
 #                   иначе host cargo (внутри nida-build).
@@ -26,6 +27,7 @@ put() {
 install_all() {
     local pair src dst
     for pair in nida-probe:installer/bin/nida-probe nida-validate:installer/bin/nida-validate \
+                nida-gui:installer/bin/nida-gui \
                 nida-doctor:rust/bin/nida-doctor \
                 nida-doctor-scheduled:rust/bin/nida-doctor-scheduled; do
         src="$1/${pair%%:*}" dst="$PROJECT_ROOT/${pair#*:}"

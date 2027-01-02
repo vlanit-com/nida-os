@@ -176,16 +176,14 @@ rm "$WORK/iso/autoinstall.yaml"
 
 # Один JSON: CLI, GUI, preflight после GUI и autoinstall дают одну ошибку.
 python3 - "$ROOT" "$WORK" <<'PY' || bad "shared fixtures"
-import copy, importlib.util, json, os, subprocess, sys
+import copy, html, json, os, re, socket, subprocess, sys, urllib.parse, urllib.request
 from pathlib import Path
 import yaml
 sys.dont_write_bytecode = True
 root, work = Path(sys.argv[1]), Path(sys.argv[2])
 inst, fix = work / "inst", root / "tests/fixtures/validate"
 os.environ.update(INSTALLER_DIR=str(inst), NIDA_RUN_DIR=str(work / "run"), PYTHONDONTWRITEBYTECODE="1")
-spec = importlib.util.spec_from_file_location("gui", inst / "gui/server.py")
-gui = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(gui)
+CONFIG, DONE = work / "run/install-config.json", work / "run/gui-done"
 base = json.loads((fix / "valid.json").read_text())
 
 def installer(env=None):
@@ -198,15 +196,38 @@ def installer(env=None):
 
 def via_gui(c):
     n, w = c["network"], c["wireguard"]
-    gui.state.update(lang=c["lang"], disk=c["disk"], mirror_disk=c["mirror_disk"],
-        mirror_mode="raid1" if c["mirror_disk"] else "single", iface=n["interface"],
-        net_mode=n["mode"], net_addr=n["address"], net_gw=n["gateway"], net_dns=n["dns"],
-        admin_pass=c["admin"]["password"], timezone=c["timezone"], wg=w["enabled"],
-        wg_port=w["listen_port"], pbx_pass=c["mikopbx"]["web_admin_password"])
-    gui.CONFIG_PATH.unlink(missing_ok=True)
-    gui.DONE_FLAG.unlink(missing_ok=True)
-    gui.validate_and_advance({"screen": ["confirm"], "action": ["next"]})
-    return gui.state["error"]
+    CONFIG.unlink(missing_ok=True)
+    DONE.unlink(missing_ok=True)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    srv = subprocess.Popen([str(root / "installer/bin/nida-gui")],
+                           env={**os.environ, "NIDA_GUI_PORT": str(port), "NIDA_GUI_MODE": "collect"},
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        assert srv.stdout.readline(), "nida-gui did not start"
+
+        def post(screen, **form):
+            data = urllib.parse.urlencode({"screen": screen, **form}).encode()
+            return urllib.request.urlopen(f"http://127.0.0.1:{port}/", data, timeout=30).read().decode()
+
+        post("lang", lang=c["lang"])
+        post("disk", disk=c["disk"], mirror_disk=c["mirror_disk"],
+             mirror_mode="raid1" if c["mirror_disk"] else "single")
+        post("network", iface=n["interface"], net_mode=n["mode"], net_addr=n["address"],
+             net_gw=n["gateway"], net_dns=n["dns"])
+        # Пустое поле формы означает значение по умолчанию, пробел даёт пустую строку.
+        post("system", admin_pass=c["admin"]["password"], timezone=c["timezone"] or " ",
+             pbx_pass=c["mikopbx"]["web_admin_password"])
+        post("wireguard", wg=w["enabled"], wg_port=w["listen_port"])
+        page = post("confirm", action="next")
+        m = re.search(r'<div class="err">(.*?)</div>', page, re.S)
+        if not m:
+            assert srv.wait(10) == 0
+        return html.unescape(m.group(1)) if m else ""
+    finally:
+        srv.kill()
+        srv.wait()
 
 def via_auto(c):
     a = copy.deepcopy(c)
@@ -225,7 +246,8 @@ def via_json(c):
     f.write_text(json.dumps(c))
     return installer({"FAKE_JSON": str(f)})
 
-assert via_gui(base) == "" and gui.DONE_FLAG.exists(), gui.state["error"]
+err = via_gui(base)
+assert err == "" and DONE.exists(), err
 assert "stages" in via_json(base)[0] and "stages" in via_auto(base)[0]
 print("PASS valid fixture starts installation")
 
@@ -257,7 +279,7 @@ for lang, case in runs:
             node = node[h]
         node[last] = val
     msg = via_gui(c)
-    assert msg and not gui.CONFIG_PATH.exists() and not gui.DONE_FLAG.exists(), case
+    assert msg and not CONFIG.exists() and not DONE.exists(), case
     tpl = cat[case["code"]]
     assert msg.startswith(tpl.split("{")[0]) and msg.endswith(tpl.split("}")[-1]), (case, msg)
     if lang == "en" and case["code"] in FULL:

@@ -80,7 +80,7 @@ git-ветку или одноразовый статус задачи.
 ## Learned Workspace Facts
 
 - Контракт установщика: `/run/nida/install-config.json`, `nida-probe`,
-  `install-run.sh`; GUI `installer/gui/`; TUI `installer/tui-cursive/`.
+  `install-run.sh`; GUI `installer/gui/` + `rust/nida-gui`; TUI `installer/tui-cursive/`.
   Probe ifaces: не `| python3 <<` (heredoc съедает stdin) — через env
   (`IFACES_RAW`); спека `docs/specs/field-tui-disk-64.md`.
 - Экраны: `installer/screens.yaml`; брендинг: `installer/branding/<profile>/`

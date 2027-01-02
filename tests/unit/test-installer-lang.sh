@@ -65,7 +65,7 @@ export NIDA_GUI_STATIC="$TMP/gui/static"
 export NIDA_GUI_PORT="$PORT"
 export NIDA_GUI_MODE=collect
 export NIDA_RUN_DIR="$TMP/run"
-python3 "$TMP/gui/server.py" >/tmp/nida-lang-gui.log 2>&1 &
+"$ROOT/installer/bin/nida-gui" >"$TMP/gui.log" 2>&1 &
 SRV=$!
 for _ in $(seq 1 50); do
   python3 -c "import socket;s=socket.socket();s.settimeout(0.2);s.connect(('127.0.0.1',$PORT))" 2>/dev/null && break

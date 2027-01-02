@@ -1,7 +1,7 @@
 # Реестр экранов установщика.
 # enabled: false — экран пропускается в навигации (GUI и документация).
 # phase: collect | progress | finish
-# Добавление экрана: запись сюда + handler в gui/server.py (и TUI при необходимости).
+# Добавление экрана: запись сюда + обработчик в rust/nida-gui/src/ (и TUI при необходимости).
 screens:
   - id: lang
     enabled: true

@@ -377,7 +377,7 @@ GUI_PROG_PIDS=()
 if [ "${UI_FRONTEND:-}" = "gui" ]; then
     rm -f /run/nida/gui-done
     python3 -c "import json; print(json.dumps({'percent':0,'text':'''$(nida_msg prog.prep)'''}))" > /run/nida/progress.json
-    NIDA_GUI_MODE=progress python3 "$INSTALLER_DIR/gui/server.py" &
+    NIDA_GUI_MODE=progress "$INSTALLER_DIR/bin/nida-gui" &
     GUI_PROG_PIDS+=($!)
     if [ -c /dev/fb0 ]; then
         netsurf-fb -f linux "http://127.0.0.1:${NIDA_GUI_PORT:-8765}/" &
@@ -387,7 +387,7 @@ if [ "${UI_FRONTEND:-}" = "gui" ]; then
     GUI_PROG_PIDS+=($!)
 fi
 install_run_stages
-for p in "${GUI_PROG_PIDS[@]:-}"; do kill "$p" 2>/dev/null || true; done
+for p in "${GUI_PROG_PIDS[@]:-}"; do kill "$p" 2>/dev/null || true; wait "$p" 2>/dev/null || true; done
 
 finish_text="$(install_finish_text)"
 printf '%s\n' "$finish_text" > /run/nida/finish.txt
@@ -404,7 +404,7 @@ fi
 # HTML finish, если primary был GUI
 if [ "${UI_FRONTEND:-}" = "gui" ]; then
     export NIDA_GUI_MODE=finish
-    python3 "$INSTALLER_DIR/gui/server.py" &
+    "$INSTALLER_DIR/bin/nida-gui" &
     FIN_PID=$!
     sleep 0.3
     if [ -c /dev/fb0 ]; then

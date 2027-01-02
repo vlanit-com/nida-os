@@ -1,5 +1,5 @@
 [workspace]
-members = ["nida-doctor", "nida-probe", "nida-validate"]
+members = ["nida-doctor", "nida-gui", "nida-probe", "nida-validate"]
 resolver = "3"
 
 [workspace.package]

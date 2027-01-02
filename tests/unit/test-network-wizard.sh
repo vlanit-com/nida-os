@@ -205,7 +205,7 @@ if declare -F network_confirm_details >/dev/null; then
         && ok "dialog summary includes network_confirm_details" || bad "dialog summary lacks network_confirm_details"
     grep -q 'network_confirm_details\|cfm.net_static' "$ROOT/installer/tui-cursive/src/main.rs" \
         && ok "TUI confirm includes static network details" || bad "TUI confirm lacks static network details"
-    grep -q 'cfm.net_static\|confirm_net' "$ROOT/installer/gui/server.py" \
+    grep -q 'cfm.net_static\|confirm_net' "$ROOT/rust/nida-gui/src/render.rs" \
         && ok "HTML GUI confirm includes static network details" || bad "HTML GUI confirm lacks static network details"
 else
     bad "network_confirm_details missing"
@@ -351,7 +351,7 @@ esac
                NIDA_GUI_PORT=str(port),
                NIDA_GUI_MODE="collect",
                NIDA_RUN_DIR=str(tmp / "run"))
-    srv = subprocess.Popen([sys.executable, str(tmp / "gui/server.py")],
+    srv = subprocess.Popen([str(root / "installer/bin/nida-gui")],
                            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(60):
         try:

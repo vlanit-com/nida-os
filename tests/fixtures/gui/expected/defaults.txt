@@ -1,0 +1,312 @@
+### POST / screen=lang
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Step 2. Hardware check</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 2. Hardware check</h1>
+
+<div class="card">
+<p>Processor: Test &lt;CPU&gt; &amp; Co (cores: 4)</p>
+<p>Memory: 8192 MB</p>
+<p>Network ports: eth0 eth1</p>
+<p>Boot mode: UEFI</p>
+<p>TPM 2.0: ready to use</p>
+
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="hardware">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Back</button>
+<button type="submit" name="action" value="next">Next</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=disk
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Step 4. Network</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 4. Network</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="network">
+<table class="form">
+<tr><td class="lbl">Network port</td><td class="ctl"><select name="iface"><option value="eth0">eth0 (00:11:22:33:44:55)</option><option value="eth1">eth1 ()</option></select></td></tr>
+<tr><td class="lbl">Mode</td><td class="ctl"><select name="net_mode">
+<option value="dhcp" selected>DHCP</option>
+<option value="static">Fixed IPv4 address</option>
+</select></td></tr>
+<tr><td class="lbl">Address (CIDR)</td><td class="ctl"><input type="text" name="net_addr" value=""></td></tr>
+<tr><td class="lbl">Gateway</td><td class="ctl"><input type="text" name="net_gw" value=""></td></tr>
+<tr><td class="lbl">DNS</td><td class="ctl"><input type="text" name="net_dns" value="9.9.9.9"></td></tr>
+</table>
+<p class="muted">Static example: 192.168.1.10/24 (prefix/mask required), gateway 192.168.1.1, DNS 9.9.9.9</p>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Back</button>
+<button type="submit" name="action" value="next">Next</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=disk lang=en mirror=no boot=
+### POST / screen=network
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Step 5. Edge and phone system</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 5. Edge and phone system</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="system">
+<div class="card">
+<table class="form">
+<tr><td class="lbl">Hostname</td><td class="ctl"><input type="text" name="hostname" value="nida-pbx"></td></tr>
+<tr><td class="lbl">Administrator</td><td class="ctl"><input type="text" name="admin_user" value="nida"></td></tr>
+<tr><td class="lbl">Password (8 characters or more)</td><td class="ctl"><input type="password" name="admin_pass" value=""></td></tr>
+<tr><td class="lbl">SSH</td><td class="ctl"><select name="ssh">
+<option value="yes" selected>On</option>
+<option value="no">Off</option>
+</select></td></tr>
+<tr><td class="lbl">Time zone</td><td class="ctl"><input type="text" name="timezone" value="Asia/Dubai"></td></tr>
+<tr><td class="lbl">Phone system name</td><td class="ctl"><input type="text" name="pbx_name" value="Nida-OS"></td></tr>
+<tr><td class="lbl">Phone system web password</td><td class="ctl"><input type="password" name="pbx_pass" value="" placeholder="empty: made for you"></td></tr>
+</table>
+<p class="muted">Time zone: IANA name, for example Asia/Dubai. Leave the web password empty and one is made for you.</p>
+</div>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Back</button>
+<button type="submit" name="action" value="next">Next</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=iface,static lang=en mirror=no boot=
+### POST / screen=system&hostname=++&admin_user=+&timezone=++
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Step 6. WireGuard</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 6. WireGuard</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="wireguard">
+<div class="card">
+<table class="form">
+<tr><td class="lbl">WireGuard</td><td class="ctl"><select name="wg">
+<option value="no" selected>Leave off</option>
+<option value="yes">Turn on after the installation</option>
+</select></td></tr>
+<tr><td class="lbl">Address of wg0</td><td class="ctl"><input type="text" name="wg_addr" value="10.66.66.1/24"></td></tr>
+<tr><td class="lbl">Port</td><td class="ctl"><input type="text" name="wg_port" value="51820"></td></tr>
+</table>
+<p class="muted">The address and port apply only when WireGuard is on. The keys are made during the installation.</p>
+</div>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Back</button>
+<button type="submit" name="action" value="next">Next</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=password,timezone lang=en mirror=no boot=
+### POST / screen=wireguard&wg_addr=+&wg_port=+
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Step 7. Portal</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 7. Portal</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="portal">
+<div class="card">
+<table class="form">
+<tr><td class="lbl">Portal</td><td class="ctl"><select name="portal_skip">
+<option value="yes" selected>Skip</option>
+<option value="no">Set up after the installation</option>
+</select></td></tr>
+<tr><td class="lbl">Portal address</td><td class="ctl"><input type="text" name="portal_url" value="https://portal.nida.ae/" placeholder="https://portal.nida.ae/"></td></tr>
+</table>
+<p class="muted">Nida portal: https://portal.nida.ae/ . The address is filled in; change it if Nida asks you to.</p>
+</div>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Back</button>
+<button type="submit" name="action" value="next">Next</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=wireguard lang=en mirror=no boot=
+### POST / screen=portal&portal_skip=maybe
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Step 8. Check and confirm</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 8. Check and confirm</h1>
+
+<div class="card">
+<pre style="white-space:pre-wrap;font-family:inherit">Language: English
+TPM 2.0: ready to use
+Disk to install on: 
+
+Network: dhcp ()
+IP address, gateway and DNS: assigned automatically (DHCP)
+Hostname: nida-pbx
+Time zone: 
+Administrator: nida
+SSH: yes
+Phone system name: Nida-OS
+WireGuard: off
+Portal: skipped
+
+EVERYTHING ON THE DISKS NAMED ABOVE WILL BE ERASED.</pre>
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="confirm">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Back</button>
+<button type="submit" name="action" value="next">Start the installation</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=confirm
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="2">
+<title>Step 9. Installing</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 9. Installing</h1>
+
+<p class="muted">Getting ready... — 0%</p>
+<div class="bar"><span style="width:0%"></span></div>
+<p class="muted">This page updates by itself.</p>
+
+</div>
+</body>
+</html>
+
+validate: scope= lang=en mirror=no boot=UEFI
+--- gui-done
+ok
+
+--- install-config.json
+{
+ "admin": {
+  "password": "",
+  "user": "nida"
+ },
+ "confirm": "yes",
+ "disk": "",
+ "hostname": "nida-pbx",
+ "kernel_args": "",
+ "lang": "en",
+ "mikopbx": {
+  "name": "Nida-OS",
+  "web_admin_login": "admin",
+  "web_admin_password": ""
+ },
+ "mirror_disk": "",
+ "network": {
+  "address": "",
+  "dns": "9.9.9.9",
+  "gateway": "",
+  "interface": "",
+  "mode": "dhcp"
+ },
+ "portal": {
+  "skip": "yes",
+  "url": "https://portal.nida.ae/"
+ },
+ "ssh_enabled": "yes",
+ "timezone": "",
+ "wireguard": {
+  "address": "10.66.66.1/24",
+  "enabled": "no",
+  "listen_port": "51820"
+ }
+}
+--- lang
+en
+
+exit 0

@@ -20,6 +20,9 @@
 
 - Конфиг: JSON `/run/nida/install-config.json`.
 - Probe: `installer/bin/nida-probe` (исходники `rust/nida-probe`); раннер: `installer/lib/install-run.sh`.
+- Сервер GUI: `installer/bin/nida-gui` (исходники `rust/nida-gui`). После
+  правки HTML или `installer/i18n` обновить `tests/fixtures/gui/expected/`
+  (`docs/specs/rust-nida-gui.md`).
 - Проверка настроек: только `rust/nida-validate`, из Bash через
   `install_validate` (`installer/lib/validate.sh`).
 - Реестр экранов: `installer/screens.yaml` (добавление/выключение шагов).

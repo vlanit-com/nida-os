@@ -36,10 +36,10 @@ bash "$PROJECT_ROOT/scripts/build-onboard.sh" 2>&1 | tee "$LOG_DIR/build-onboard
 [ -x "$PROJECT_ROOT/onboard/bin/nida-onboard" ] || \
     fail "nida-onboard не собран (нужен cargo в nida-build ≥1.2)"
 
-log "=== сборка rust/ (nida-probe, nida-validate, nida-doctor, nida-doctor-scheduled) ==="
+log "=== сборка rust/ (nida-probe, nida-validate, nida-gui, nida-doctor, nida-doctor-scheduled) ==="
 bash "$PROJECT_ROOT/scripts/build-rust.sh" 2>&1 | tee "$LOG_DIR/build-rust.log" || \
     fail "rust/: build-rust.sh завершился с ошибкой"
-for bin in nida-probe nida-validate; do
+for bin in nida-probe nida-validate nida-gui; do
     [ -x "$PROJECT_ROOT/installer/bin/$bin" ] || \
         fail "$bin не собран (нужен cargo в nida-build ≥1.2)"
 done
