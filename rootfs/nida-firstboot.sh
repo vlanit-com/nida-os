@@ -66,7 +66,12 @@ else
 fi
 
 # идемпорт payload-образа MikoPBX (если установщик его не импортировал)
-IMAGE_REF="localhost/nida/mikopbx:2026.12.32-amd64"
+# Пин записывает сборка golden, обновляет nida-update.
+IMAGE_REF="$(cat /etc/nida/mikopbx-image-pin 2>/dev/null || true)"
+if [ -z "$IMAGE_REF" ]; then
+    fb_log "ERROR: нет пина образа в /etc/nida/mikopbx-image-pin" "ERROR: no image pin in /etc/nida/mikopbx-image-pin"
+    exit 1
+fi
 if ! podman image exists "$IMAGE_REF" 2>/dev/null; then
     PAYLOAD="$(find /var/lib/nida/payload /opt/nida/payload -maxdepth 1 -name 'mikopbx-*.tar.zst' 2>/dev/null | head -1)"
     if [ -n "$PAYLOAD" ]; then

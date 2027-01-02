@@ -105,8 +105,8 @@ git-ветку или одноразовый статус задачи.
   pending NTP / apt-security → WARN (не FAIL); кнопка OTA →
   `nida-update --gui`, иначе CLI на консоли; OTA GUI `update/gui/`
   (токены `#0a0a0a` / `#6D9B0A`, как у doctor).
-- Pin MikoPBX: `config/build.yaml` / `release-manifest.yaml`
-  (`mikopbx.image`); OTA-спека `docs/specs/ota-update.md`.
+- Pin MikoPBX и версия ОС: только `config/build.yaml` (`mikopbx.image`,
+  `distro.version`), чтение — `scripts/versions-common.sh`; OTA-спека `docs/specs/ota-update.md`.
 - ISO slim: `scripts/slim-rootfs.sh` (locale/doc/plymouth; из golden/live
   rootfs hooks).
 - Plymouth без железа: QEMU burst PPM / `virtio-vga` —

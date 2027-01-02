@@ -11,7 +11,7 @@
 #
 # Проверка подписи у получателя:
 #   gpg --no-default-keyring --keyring rootfs/etc-nida-release.pub \
-#       --verify Nida-OS-1.2.6-amd64.iso.sha256.asc
+#       --verify Nida-OS-<version>-amd64.iso.sha256.asc
 set -Eeuo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

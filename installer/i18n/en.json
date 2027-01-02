@@ -272,6 +272,7 @@
   "die.chroot_dev": "chroot: /dev/null missing after mount",
   "die.mikopbx_import": "the phone system image could not be imported",
   "die.golden_sum": "golden.tar.zst on the stick is damaged: its checksum differs from the manifest. Write the stick again",
+  "die.manifest": "release-manifest.yaml has no valid {key} field. Write the stick again",
   "die.mikopbx_sum": "mikopbx.tar.zst on the stick is damaged: its checksum differs from the manifest. Write the stick again",
   "die.noconfig": "settings file not found: {path}",
   "die.mac": "no MAC address found for network port {iface}",

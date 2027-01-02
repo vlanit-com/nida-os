@@ -187,6 +187,14 @@ done
                    || { out "FAIL mikopbx-ready-banner"; fail=$((fail+1)); }
 
 check "mikopbx-service-active" lib
+check "mikopbx-image-version" lib
+if is_openrc; then
+    check "mikopbx-image-pin" lib
+else
+    # На свежей установке пропуск проверки (нет файла пина) — тоже ошибка.
+    check "mikopbx-image-pin" check_mikopbx-image-pin
+    check "build-versions-rendered" sh -c 'grep -Eq "^VERSION_ID=.[0-9]+[.][0-9.]+.$" /etc/os-release && grep -q "^localhost/nida/mikopbx:[0-9]" /etc/nida/mikopbx-image-pin'
+fi
 
 # веб-интерфейс (HTTPS, self-signed) — через ВНЕШНИЙ адрес устройства,
 # а не loopback: интерфейс должен быть доступен из сети

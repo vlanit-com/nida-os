@@ -39,6 +39,7 @@ I="$WORK/inst"
 mkdir -p "$I/bin" "$WORK/run" "$WORK/iso/payload" "$WORK/stubs"
 cp -a "$ROOT/installer/"{lib,gui,i18n,screens.yaml,portal-url.default,branding} "$I/"
 cp "$ROOT/config/build.yaml" "$WORK/iso/payload/"
+printf 'distro:\n  version: "9.8.7"\nmikopbx:\n  version: "2099.1.2"\n  image: mikopbx/mikopbx:2099.1.2-amd64\n' > "$WORK/iso/payload/release-manifest.yaml"
 cat > "$I/bin/nida-validate" <<EOF
 #!/usr/bin/env bash
 echo "\$*" >> "$WORK/argv"

@@ -233,6 +233,7 @@ yaml_get() {
     case "$2" in
         podman) echo "5.4" ;;
         distro.version) echo "1.4.13" ;;
+        mikopbx.version) echo "2099.1.1" ;;
         debian.version) echo "13" ;;
         *) echo "${3:-}" ;;
     esac

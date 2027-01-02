@@ -47,9 +47,14 @@ install_run_stages() {
     }
 
     verify_payload() {
+        local tag
+        # До разметки диска: эти поля понадобятся при импорте и на финальном экране.
+        manifest_require distro.version >/dev/null || exit 1
+        manifest_require mikopbx.version >/dev/null || exit 1
+        tag="$(manifest_mikopbx_tag)" || exit 1
         ( cd "$PAYLOAD" && sha256sum -c golden.tar.zst.sha256 ) || \
             die "$(nida_msg die.golden_sum)"
-        ( cd "$PAYLOAD" && sha256sum -c mikopbx-2026.12.32-amd64.tar.zst.sha256 ) || \
+        ( cd "$PAYLOAD" && sha256sum -c "mikopbx-$tag.tar.zst.sha256" ) || \
             die "$(nida_msg die.mikopbx_sum)"
         log "$(nida_msg log.payload_ok)"
     }
@@ -129,8 +134,9 @@ install_finish_text() {
     [ -n "$IP_ADDR" ] || IP_ADDR="$(nida_msg fin.ip_later)"
     podman_v="$(yaml_get "$PAYLOAD/release-manifest.yaml" podman "")"
     [ -n "$podman_v" ] || podman_v="$(nida_msg fin.podman_img)"
-    local ver os_line alpine_v
-    ver="$(yaml_get "$PAYLOAD/release-manifest.yaml" distro.version 1.0)"
+    local ver pbx_ver os_line alpine_v
+    ver="$(manifest_require distro.version)" || exit 1
+    pbx_ver="$(manifest_require mikopbx.version)" || exit 1
     if is_alpine_root; then
         alpine_v=""
         [ -s /etc/alpine-release ] && alpine_v="$(cut -d. -f1-2 /etc/alpine-release)"
@@ -143,7 +149,7 @@ install_finish_text() {
     text="Nida OS $ver
 $os_line
 Podman: $podman_v
-MikoPBX: 2026.12.32
+MikoPBX: $pbx_ver
 Hostname: $SYS_HOSTNAME
 $(nida_msg fin.ip "ip=$IP_ADDR")
 $(nida_msg fin.pbx)

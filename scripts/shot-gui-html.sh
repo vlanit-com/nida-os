@@ -6,6 +6,9 @@ set -Eeuo pipefail
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${SHOT_OUT:-$PROJECT_ROOT/build/release-shots/gui-installer}"
 PORT="${NIDA_GUI_PORT:-8765}"
+# shellcheck source=scripts/versions-common.sh
+source "$PROJECT_ROOT/scripts/versions-common.sh"
+nida_versions_load
 WORKDIR="$(mktemp -d)"
 trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$WORKDIR"' EXIT
 
@@ -29,11 +32,12 @@ ifaces)
   printf '%s\n' '{"interfaces":[{"name":"enp1s0","mac":"52:54:00:12:34:56"},{"name":"enp2s0","mac":"52:54:00:65:43:21"}]}'
   ;;
 version)
-  printf '%s\n' '{"version":"1.4.13"}'
+  printf '%s\n' '{"version":"@NIDA_VERSION@"}'
   ;;
 *) echo "usage: $0 hardware|disks|ifaces|version" >&2; exit 2 ;;
 esac
 EOF
+sed -i "s/@NIDA_VERSION@/$NIDA_VERSION/" "$WORKDIR/bin/nida-probe"
 chmod +x "$WORKDIR/bin/nida-probe"
 [ -x "$PROJECT_ROOT/installer/bin/nida-gui" ] || bash "$PROJECT_ROOT/scripts/build-rust.sh" dev
 bash "$PROJECT_ROOT/scripts/mock-validate.sh" "$WORKDIR"
@@ -177,11 +181,11 @@ PY
 kill "$SRV" 2>/dev/null || true
 wait "$SRV" 2>/dev/null || true
 
-cat > "$RUNDIR/finish.txt" <<'EOF'
-Nida OS 1.4.13
+cat > "$RUNDIR/finish.txt" <<EOF
+Nida OS $NIDA_VERSION
 Debian: 13
 Podman: (included)
-MikoPBX: 2026.12.32
+MikoPBX: $MIKOPBX_VERSION
 Hostname: nida-pbx
 IP address: 192.168.1.50
 Phone system: starts by itself after the restart

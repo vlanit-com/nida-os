@@ -6,9 +6,12 @@ set -Eeuo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PAYLOAD="$PROJECT_ROOT/build/payload"
-IMAGE="mikopbx/mikopbx:2026.12.32-amd64"
-DIGEST="sha256:99ba3c068e4d1a09af33a821a6a24feea72876cbc5ddb8d64a9246888c02e87d"
-TAR_NAME="mikopbx-2026.12.32-amd64.tar"
+# shellcheck source=scripts/versions-common.sh
+source "$PROJECT_ROOT/scripts/versions-common.sh"
+nida_versions_load
+IMAGE="$MIKOPBX_IMAGE"
+DIGEST="$MIKOPBX_DIGEST"
+TAR_NAME="${MIKOPBX_PAYLOAD%.zst}"
 
 mkdir -p "$PAYLOAD"
 cd "$PAYLOAD"
@@ -20,7 +23,7 @@ docker pull "$IMAGE"
 actual="$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE" | sed 's/.*@//')"
 if [ "$actual" != "$DIGEST" ]; then
     echo "ОШИБКА: digest образа изменился: $actual (ожидался $DIGEST)" >&2
-    echo "Обновите config/build.yaml и config/release-manifest.yaml после проверки." >&2
+    echo "Обновите config/build.yaml после проверки." >&2
     exit 1
 fi
 

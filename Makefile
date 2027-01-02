@@ -197,4 +197,4 @@ help:
 	@echo ""
 	@echo "Ключевые артефакты:"
 	@echo "  build/payload/mikopbx.tar.zst — контейнерный образ MikoPBX"
-	@echo "  dist/Nida-OS-1.3.3-amd64.iso — итоговый ISO"
+	@echo "  dist/Nida-OS-<version>-amd64.iso — итоговый ISO"

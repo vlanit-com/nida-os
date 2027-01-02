@@ -13,7 +13,9 @@ R="$TMP/root"
 Q="$R/etc/containers/systemd/mikopbx.container"
 PIN="$R/etc/nida/mikopbx-image-pin"
 mkdir -p "$R/etc/containers/systemd" "$R/etc/nida" "$R/var/log" "$R/opt/nida" "$TMP/bin" "$TMP/pkg"
-cp "$ROOT/quadlet/mikopbx.container" "$Q"
+source "$ROOT/scripts/versions-common.sh"
+nida_versions_load || exit 1
+nida_render "$ROOT/quadlet/mikopbx.container" > "$Q"
 sandbox() { sed -E "s#(/etc/|/var/l|/opt/nida/)#$R\1#g" "$1" > "$2"; }
 sandbox "$ROOT/snapshots/nida-update" "$TMP/nida-update"
 # shellcheck disable=SC1091
@@ -26,8 +28,8 @@ expect() { local rc=0; NIDA_DOCTOR_ROOT="$R" check_mikopbx-image-pin || rc=$?; [
 expect 2 "без файла пина — SKIP"
 
 # Запись пина при сборке golden.
-PROJECT_ROOT="$ROOT" ROOTFS="$R" bash -euc "$(grep -E '^(MIKOPBX_PIN=|\[ -n "\$MIKOPBX_PIN"|printf .*MIKOPBX_PIN)' "$ROOT/scripts/10-golden-rootfs.sh")"
-want="$(sed -n 's/^  local_name: //p' "$ROOT/config/build.yaml")"
+ROOTFS="$R" eval "$(grep -E '^printf .*MIKOPBX_PIN' "$ROOT/scripts/10-golden-rootfs.sh")"
+want="$MIKOPBX_PIN"
 [ -n "$want" ] && [ "$(cat "$PIN" 2>/dev/null)" = "$want" ] \
     && ok "golden записывает пин из config/build.yaml" || bad "golden не записал пин"
 expect 0 "свежая установка — OK"
@@ -36,7 +38,7 @@ sed -i 's|^Image=.*|Image=localhost/nida/mikopbx:other|' "$Q"
 expect 1 "чужой Image= — FAIL"
 sed -i '/^Image=/d' "$Q"
 expect 1 "нет Image= — FAIL"
-cp "$ROOT/quadlet/mikopbx.container" "$Q"
+nida_render "$ROOT/quadlet/mikopbx.container" > "$Q"
 
 # Настоящий nida-update с заглушками.
 stub() { printf '#!/bin/sh\n%s\n' "$2" > "$1"; chmod +x "$1"; }
