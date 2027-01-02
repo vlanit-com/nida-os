@@ -249,7 +249,7 @@ grep -q '^duration_ms=' "$TMP/pr-scan.log"
 for f in scripts/compliance scripts/slim-rootfs.sh config/build.yaml compliance \
          onboard/Cargo.lock installer/tui-cursive/Cargo.lock rust/Cargo.lock; do
     mkdir -p "$TMP/scan/$(dirname "$f")"
-    cp -r "$ROOT/$f" "$TMP/scan/$f"
+    cp -R "$ROOT/$f" "$TMP/scan/$f"
 done
 python3 "$TMP/scan/scripts/compliance/pr_scan.py" >/dev/null
 printf '\n[[package]]\nname = "unlicensed-crate"\nversion = "0.0.1"\n' >> "$TMP/scan/rust/Cargo.lock"

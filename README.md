@@ -368,14 +368,17 @@ make clean-old      # после проверки: ISO прошлых верси
 
 ## Правило релизов (CI)
 
-1. На pull request и push в `master` CI `pr-check` гоняет `make unit`.
+1. На pull request и push в `master` CI `pr-check` гоняет `make unit` и линтеры
+   (`scripts/lint.py`).
    Merge — после зелёного `pr-check`. ISO на PR не собирается.
 2. Тег и файлы релиза после публикации не меняются. Версия релиза
    задаётся только в `config/build.yaml` (`distro.version`).
 3. Каждый релиз собирает CI из запушенных исходников: `git tag vX.Y.Z &&
    git push origin vX.Y.Z` запускает `build-iso` (Debian ISO, `--verify-tag`).
    `build-iso-alpine` на время заморозки запускается только вручную.
-   Ручной запуск — `workflow_dispatch`.
+   Ручной запуск — `workflow_dispatch`. До публикации `build-iso` проверяет ISO в QEMU
+   (`install`, `ota`). Каждую ночь `nightly-iso` собирает `master` и
+   проверяет установку (`docs/specs/ci-qemu.md`).
 4. Контрольные суммы ISO подписаны GPG-ключом релиза (публичный ключ —
    `rootfs/etc-nida-release.pub`, приватный — GitHub Secret
    `RELEASE_GPG_PRIVATE_KEY`). Проверка перед записью на USB:

@@ -1,3 +1,4 @@
+# shellcheck disable=SC2034
 # scripts/versions-common.sh — версии Nida OS и MikoPBX из config/build.yaml
 # (issue #136). Подключается через source, затем вызывается nida_versions_load.
 

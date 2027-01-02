@@ -1,0 +1,90 @@
+# Ночная сборка Debian ISO из master и установка в QEMU (issue #135).
+# Ничего не публикует и не использует ключ релиза.
+name: nightly-iso
+
+on:
+  schedule:
+    - cron: "23 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-iso
+  cancel-in-progress: false
+
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    # Больше суммы таймаутов шагов: зависший шаг даёт failure, а не cancelled.
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 5
+        with:
+          ref: master
+          persist-credentials: false
+
+      - name: Место на диске под QEMU
+        timeout-minutes: 10
+        run: bash scripts/ci-qemu.sh free-disk
+
+      - name: Payload MikoPBX (pull + verify digest)
+        timeout-minutes: 15
+        run: bash scripts/pull-mikopbx.sh
+
+      - name: Сборка ISO
+        timeout-minutes: 40
+        run: make iso
+
+      - name: Guard размера ISO
+        timeout-minutes: 5
+        run: bash scripts/check-iso-size.sh
+
+      - name: QEMU install
+        timeout-minutes: 60
+        run: bash scripts/ci-qemu.sh run install
+
+      - name: Логи сборки и QEMU
+        timeout-minutes: 5
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-logs-${{ github.run_attempt }}
+          path: |
+            build/qemu-logs/
+            build/logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  report:
+    needs: nightly
+    if: ${{ always() && needs.nightly.result != 'skipped' && needs.nightly.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RESULT: ${{ needs.nightly.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Issue об ошибке
+        run: |
+          title="nightly-iso: ночная сборка или установка в QEMU упала"
+          num="$(gh issue list --state open --limit 500 --json number,title \
+            --jq "map(select(.title == \"$title\")) | .[0].number // empty")"
+          if [ "$RESULT" = success ]; then
+            if [ -n "$num" ]; then
+              gh issue close "$num" --comment "Прогон снова зелёный: $RUN_URL"
+            fi
+            exit 0
+          fi
+          body="Прогон: $RUN_URL. Логи в артефакте nightly-logs."
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

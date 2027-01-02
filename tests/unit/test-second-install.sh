@@ -47,7 +47,7 @@ dialog() { :; }
 # shellcheck disable=SC1091
 . "$ROOT/tests/unit/lib-probe.sh"
 disk_has_nida /dev/nida-missing && bad "несуществующий диск с Nida" || ok "disk_has_nida: нет устройства"
-( NIDA_PROBE_BIN="$WORK/none"; disk_has_nida /dev/sda; echo survived ) 2>/dev/null | grep -q survived \
+( NIDA_PROBE_BIN="$WORK/none"; disk_has_nida /dev/sda; echo survived ) 2>/dev/null | grep survived >/dev/null \
   && bad "без nida-probe проверка диска пропущена" || ok "без nida-probe проверка диска останавливает установку"
 HAS=""
 disk_has_nida() { [[ " $HAS " == *" $1 "* ]]; }

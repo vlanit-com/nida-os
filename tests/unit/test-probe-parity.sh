@@ -33,6 +33,7 @@ canon() { python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin), en
 lib() { ( . "$INST/lib/common.sh"; . "$INST/lib/hardware.sh"; . "$INST/lib/disk.sh"; . "$INST/lib/network.sh"
           ISO_MOUNT="$WORK/iso"; PAYLOAD="$WORK/iso/payload"; "$@" ); }
 globals() { collect_tpm_info; echo "$HW_TPM_PRESENT|$HW_TPM_VERSION|$HW_TPM_DEVICE|$HW_TPM_USABLE|$HW_TPM_REASON"; }
+# shellcheck disable=SC2034
 warns() { HW_RAM_MB=$1; HW_BOOT_MODE=$2; hardware_warnings | sed 's/^/> /'; }
 hwg() { collect_hardware_info; echo "$HW_CPU_CORES $((HW_RAM_KB / 1024 == HW_RAM_MB)) $(echo $HW_INTERFACES)"; }
 
@@ -74,7 +75,7 @@ print(json.dumps(d,ensure_ascii=False,sort_keys=True))' <("$PROBE" hardware) "$(
 
     for l in en ru; do
         export INSTALL_LANG=$l FAKE_GETCAP=0
-        rm -rf "$WORK/sys"/* "$WORK"/tpm*0
+        rm -rf "${WORK:?}/sys"/* "${WORK:?}"/tpm*0
         tpm_case none
         mkdir "$WORK/sys/tpm0"
         tpm_case unknown
@@ -101,10 +102,10 @@ print(json.dumps(d,ensure_ascii=False,sort_keys=True))' <("$PROBE" hardware) "$(
     rm "$WORK"/tpm*0; dev
     echo 1 > "$WORK/sys/tpm1/tpm_version_major"; dev
     echo 3 > "$WORK/sys/tpm1/tpm_version_major"; dev
-    rm -rf "$WORK/sys"/*; dev
+    rm -rf "${WORK:?}/sys"/*; dev
 
     echo "## no payload"
-    rm "$PAYLOAD"/*
+    rm "${PAYLOAD:?}"/*
     "$PROBE" version | canon
     "$PROBE" disks | python3 -c 'import json,sys; print(json.load(sys.stdin)["warn_disk_gb"])'
     lib warns 1024 UEFI
@@ -114,7 +115,7 @@ capture 2>&1 | sed "s|$WORK|<W>|g" > "$WORK/actual.txt"
 # Отличия от старой реализации (docs/specs/rust-nida-probe.md)
 [ "$(WARN_DISK_GB=100 "$PROBE" disks | python3 -c 'import json,sys; print(json.load(sys.stdin)["warn_disk_gb"])')" = 100 ] \
     || { echo "FAIL WARN_DISK_GB"; exit 1; }
-( unset INSTALL_LANG; NIDA_LANG=ru "$PROBE" hardware ) | grep -q 'TPM не обнаружен' \
+( unset INSTALL_LANG; NIDA_LANG=ru "$PROBE" hardware ) | grep 'TPM не обнаружен' >/dev/null \
     || { echo "FAIL NIDA_LANG"; exit 1; }
 
 if diff -u "$FIX/expected.txt" "$WORK/actual.txt"; then

@@ -13,6 +13,8 @@
   `NIDA_TEST=ota` / `NIDA_TEST=backup`; профили —
   `tests/integration/autoinstall-{ota,backup}.yaml`. Базовый агент
   (`NIDA_TEST=1`) при этом не запускается.
+- Т8 хранит число ошибок в `/.snapshots/.nida-ota-fail` рядом с файлом
+  фазы, поэтому ошибка первой фазы даёт `OTA_TEST_FAIL` после reboot.
 - Скриншоты этапов: `shot()` через QEMU monitor (`screendump`) +
   `scripts/ppm2png.py`; серия кадров меню GRUB (таймаут 5 с ловится серией).
 - Регрессионное требование Т1–Т7 расширено: загрузка ISO в тестах идёт через

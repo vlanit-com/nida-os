@@ -2,6 +2,7 @@
 # unit: поведение nida-doctor, снятое со старой реализации на Bash (#142).
 # Эталоны: tests/fixtures/doctor/*.txt. Команды подменены, файлы лежат
 # в песочнице NIDA_DOCTOR_ROOT.
+# shellcheck disable=SC1090
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 FIX="$ROOT/tests/fixtures/doctor"

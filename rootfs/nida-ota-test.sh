@@ -2,9 +2,16 @@
 # nida-ota-test — сценарий Т8 (обновление и откат). Только при NIDA_TEST=ota.
 set -u
 out() { echo "NIDA_OTA: $*" > /dev/ttyS0 2>/dev/null || true; echo "NIDA_OTA: $*"; }
-pass=0; fail=0
+pass=0
 ok()  { out "PASS $1"; pass=$((pass+1)); }
-bad() { out "FAIL $1"; fail=$((fail+1)); }
+# Не на @ / data: rollback откатывает эти тома и сбрасывал бы фазу.
+PHASE_FILE=/.snapshots/.nida-ota-phase
+ORIG_FILE=/.snapshots/.nida-ota-orig
+# Ошибки ранних фаз должны дожить до итога после reboot.
+FAIL_FILE=/.snapshots/.nida-ota-fail
+fail=$(cat "$FAIL_FILE" 2>/dev/null || echo 0)
+bad() { out "FAIL $1"; fail=$((fail+1)); echo "$fail" > "$FAIL_FILE"; sync; }
+upd_log() { while read -r ll; do out "  upd-log: $ll"; done < <(tail -20 /tmp/nida-update.log 2>/dev/null); }
 atc_openrc() { [ -d /etc/runlevels ] || grep -q '^ID=alpine' /etc/os-release 2>/dev/null; }
 atc_active() {
     if atc_openrc; then rc-service mikopbx status >/dev/null 2>&1
@@ -28,9 +35,6 @@ atc_image_reverted() {
 }
 
 USB_MNT=/mnt/nida-usb
-# Не на @ / data: rollback откатывает эти тома и сбрасывал бы фазу.
-PHASE_FILE=/.snapshots/.nida-ota-phase
-ORIG_FILE=/.snapshots/.nida-ota-orig
 
 # --- подготовка USB (идемпотентно) ---
 if ! mountpoint -q "$USB_MNT"; then
@@ -51,8 +55,9 @@ case "$PHASE" in
         # негатив: испорченный пакет отклонён
         cp "$PKG" /tmp/bad.tar; printf 'X' | dd of=/tmp/bad.tar bs=1 seek=100000 conv=notrunc 2>/dev/null
         cp "$PKG.asc" /tmp/bad.tar.asc 2>/dev/null || cp "${PKG}.asc" /tmp/bad.tar.asc
-        if NIDA_ASSUME_YES=1 nida-update /tmp/bad.tar >/dev/null 2>&1; then
+        if NIDA_ASSUME_YES=1 nida-update /tmp/bad.tar >/tmp/nida-update.log 2>&1; then
             bad "corrupt-package-accepted"
+            upd_log
         else
             ok "corrupt-package-rejected"
         fi
@@ -60,10 +65,11 @@ case "$PHASE" in
         atc_image > "$ORIG_FILE"
         [ -s "$ORIG_FILE" ] || { bad "original-image"; out "RESULT FAIL"; exit 1; }
         # позитив: обновление применено
-        if NIDA_ASSUME_YES=1 nida-update "$PKG" >/dev/null 2>&1; then
+        if NIDA_ASSUME_YES=1 nida-update "$PKG" >/tmp/nida-update.log 2>&1; then
             ok "update-applied"
         else
             bad "update-applied"
+            upd_log
         fi
         atc_image_has 'test1' \
             && ok "quadlet-new-tag" || bad "quadlet-new-tag"

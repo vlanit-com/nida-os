@@ -6,6 +6,15 @@
 
 ## Unreleased
 
+- QEMU-сценарий `ota` больше не теряет ошибки ранних фаз после
+  перезагрузки. Ожидание в `scripts/test-qemu.sh` прерывается сразу на
+  маркере ошибки.
+- CI перед публикацией релиза проверяет ISO в QEMU сценариями `install` и
+  `ota`. При ошибке релиз не публикуется. Логи сохраняются в артефактах.
+- Каждую ночь CI собирает Debian ISO из `master` и ставит его в QEMU. При
+  ошибке открывается issue.
+- В `pr-check` добавлены shellcheck, clippy, cargo audit и ruff. Замечания
+  в старом коде учтены в `config/lint-baseline.tsv`.
 - Версия Nida OS, тег и digest MikoPBX задаются только в `config/build.yaml`.
   Сборка подставляет их в `os-release`, quadlet и манифест ISO, установщик
   читает манифест. Файл `config/release-manifest.yaml` удалён из репозитория.

@@ -40,6 +40,7 @@ collect_from_autoinstall() {
     MIRROR_DISK="" MIRROR_REQUIRED=no
     mirror="$(yaml_get "$AUTO_FILE" mirror no | tr 'A-Z' 'a-z')"
     if [ "$mirror" = "yes" ] || [ "$mirror" = "true" ]; then
+        # shellcheck disable=SC2034
         MIRROR_REQUIRED=yes
         MIRROR_DISK="$(yaml_get "$AUTO_FILE" mirror_disk "")"
         if [ -z "$MIRROR_DISK" ]; then

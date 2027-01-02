@@ -117,6 +117,7 @@ chroot() { echo "$*" > "$TMP/chroot"; }
 ( set -e; import_mikopbx_image ) || bad "import_mikopbx_image упал"
 check "импорт копирует файл из манифеста" test -f "$SYS_MNT/var/lib/nida/payload/mikopbx-2099.1.2-amd64.tar.zst"
 check "импорт ставит тег из манифеста" grep -q 'localhost/nida/mikopbx:2099.1.2-amd64' "$TMP/chroot"
+# shellcheck disable=SC2034
 finish() { ( ip() { echo "3: t0 inet 10.0.0.2/24"; }; NET_IFACE=t0 SYS_HOSTNAME=h PBX_ADMIN_LOGIN=admin; install_finish_text ); }
 check "финальный экран: версия MikoPBX" grep -qx 'MikoPBX: 2099.1.2' <<<"$(finish)"
 

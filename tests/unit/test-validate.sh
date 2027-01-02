@@ -151,7 +151,7 @@ unset AUTOMODE INSTALL_LANG
 
 run_installer() {
     : > "$FAKE_CALLS"; : > "$WORK/install.log"; : > "$WORK/dialog.log"
-    rm -f "$WORK/run/"* "$WORK/yaml.cache"
+    rm -f "${WORK:?}/run/"* "$WORK/yaml.cache"
     bash "$I/nida-installer" > "$WORK/out" 2>&1
 }
 started() { grep -q '^stages' "$FAKE_CALLS"; }
@@ -330,7 +330,7 @@ cp "$WORK/disk.bak" "$I/lib/disk.sh"
 
 # dialog: vg0 прежнего зеркала проверяется после выбора режима.
 echo 'vg0_pvs() { echo /dev/vda2; echo /dev/vdb2; }' >> "$I/lib/disk.sh"
-back_to_disk() { grep -A1 -- '^--msgbox /dev/vd.2' "$WORK/dialog.log" | grep -q -- '18 78 10'; }
+back_to_disk() { grep -A1 -- '^--msgbox /dev/vd.2' "$WORK/dialog.log" | grep -- '18 78 10' >/dev/null; }
 # Режим одного диска отклонён, затем выбрано зеркало.
 answers 1 1 1 1 2 1 1 1 nida-pbx nida S3cretAdminPw 1 UTC Nida-OS "" 2 1 https://portal.nida.ae/
 run_installer
@@ -342,7 +342,7 @@ run_installer
 echo 'list_candidate_disks() { echo "/dev/vda|$(disk_size_bytes /dev/vda)|virtio|Test"; }' >> "$I/lib/disk.sh"
 answers 1 1
 run_installer
-! [ -s "$FAKE_CALLS" ] && back_to_disk && grep -B1 -- '^--msgbox' "$WORK/dialog.log" | grep -q ' 12 70$' && ok "dialog checks vg0 with one disk" || bad "dialog one disk: $(cat "$WORK/dialog.log")"
+! [ -s "$FAKE_CALLS" ] && back_to_disk && grep -B1 -- '^--msgbox' "$WORK/dialog.log" | grep ' 12 70$' >/dev/null && ok "dialog checks vg0 with one disk" || bad "dialog one disk: $(cat "$WORK/dialog.log")"
 cp "$WORK/disk.bak" "$I/lib/disk.sh"
 
 grep -qE 'S3cret|Zq7xK' "$WORK/argv" && bad "secret in argv" || ok "no secrets in argv"

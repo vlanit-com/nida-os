@@ -31,6 +31,6 @@ _doctor_mocked() (
     done
     PATH="$_MOCKS:$PATH" "$_NIDA_DOCTOR_LIB" lib "$@"
     c=$?
-    rm -f "$_MOCKS"/*
+    rm -f "${_MOCKS:?}"/*
     return "$c"
 )

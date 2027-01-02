@@ -9,6 +9,7 @@ fi
 # Бинарь печатает присваивания HW_* и _nida_probe_out.
 _nida_probe_hw() {
     local _vars _nida_probe_out=""
+    # shellcheck disable=SC2097,SC2098
     _vars="$(INSTALLER_DIR="$INSTALLER_DIR" INSTALL_LANG="${INSTALL_LANG:-}" \
         PAYLOAD="${PAYLOAD:-}" ISO_MOUNT="${ISO_MOUNT:-}" \
         NIDA_TPM_SYSFS="${NIDA_TPM_SYSFS:-}" NIDA_TPM_DEV_RM="${NIDA_TPM_DEV_RM:-}" \

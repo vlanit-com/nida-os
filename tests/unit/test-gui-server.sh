@@ -147,7 +147,7 @@ print("PASS no secrets in log and argv")
 PY
 
 # launch-gui.sh: подтверждение через поддельный браузер, затем отказ сервера.
-rm -f "$WORK/run/"*
+rm -f "${WORK:?}/run/"*
 cp "$BIN" "$I/bin/nida-gui"
 printf '#!/bin/sh\nexit 0\n' > "$WORK/stubs/chvt"
 cat > "$WORK/stubs/netsurf-fb" <<'EOF'

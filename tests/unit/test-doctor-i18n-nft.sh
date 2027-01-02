@@ -65,13 +65,12 @@ fi
 
 # 2. Golden rootfs scripts install lib-checks-en.sh next to checks.sh
 # Debian: каталог встроен в бинарь (rust/nida-doctor), Alpine: отдельный файл.
-for gs in "$ROOT/scripts/alpine/10-golden-rootfs.sh"; do
-    if grep -q 'lib-checks-en.sh' "$gs" && grep -q 'lib/checks-en.sh' "$gs"; then
-        ok "$(basename "$(dirname "$gs")")/$(basename "$gs") installs checks-en.sh"
-    else
-        bad "$gs does not install lib-checks-en.sh"
-    fi
-done
+gs="$ROOT/scripts/alpine/10-golden-rootfs.sh"
+if grep -q 'lib-checks-en.sh' "$gs" && grep -q 'lib/checks-en.sh' "$gs"; then
+    ok "$(basename "$(dirname "$gs")")/$(basename "$gs") installs checks-en.sh"
+else
+    bad "$gs does not install lib-checks-en.sh"
+fi
 
 # Дальше — бинарь Debian.
 # shellcheck disable=SC1091

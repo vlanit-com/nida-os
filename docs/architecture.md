@@ -214,11 +214,15 @@ logind (`/etc/systemd/logind.conf.d/01-nida.conf`, 1.2.4):
 
 - Workflow `pr-check` (`.github/workflows/pr-check.yml`): `pull_request` и
   push в `master` → `scripts/run-unit.sh` (`tests/unit` + `cargo test`
-  onboard). ISO на PR не собирается. Спека: `docs/specs/pr-check.md`.
+  onboard) и `scripts/lint.py`. ISO на PR не собирается. Спека:
+  `docs/specs/pr-check.md`.
 - Workflow `build-iso` (`.github/workflows/build-iso.yml`): push тега `v*`
-  → сборка Debian ISO из исходников тега в build-контейнере → GPG-подпись
-  контрольных сумм → публикация релиза (`--verify-tag`). Тег и уже
+  → сборка Debian ISO из исходников тега в build-контейнере → QEMU `install` и
+  `ota` → GPG-подпись контрольных сумм → публикация релиза (`--verify-tag`). Тег и уже
   опубликованные файлы после публикации не меняются (идея #11).
+- Workflow `nightly-iso` (`.github/workflows/nightly-iso.yml`): ночная
+  сборка `master` и QEMU `install` без публикации. Спека:
+  `docs/specs/ci-qemu.md`.
 - Workflow `build-iso-alpine` (`.github/workflows/build-iso-alpine.yml`):
   трек заморожен, запуск только вручную, отдельная сборка `make iso-alpine`. Pin контейнера сборки
   golden/live: `alpine:3.25` (`NIDA_ALPINE_IMAGE`). В релиз добавляются

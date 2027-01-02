@@ -71,6 +71,7 @@ echo '{"blockdevices":[{"name":"nidaa","type":"disk","rm":false,"ro":false,"size
 EOF2
 printf '#!/bin/sh\n[ "$4" = /fake-iso ] && echo /dev/nidab1\n' > "$WORK/bin/findmnt"
 chmod +x "$WORK/bin/"*
+# shellcheck disable=SC2034
 got="$(PATH="$WORK/bin:$PATH"; ISO_MOUNT=/fake-iso; list_candidate_disks)"
 [ "$got" = "/dev/nidaa|1024|sata|Samsung SSD 870" ] && ok "list_candidate_disks: модель целиком, live исключён" \
   || bad "list_candidate_disks: $got"

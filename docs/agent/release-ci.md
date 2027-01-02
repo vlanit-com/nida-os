@@ -9,7 +9,21 @@
 - Триггеры: `pull_request` и push в `master`.
 - Шаги: `python3-pil` + `python3-yaml`, Rust 1.85, `scripts/run-unit.sh`
   (`tests/unit` + `cargo test` в `onboard/` и `installer/tui-cursive/`).
-- ISO на PR **не** собирается. Сборка образа — тег `v*` / `workflow_dispatch`.
+- Job `lint`: `scripts/lint.py` — shellcheck 0.12.0, ruff 0.17.8, clippy
+  1.85.0, cargo audit 0.23.0 по всем `Cargo.lock`. Старые замечания в
+  `config/lint-baseline.tsv`. Спека: `docs/specs/pr-check.md`.
+- Чтобы красный `pr-check` блокировал merge, в защите ветки `master`
+  нужны обязательные проверки `unit` и `lint`.
+- ISO на PR **не** собирается. Сборка образа — тег `v*`, `workflow_dispatch`
+  и ночной `nightly-iso`.
+
+## CI `nightly-iso`
+
+- Workflow: `.github/workflows/nightly-iso.yml`, 01:23 UTC или вручную.
+- Собирает Debian ISO из `master`, проверяет размер и гоняет QEMU `install`.
+  Ничего не публикует, ключ релиза не получает.
+- При ошибке или таймауте шага открывает issue, при успехе закрывает его. Логи в артефакте
+  `nightly-logs-*`. Перед тегом убедиться, что последний прогон зелёный.
 - Merge в `master` — после зелёного `pr-check`. Гейт охоты: [verification.md](verification.md).
 - Push workflow-файлов требует scope `workflow` у токена
   (`gh auth refresh -s workflow`).
@@ -46,6 +60,12 @@
   скачивания, если ассет уже есть в релизе, валит job.
   OTA: `scripts/build-update-package.sh` тот же отчёт.
   Спека: `docs/specs/license-compliance.md`.
+- **QEMU до публикации**: `scripts/ci-qemu.sh run install ota` после
+  compliance и до подписи. Ошибка или таймаут (45 мин на сценарий)
+  останавливает job, релиз не создаётся. Логи в артефакте `qemu-logs-*`.
+  Тестовый OTA-пакет подписывается ключом релиза. После случайного сбоя
+  перезапустить job; при настоящей ошибке исправить и выпустить новую
+  версию. Спека: `docs/specs/ci-qemu.md`.
 - **Guard размера ISO** (после `make iso`): `scripts/check-iso-size.sh`
   против `output.iso_baseline_mib` / `iso_size_margin_pct` в
   `config/build.yaml`. Спека: `docs/specs/iso-size-guard.md`. При

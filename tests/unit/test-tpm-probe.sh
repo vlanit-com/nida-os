@@ -97,7 +97,7 @@ mkdir -p "$WORK/opt/lib" "$WORK/opt/bin"
 cp "$ROOT/installer/lib/hardware.sh" "$WORK/opt/lib/"
 cp "$ROOT/installer/bin/nida-probe" "$WORK/opt/bin/"
 dev_json="$(unset INSTALLER_DIR; set -Eeuo pipefail; . "$WORK/opt/lib/hardware.sh"; tpm_status_json)"
-echo "$dev_json" | grep -q 'did not answer tpm2_getcap' \
+grep -q 'did not answer tpm2_getcap' <<<"$dev_json" \
   && ok "раскладка /opt/nida: tpm_status_json работает" || bad "раскладка /opt/nida: $dev_json"
 rm "$WORK/opt/bin/nida-probe"
 if ( unset INSTALLER_DIR; . "$WORK/opt/lib/hardware.sh"; tpm_status_json ) >/dev/null 2>&1; then
