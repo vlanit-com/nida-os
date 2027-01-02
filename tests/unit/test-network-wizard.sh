@@ -15,6 +15,8 @@ export INSTALLER_DIR="$ROOT/installer"
 export INSTALL_LANG=en
 export LOG_FILE="$WORK/install.log"
 unset AUTOMODE
+# shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-probe.sh"
 
 # shellcheck source=../../installer/lib/lang.sh
 source "$ROOT/installer/lib/lang.sh"
@@ -92,7 +94,9 @@ preflight_rc() {
         disk_size_bytes() { echo $((128 * 1024 * 1024 * 1024)); }
         HW_BOOT_MODE=UEFI TARGET_DISK=/dev/sda MIRROR_DISK=""
         ADMIN_PASS=secret12345 TZ_NAME=Asia/Dubai NET_IFACE=eth0
-        DATA_MIN_GIB=8
+        list_candidate_disks() { echo "/dev/sda|0||"; }
+        vg0_pvs() { :; }
+        disk_has_nida() { return 1; }
         NET_MODE="$mode" NET_ADDR="$addr" NET_GW="$gw" NET_DNS="$dns"
         install_validate_preflight >/dev/null 2>&1
     )
@@ -151,8 +155,6 @@ PY
 TARGET="$WORK/target"
 mkdir -p "$TARGET/etc"
 echo 'ID=alpine' > "$TARGET/etc/os-release"
-# shellcheck disable=SC1091
-. "$ROOT/tests/unit/lib-probe.sh"
 [ "$(iface_mac lo)" = "00:00:00:00:00:00" ] && ok "iface_mac lo" || bad "iface_mac lo"
 [ -z "$(iface_mac nida-missing)" ] && ok "iface_mac missing is empty" || bad "iface_mac missing"
 iface_mac() { echo "00:11:22:33:44:55"; }
@@ -338,6 +340,7 @@ ifaces) echo '{"interfaces":[{"name":"eth0","mac":"00:11:22:33:44:55"}]}' ;;
 esac
 """, encoding="utf-8")
     probe.chmod(0o755)
+    subprocess.run(["bash", str(root / "scripts/mock-validate.sh"), str(tmp)], check=True)
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
     port = s.getsockname()[1]

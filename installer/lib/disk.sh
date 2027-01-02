@@ -2,6 +2,7 @@
 # Никаких фиксированных /dev/sda — всё определяется динамически.
 
 NIDA_PROBE_BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/nida-probe"
+NIDA_VALIDATE_BIN="${NIDA_PROBE_BIN%/*}/nida-validate"
 
 # Список кандидатов (dev|size|tran|model): внутренние непереносные диски,
 # кроме носителя Live-среды. Логика в rust/nida-probe.
@@ -27,16 +28,13 @@ disk_vgs() {
     done | sort -u
 }
 
-# Диск не из списка $@, на котором лежит группа vg0: с ней установка
-# остановилась бы на vgcreate уже после стирания выбранных дисков.
-vg0_elsewhere() {
+# Тома группы vg0. Том на невыбранном диске запрещает nida-validate:
+# установка остановилась бы на vgcreate уже после стирания дисков.
+vg0_pvs() {
     { pvs --noheadings -o pv_name,vg_name 2>/dev/null || true; } | while read -r pv vg; do
-        [ "$vg" = "${VG_NAME:-vg0}" ] && [ -b "$pv" ] || continue
-        for d in "$@"; do
-            case "$pv" in "$d"|"$d"[0-9]*|"$d"p[0-9]*) continue 2 ;; esac
-        done
-        echo "$pv"
-    done | head -n 1
+        [ "$vg" = "${VG_NAME:-vg0}" ] && [ -b "$pv" ] && echo "$pv"
+    done
+    return 0
 }
 
 # Снять с диска прежнюю установку: активный LVM держит диск («Device or
@@ -85,23 +83,12 @@ partition_disk() {
 
 # Usable-диска (MiB): диск без ESP 1024 и запаса метаданных 128.
 # usable_mib <disk_bytes> [disk_bytes...]
-usable_mib() {
-    local min_bytes="$1" b
-    for b in "$@"; do
-        [ "$b" -lt "$min_bytes" ] && min_bytes="$b"
-    done
-    awk -v bytes="$min_bytes" 'BEGIN { print int(bytes / 1024 / 1024) - 1024 - 128 }'
-}
+usable_mib() { "$NIDA_VALIDATE_BIN" usable "$@"; }
 
 # Расчёт размера LV data (MiB): usable по меньшему диску зеркала минус
-# root-LV (процент от usable). Чистая функция (тестируется).
+# root-LV (процент от usable).
 # lv_data_mib <disk_bytes> [disk_bytes...]
-lv_data_mib() {
-    local usable sys_mib
-    usable="$(usable_mib "$@")"
-    sys_mib="$(installer_root_mib "$usable")"
-    awk -v u="$usable" -v sys="$sys_mib" 'BEGIN { print u - sys }'
-}
+lv_data_mib() { "$NIDA_VALIDATE_BIN" data "$(installer_system_size_pct)" "$@"; }
 
 # Определение имён разделов: nvme0n1p1 vs sda1
 partition_device() {

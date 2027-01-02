@@ -34,6 +34,8 @@ rm -f /live/opt/nida/installer/bin/nida-tui
 mkdir -p /live/opt/nida/installer/bin
 install -m 0755 /live/opt/nida/bin/nida-probe /live/opt/nida/installer/bin/nida-probe
 /live/opt/nida/installer/bin/nida-probe version >/dev/null
+install -m 0755 /project/rust/bin/nida-validate-musl /live/opt/nida/installer/bin/nida-validate
+/live/opt/nida/installer/bin/nida-validate usable 0 >/dev/null
 chmod 0755 /live/opt/nida/installer/nida-installer
 chmod 0755 /live/opt/nida/installer/bin/* 2>/dev/null || true
 chmod 0755 /live/opt/nida/installer/gui/*.sh 2>/dev/null || true

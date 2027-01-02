@@ -12,7 +12,6 @@ Compat один релиз: VLANIT_BRANDING, если NIDA_BRANDING не зад�
 from __future__ import annotations
 
 import html
-import ipaddress
 import json
 import os
 import subprocess
@@ -57,6 +56,7 @@ if not BRAND_DIR.is_dir():
     BRAND_NAME = "nida" if (INSTALLER_DIR / "branding" / "nida").is_dir() else "default"
     BRAND_DIR = INSTALLER_DIR / "branding" / BRAND_NAME
 PROBE = INSTALLER_DIR / "bin" / "nida-probe"
+VALIDATOR = INSTALLER_DIR / "lib" / "validate.sh"
 RUN_DIR = Path(os.environ.get("NIDA_RUN_DIR", "/run/nida"))
 CONFIG_PATH = RUN_DIR / "install-config.json"
 DONE_FLAG = RUN_DIR / "gui-done"
@@ -376,43 +376,33 @@ def tpm_confirm_line(hw: dict) -> str:
     return t("cfm.tpm", tpm=status)
 
 
-def _ipv4_int(text: str) -> int | None:
+def validate(cfg: dict, scope: str = "") -> str:
+    """Общая проверка nida-validate. Возвращает текст первой ошибки или ""."""
+    env = os.environ.copy()
+    env["INSTALL_LANG"] = current_lang()
+    env["MIRROR_REQUIRED"] = "yes" if state.get("mirror_mode") == "raid1" else "no"
+    if not scope or "boot" in scope.split(","):
+        env["HW_BOOT_MODE"] = str(probe("hardware").get("boot_mode") or "")
     try:
-        return int(ipaddress.IPv4Address(text))
-    except ValueError:
-        return None
+        # Настройки идут через stdin: пароли не попадают в argv.
+        res = subprocess.run(
+            ["bash", str(VALIDATOR), scope],
+            input=json.dumps(cfg, ensure_ascii=False),
+            capture_output=True, text=True, encoding="utf-8", env=env,
+        )
+        if res.returncode == 0:
+            return ""
+        if res.returncode == 1:
+            return str(json.loads(res.stdout)["errors"][0]["message"])
+    except (OSError, ValueError, LookupError, TypeError):
+        pass
+    return t("val.unavailable")
 
 
-def validate_static_network(addr: str, gw: str, dns: str) -> str:
-    parts = addr.split("/")
-    if len(parts) != 2:
-        return t("net.addr_cidr", addr=addr)
-    ip_i = _ipv4_int(parts[0])
-    pfx_s = parts[1]
-    if (
-        ip_i is None
-        or not (pfx_s.isascii() and pfx_s.isdigit())
-        or len(pfx_s) > 2
-        or (len(pfx_s) > 1 and pfx_s[0] == "0")
-    ):
-        return t("net.addr_cidr", addr=addr)
-    pfx = int(pfx_s)
-    if pfx > 32:
-        return t("net.addr_cidr", addr=addr)
-    if not gw:
-        return t("net.need_static")
-    if pfx == 0:
-        return t("net.addr_cidr", addr=addr)
-    gw_i = _ipv4_int(gw)
-    if gw_i is None:
-        return t("net.gw_bad", gw=gw)
-    mask = ((0xFFFFFFFF << (32 - pfx)) & 0xFFFFFFFF) if pfx else 0
-    if (ip_i & mask) != (gw_i & mask):
-        return t("net.gw_subnet", addr=addr, gw=gw)
-    for d in dns.split():
-        if _ipv4_int(d) is None:
-            return t("net.dns_bad", dns=dns)
-    return ""
+def advance_if_valid(sid: str, scope: str = "") -> None:
+    state["error"] = validate(build_config(), scope)
+    if not state["error"]:
+        go_next(sid)
 
 
 def confirm_net_details() -> str:
@@ -725,10 +715,8 @@ def render_step() -> bytes:
     return fn()
 
 
-def save_config_and_done() -> None:
-    RUN_DIR.mkdir(parents=True, exist_ok=True)
-    persist_lang(current_lang())
-    cfg = {
+def build_config() -> dict:
+    return {
         "lang": current_lang(),
         "disk": state["disk"],
         "mirror_disk": state["mirror_disk"] if state.get("mirror_mode") == "raid1" else "",
@@ -760,6 +748,11 @@ def save_config_and_done() -> None:
         "confirm": "yes",
         "kernel_args": "",
     }
+
+
+def save_config_and_done(cfg: dict) -> None:
+    RUN_DIR.mkdir(parents=True, exist_ok=True)
+    persist_lang(current_lang())
     CONFIG_PATH.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     DONE_FLAG.write_text("ok\n", encoding="utf-8")
 
@@ -793,26 +786,16 @@ def validate_and_advance(form: dict) -> None:
         return
 
     if sid == "hardware":
-        hw = probe("hardware")
-        if hw.get("boot_mode") != "UEFI":
-            state["error"] = t("hw.need_uefi")
-            return
-        go_next(sid)
+        advance_if_valid(sid, "boot")
         return
 
     if sid == "disk":
         state["disk"] = (form.get("disk") or [""])[0]
         state["mirror_mode"] = (form.get("mirror_mode") or ["single"])[0]
         state["mirror_disk"] = (form.get("mirror_disk") or [""])[0]
-        if not state["disk"]:
-            state["error"] = t("disk.need")
-            return
-        if state["mirror_mode"] == "raid1" and not state["mirror_disk"]:
-            state["error"] = t("disk.need_mirror")
-            return
         if state["mirror_mode"] != "raid1":
             state["mirror_disk"] = ""
-        go_next(sid)
+        advance_if_valid(sid, "disk")
         return
 
     if sid == "network":
@@ -821,20 +804,7 @@ def validate_and_advance(form: dict) -> None:
         state["net_addr"] = (form.get("net_addr") or [""])[0].strip()
         state["net_gw"] = (form.get("net_gw") or [""])[0].strip()
         state["net_dns"] = (form.get("net_dns") or ["9.9.9.9"])[0].strip()
-        if not state["iface"]:
-            state["error"] = t("net.need_iface")
-            return
-        if state["net_mode"] == "static" and (not state["net_addr"] or not state["net_gw"]):
-            state["error"] = t("net.need_static")
-            return
-        if state["net_mode"] != "dhcp":
-            net_err = validate_static_network(
-                state["net_addr"], state["net_gw"], state["net_dns"]
-            )
-            if net_err:
-                state["error"] = net_err
-                return
-        go_next(sid)
+        advance_if_valid(sid, "iface,static")
         return
 
     if sid == "system":
@@ -847,26 +817,14 @@ def validate_and_advance(form: dict) -> None:
         state["timezone"] = (form.get("timezone") or ["Asia/Dubai"])[0].strip()
         state["pbx_name"] = (form.get("pbx_name") or ["Nida-OS"])[0]
         state["pbx_pass"] = (form.get("pbx_pass") or [""])[0]
-        if len(state["admin_pass"]) < 8:
-            state["error"] = t("sys.pass_short")
-            return
-        tz_path = Path("/usr/share/zoneinfo") / state["timezone"]
-        if not tz_path.is_file():
-            state["error"] = t("sys.tz_unknown", tz=state["timezone"])
-            return
-        go_next(sid)
+        advance_if_valid(sid, "password,timezone")
         return
 
     if sid == "wireguard":
         state["wg"] = (form.get("wg") or ["no"])[0]
         state["wg_addr"] = (form.get("wg_addr") or ["10.66.66.1/24"])[0].strip() or "10.66.66.1/24"
         state["wg_port"] = (form.get("wg_port") or ["51820"])[0].strip() or "51820"
-        if state["wg"] == "yes" and not (
-            state["wg_port"].isascii() and state["wg_port"].isdigit()
-        ):
-            state["error"] = t("wg.port_bad")
-            return
-        go_next(sid)
+        advance_if_valid(sid, "wireguard")
         return
 
     if sid == "portal":
@@ -878,7 +836,12 @@ def validate_and_advance(form: dict) -> None:
         return
 
     if sid == "confirm":
-        save_config_and_done()
+        cfg = build_config()
+        state["error"] = validate(cfg)
+        if state["error"]:
+            state["screen"] = "confirm"
+            return
+        save_config_and_done(cfg)
         state["screen"] = "progress"
         return
 

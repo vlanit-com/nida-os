@@ -725,11 +725,13 @@ def main(argv: list[str] | None = None) -> int:
     # Crate nida-doctor (бинари nida-doctor и nida-doctor-scheduled) ставится
     # только в Debian; зависимости у crates общие.
     debian = "alpine" not in (args.edition or "")
+    own = ("nida-probe", "nida-validate", "nida-doctor")
     for row in parse_cargo_lock(ROOT / "rust/Cargo.lock", "nida-probe"):
-        if row["name"] != "nida-doctor":
-            rows.append(row)
-        if debian and row["name"] != "nida-probe":
-            rows.append({**row, "where": "nida-doctor"})
+        for program in own:
+            if program == "nida-doctor" and not debian:
+                continue
+            if row["name"] == program or row["name"] not in own:
+                rows.append({**row, "where": program})
     if "alpine" not in (args.edition or ""):
         rows.extend(parse_cargo_lock(ROOT / "installer/tui-cursive/Cargo.lock", "nida-tui"))
     attach_crate_licenses(rows)

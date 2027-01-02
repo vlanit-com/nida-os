@@ -20,6 +20,8 @@
 
 - Конфиг: JSON `/run/nida/install-config.json`.
 - Probe: `installer/bin/nida-probe` (исходники `rust/nida-probe`); раннер: `installer/lib/install-run.sh`.
+- Проверка настроек: только `rust/nida-validate`, из Bash через
+  `install_validate` (`installer/lib/validate.sh`).
 - Реестр экранов: `installer/screens.yaml` (добавление/выключение шагов).
 - Брендинг: `installer/branding/<profile>/`, переключение `NIDA_BRANDING`.
 

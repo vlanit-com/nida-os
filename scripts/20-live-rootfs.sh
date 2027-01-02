@@ -104,6 +104,10 @@ fi
     echo "ОШИБКА: нет installer/bin/nida-probe — сначала scripts/build-rust.sh" >&2
     exit 1
 }
+[ -x "$PROJECT_ROOT/installer/bin/nida-validate" ] || {
+    echo "ОШИБКА: нет installer/bin/nida-validate — сначала scripts/build-rust.sh" >&2
+    exit 1
+}
 cp -a "$PROJECT_ROOT/installer/." "$ROOTFS/opt/nida/installer/"
 # исходники Rust/target не нужны в live
 rm -rf "$ROOTFS/opt/nida/installer/tui-cursive/target"

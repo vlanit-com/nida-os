@@ -3,6 +3,9 @@
 Статус: **as-built по коду и unit-тестам** (ISO и ручной QEMU-прогон — отдельная сессия, см. «Проверка»).
 OpenSpec: `openspec/changes/field-wizard-network-96/`. Issue: #96 (также ссылка на SIGPIPE #73).
 
+Проверка static в Bash и GUI перенесена в `nida-validate` (#144), см.
+`docs/specs/rust-nida-validate.md`.
+
 ## Корень
 
 В 1.4.12 ручная установка текстовым мастером в QEMU выявила семь дефектов:
@@ -22,9 +25,9 @@ OpenSpec: `openspec/changes/field-wizard-network-96/`. Issue: #96 (также с
 
 | Что | Значение | Файл на устройстве | Как проверяется |
 |---|---|---|---|
-| Валидация static IPv4 CIDR | Формат `IPv4/prefix`; шлюз обязателен (пустой шлюз — ошибка `net.need_static`), поэтому префикс для static фактически 1–32, без ведущих нулей и только ASCII-цифры; шлюз в подсети адреса; DNS — IPv4 через пробел | `/opt/nida/installer/lib/network.sh` (`network_validate_static`, `network_is_ipv4`) | `tests/unit/test-network-wizard.sh` |
-| UI-валидация static | HTML GUI `validate_static_network` (`ipaddress`, ASCII-only проверка `isascii() and isdigit()` префикса и порта WG — `²` и др. Unicode-цифры отклоняются без `ValueError`), TUI `validate_static_network` (`std::net::Ipv4Addr`, шлюз обязателен), dialog цикл повторного ввода с сохранением `$NET_ADDR`, `$NET_GW`, `$NET_DNS` в `inputbox` | GUI/TUI процесс live: `/opt/nida/installer/gui/server.py`, `installer/bin/nida-tui` | `test-network-wizard.sh` (HTTP GUI), `cargo test` в `installer/tui-cursive` |
-| Preflight до сети и диска | `install_validate_preflight` вызывает `network_validate_static` для `NET_MODE != dhcp`; в `nida-installer` порядок: `install_validate_preflight` → `apply_live_network` → этапы записи диска. `apply_live_network`/`write_target_network` также валидируют static. Autoinstall без маски падает через `die` до разметки (`NIDA_INSTALL_FAILED`) | `/opt/nida/installer/lib/install-run.sh`, `/opt/nida/installer/nida-installer` | `test-network-wizard.sh` (в т.ч. `AUTOMODE=1` и проверка порядка вызовов) |
+| Валидация static IPv4 CIDR | Формат `IPv4/prefix`; шлюз обязателен (пустой шлюз — ошибка `net.need_static`), поэтому префикс для static фактически 1–32, без ведущих нулей и только ASCII-цифры; шлюз в подсети адреса; DNS — IPv4 через пробел | `/opt/nida/installer/lib/network.sh` (`network_validate_static` → `nida-validate`) | `tests/unit/test-network-wizard.sh` |
+| UI-валидация static | HTML GUI вызывает `nida-validate` (`²` и др. Unicode-цифры отклоняются), TUI `validate_static_network` (`std::net::Ipv4Addr`, шлюз обязателен), dialog цикл повторного ввода с сохранением `$NET_ADDR`, `$NET_GW`, `$NET_DNS` в `inputbox` | GUI/TUI процесс live: `/opt/nida/installer/gui/server.py`, `installer/bin/nida-tui` | `test-network-wizard.sh` (HTTP GUI), `cargo test` в `installer/tui-cursive` |
+| Preflight до сети и диска | `install_validate_preflight` проверяет через `nida-validate` при `NET_MODE != dhcp`; в `nida-installer` порядок: `install_validate_preflight` → `apply_live_network` → этапы записи диска. `apply_live_network`/`write_target_network` также валидируют static. Autoinstall без маски падает через `die` до разметки (`NIDA_INSTALL_FAILED`) | `/opt/nida/installer/lib/install-run.sh`, `/opt/nida/installer/nida-installer` | `test-network-wizard.sh` (в т.ч. `AUTOMODE=1` и проверка порядка вызовов) |
 | Alpine `netmask` из префикса | `network_netmask_dotted <prefix>`: `/24` → `255.255.255.0`, `/16` → `255.255.0.0` | Цель: `/etc/network/interfaces`; live: `/etc/network/interfaces` | `test-network-wizard.sh` проверяет `netmask 255.255.0.0` для `10.77.0.13/16` |
 | Сеть в confirm | После строки `cfm.net` (режим + интерфейс): для static — блок `cfm.net_static` (IP с префиксом, шлюз, DNS), для DHCP — строка `cfm.net_dhcp` (`DHCP`) | Мастер: HTML, TUI, dialog; ключи в `/opt/nida/installer/i18n/{en,ru}.json` | `test-network-wizard.sh`, `cargo test` |
 | TUI Enter и подсказки | Каждый `SelectView` имеет `on_submit`: `lang`/`disk`/`mmode`/`mdisk` → переход `<Next>`; `iface` → фокус `nmode`, `nmode` → `addr`, `wg` → `wgaddr`, `portal_skip` → `portalurl`, `ssh` → `system_next`. Внизу экранов строка `tui.keys_hint` (en/ru) | TUI бинарь `/opt/nida/installer/bin/nida-tui` (сборка из `installer/tui-cursive/src/main.rs`) | `cargo test` (`cursive::dummy()` + `Enter`); ручной QEMU TUI |

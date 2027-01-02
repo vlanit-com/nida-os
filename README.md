@@ -171,6 +171,12 @@ Debian шрифт консоли `CyrSlav-DejaVu30x16`. Alpine: `UniCyr_8x16.psf
 `/opt/nida/lib/hardware.sh` вызывает его. Проверка: тест-агент `nida-probe`.
 Для `make unit` нужны `rustfmt` и `clippy`. Спека: `docs/specs/rust-nida-probe.md`.
 
+**Проверка настроек установки.** Общие правила для GUI, dialog и
+autoinstall собраны в `nida-validate` (`rust/nida-validate`). В live он
+лежит в `/opt/nida/installer/bin/nida-validate`, сведения о машине
+собирает `lib/validate.sh`. Data-раздел от 8 ГиБ. Проверка:
+`tests/unit/test-validate.sh`. Спека: `docs/specs/rust-nida-validate.md`.
+
 **Владение файлами (1.2.9).** Вся система — root:root (guard сборки:
 файлы uid/gid ≥ 1000 обрывают сборку; сборка только в build-контейнере,
 `make iso`). sudo: root-owned + setuid, с паролем администратора. Debian: группа `sudo`.
