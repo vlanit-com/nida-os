@@ -42,6 +42,11 @@ def setup():
         d.mkdir(parents=True)
     for d in ("gui", "branding", "i18n"):
         shutil.copytree(root / "installer" / d, inst / d)
+    # Выбор подсказки зависит от /opt/nida/nida-onboard на хосте.
+    for f in (inst / "i18n").glob("*.json"):
+        cat = json.loads(f.read_text(encoding="utf-8"))
+        cat["portal.hint_client"] = cat["portal.hint"]
+        put(f, cat)
     for f in ("screens.yaml", "portal-url.default"):
         shutil.copy(root / "installer" / f, inst / f)
     put(inst / "bin/nida-probe", f'#!/bin/sh\ncat "{fake}/$1.json"\n')

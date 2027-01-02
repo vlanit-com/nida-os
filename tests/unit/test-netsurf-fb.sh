@@ -61,7 +61,23 @@ sleep 30 &
 NS=$!
 ( sleep 0.05; : >"$donef" ) &
 nida_fb_wait_done "$SRV" "$NS" "$donef"
-kill "$SRV" "$NS" 2>/dev/null || true
-wait "$SRV" "$NS" 2>/dev/null || true
+kill "$SRV" 2>/dev/null || true
+wait "$SRV" 2>/dev/null || true
+
+# wait_done: сервер записал done-файл и вышел до проверки → 0
+nida_fb_wait_done "$SRV" "$NS" "$donef" || {
+    kill "$NS" 2>/dev/null || true
+    echo "FAIL: wait_done должен принять done-файл вышедшего сервера" >&2
+    exit 1
+}
+# без done-файла смерть сервера → 1
+rm -f "$donef"
+if nida_fb_wait_done "$SRV" "$NS" "$donef"; then
+    kill "$NS" 2>/dev/null || true
+    echo "FAIL: wait_done должен вернуть 1 на мёртвом сервере" >&2
+    exit 1
+fi
+kill "$NS" 2>/dev/null || true
+wait "$NS" 2>/dev/null || true
 
 echo "PASS test-netsurf-fb"

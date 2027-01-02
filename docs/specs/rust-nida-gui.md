@@ -78,7 +78,9 @@ Python. Он создавал файл настроек с паролями бе
 ## Проверка
 
 `tests/unit/test-gui-server.sh` сравнивает ответы с записью `server.py`
-в `tests/fixtures/gui/expected/`. При намеренном изменении HTML или
+в `tests/fixtures/gui/expected/`. В рабочей копии каталогов `drive.py`
+приравнивает `portal.hint_client` к `portal.hint`, поэтому сравнение не
+зависит от наличия `/opt/nida/nida-onboard` на хосте. При намеренном изменении HTML или
 текстов `installer/i18n` запись обновляется так:
 
 ```bash
