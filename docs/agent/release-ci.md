@@ -22,7 +22,7 @@
 - Workflow: `.github/workflows/nightly-iso.yml`, 01:23 UTC или вручную.
 - Собирает Debian ISO из `master`, проверяет размер и гоняет QEMU `install`.
   Ничего не публикует, ключ релиза не получает.
-- При ошибке открывает issue, при успехе закрывает его. Логи в артефакте
+- При ошибке или таймауте шага открывает issue, при успехе закрывает его. Логи в артефакте
   `nightly-logs-*`. Перед тегом убедиться, что последний прогон зелёный.
 - Merge в `master` — после зелёного `pr-check`. Гейт охоты: [verification.md](verification.md).
 - Push workflow-файлов требует scope `workflow` у токена

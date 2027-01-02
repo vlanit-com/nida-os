@@ -17,23 +17,29 @@ concurrency:
 jobs:
   nightly:
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    # Больше суммы таймаутов шагов: зависший шаг даёт failure, а не cancelled.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 5
         with:
           ref: master
           persist-credentials: false
 
       - name: Место на диске под QEMU
+        timeout-minutes: 10
         run: bash scripts/ci-qemu.sh free-disk
 
       - name: Payload MikoPBX (pull + verify digest)
+        timeout-minutes: 15
         run: bash scripts/pull-mikopbx.sh
 
       - name: Сборка ISO
+        timeout-minutes: 40
         run: make iso
 
       - name: Guard размера ISO
+        timeout-minutes: 5
         run: bash scripts/check-iso-size.sh
 
       - name: QEMU install
@@ -41,7 +47,8 @@ jobs:
         run: bash scripts/ci-qemu.sh run install
 
       - name: Логи сборки и QEMU
-        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: nightly-logs-${{ github.run_attempt }}

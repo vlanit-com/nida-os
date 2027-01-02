@@ -16,7 +16,7 @@ Merge в `master` проходил без GitHub checks. Unit и `cargo test` ж
 | Python | `python3-pil`, `python3-yaml` | workflow шаг «Python deps» | `test-console-login-brand.sh`, `test-installer-lang.sh` |
 | ISO | на PR не собирается | тег `v*` → `build-iso`, ночью `nightly-iso` | `docs/specs/1.2.6-ci-release.md`, `docs/specs/ci-qemu.md` |
 | Лицензии | pin MikoPBX, lock-файлы, slim copyright; длительность `duration_ms` | `scripts/compliance/pr_scan.py` | шаг `License pin/lock scan` |
-| shellcheck | 0.12.0, уровень `warning` и выше; `*.sh` и файлы с shebang, библиотеки без shebang как bash | `scripts/lint.py`, job `lint` | `python3 scripts/lint.py` |
+| shellcheck | 0.12.0, уровень `warning` и выше; `*.sh` и файлы с shebang (включая `#!/bin/busybox sh`), библиотеки без shebang как bash | `scripts/lint.py`, job `lint` | `python3 scripts/lint.py` |
 | ruff | 0.17.8, правила `E9,F` (синтаксис и ошибки pyflakes) | там же | там же |
 | clippy | Rust 1.85.0, `--locked --workspace --all-targets`, все предупреждения | там же | там же |
 | cargo audit | 0.23.0, уязвимости RustSec; yanked и unmaintained не блокируют | там же | там же |
@@ -50,6 +50,7 @@ Merge в `master` проходил без GitHub checks. Unit и `cargo test` ж
 |---|---|
 | `test-update-gpgv.sh` | `nida-update` без `gpgv` называет причину; неверная подпись отклоняет пакет |
 | `test-rollback-backup-args.sh` | `nida-backup` и `nida-update` без аргумента; `--online` запускает `unattended-upgrades` без `--dry-run` |
+| `test-qemu-failures.sh` | ошибки ota после reboot, ранний выход `wait_serial`, одно ожидание фазы 2 |
 | `test-atc-db-lock.sh` | lock не вызывает `chown`; heal закрывает базу; проверки `atc-db-not-public` и `atc-password-not-in-journal` |
 
 Остались (в большинстве файлов рядом есть проверки поведения):

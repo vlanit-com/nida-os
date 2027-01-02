@@ -24,27 +24,34 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    # Больше суммы таймаутов шагов: зависший шаг даёт failure, а не cancelled.
+    timeout-minutes: 260
     # GITHUB_TOKEN в этом репозитории по умолчанию только на чтение;
     # запись нужна шагу публикации релиза.
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 5
 
       - name: Место на диске под QEMU
+        timeout-minutes: 10
         run: bash scripts/ci-qemu.sh free-disk
 
       - name: Payload MikoPBX (pull + verify digest)
+        timeout-minutes: 15
         run: bash scripts/pull-mikopbx.sh
 
       - name: Сборка ISO
+        timeout-minutes: 40
         run: make iso
 
       - name: Guard размера ISO
+        timeout-minutes: 5
         run: bash scripts/check-iso-size.sh
 
       - name: License compliance report
+        timeout-minutes: 30
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -100,7 +107,8 @@ jobs:
         run: bash scripts/ci-qemu.sh run install ota
 
       - name: Логи QEMU
-        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: qemu-logs-${{ github.run_attempt }}
@@ -109,6 +117,7 @@ jobs:
           retention-days: 14
 
       - name: Подпись контрольных сумм (GPG)
+        timeout-minutes: 5
         env:
           RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
         # dist/* созданы build-контейнером от root — отдать раннеру для подписи
@@ -117,6 +126,7 @@ jobs:
           bash scripts/sign-release.sh
 
       - name: Артефакт ISO
+        timeout-minutes: 15
         if: ${{ github.event_name == 'workflow_dispatch' && !inputs.release }}
         uses: actions/upload-artifact@v4
         with:
@@ -128,6 +138,7 @@ jobs:
           retention-days: 14
 
       - name: Публикация релиза
+        timeout-minutes: 10
         # тег: всегда; ручной запуск: по параметру
         if: ${{ github.event_name == 'push' || inputs.release }}
         env:

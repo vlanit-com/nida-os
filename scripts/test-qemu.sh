@@ -841,15 +841,23 @@ kill_qemu() {
 }
 
 wait_serial() {
-    local log="$1" pat="$2" timeout="$3" i=0
+    local log="$1" pat="$2" timeout="$3" i=0 abort=""
     timeout=$((timeout * WAIT_SCALE))
+    # Маркер ошибки прерывает ожидание успеха. Сценарий errors сам ждёт
+    # NIDA_INSTALL_FAILED, для него abort пуст.
+    case "$pat" in
+        NIDA_INSTALL_DONE) abort="NIDA_INSTALL_FAILED" ;;
+        NIDA_TEST_PASS) abort="NIDA_TEST_FAIL" ;;
+        *_TEST_PASS) abort="${pat%%:*}: (RESULT FAIL|[A-Z]+_TEST_FAIL)" ;;
+        "NIDA_MIRROR: REPLACE_PASS") abort="NIDA_MIRROR: REPLACE_FAIL" ;;
+    esac
     while [ "$i" -lt "$timeout" ]; do
         grep -q "$pat" "$log" 2>/dev/null && return 0
-        if [ "$pat" = "NIDA_TEST_PASS" ] && grep -q "NIDA_TEST_FAIL" "$log" 2>/dev/null; then
+        if [ -n "$abort" ] && grep -qE "$abort" "$log" 2>/dev/null; then
             return 1
         fi
         # Агент убит по TimeoutStartSec: маркера NIDA_TEST_FAIL нет.
-        if { [ "$pat" = "NIDA_TEST_PASS" ] || [ "$pat" = "NIDA_TEST_FAIL" ]; } \
+        if [ "$pat" = "NIDA_TEST_PASS" ] \
             && grep -q "Failed to start.*nida-test-agent.service" "$log" 2>/dev/null \
             && ! grep -q "NIDA_TEST_PASS" "$log" 2>/dev/null \
             && ! grep -q "NIDA_TEST_FAIL" "$log" 2>/dev/null; then
@@ -946,7 +954,7 @@ install_two_phases() {
             fi
         fi
         pass "$tag: первая загрузка с диска, все проверки агента пройдены"
-    elif wait_serial "$TESTDIR/${p2}_serial.log" "NIDA_TEST_FAIL" 1800 \
+    elif grep -q "NIDA_TEST_FAIL" "$TESTDIR/${p2}_serial.log" 2>/dev/null \
         || grep -q "Failed to start.*nida-test-agent.service" "$TESTDIR/${p2}_serial.log" 2>/dev/null; then
         t_agent_done="$(date +%s)"
         report_failures "$TESTDIR/${p2}_serial.log"
@@ -1114,7 +1122,9 @@ run_usb_scenario() {
         -drive "file=$usb,if=none,id=usbstick,format=raw" \
         -device usb-storage,drive=usbstick
     local rc=0
-    if wait_serial "$TESTDIR/${p2}_serial.log" "$marker" 2400; then
+    # Старые ISO с OTA-тестом теряли ошибки ранних фаз после reboot.
+    if wait_serial "$TESTDIR/${p2}_serial.log" "$marker" 2400 \
+        && ! grep -q "NIDA_OTA: FAIL" "$TESTDIR/${p2}_serial.log"; then
         if [ "$NIDA_QEMU_TPM" = 1 ]; then
             if ! check_guest_tpm "$tag" user; then
                 kill_qemu "$p2"
@@ -1122,7 +1132,8 @@ run_usb_scenario() {
             fi
         fi
         pass "$tag: сценарий завершён ($marker)"
-    elif grep -q "_TEST_FAIL" "$TESTDIR/${p2}_serial.log"; then
+    elif grep -qE "_TEST_FAIL|NIDA_(OTA|BAK): RESULT FAIL|NIDA_OTA: FAIL" "$TESTDIR/${p2}_serial.log" 2>/dev/null; then
+        fail "$tag: сценарий завершился ошибкой (см. $TESTDIR/${p2}_serial.log)"
         while read -r l; do fail "$tag: $l"; done < <(
             grep "NIDA_\(OTA\|BAK\): FAIL" "$TESTDIR/${p2}_serial.log" 2>/dev/null | sort -u
         ) || true

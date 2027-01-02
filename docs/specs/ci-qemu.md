@@ -17,8 +17,10 @@ Alpine ISO в 1.4.13 (#110).
 | Сообщение об ошибке | issue от `github-actions`; повтор пишет комментарий, зелёный прогон закрывает issue | job `report` | открытые issues |
 | Гейт релиза | `install` и `ota` после compliance, до подписи и публикации; идёт и при ручном запуске | `.github/workflows/build-iso.yml` | `tests/unit/test-ci-qemu-lint.sh` |
 | Стенд | `QEMU_ACCEL=kvm`, `QEMU_SMP=2`, `PERF_BASELINE_UPDATE=0` | `scripts/ci-qemu.sh` | там же |
-| Логи | вывод сценария, serial-логи, скриншоты, метрики; артефакт на 14 дней | `build/qemu-logs/` | артефакты прогона |
-| Таймауты | 45 мин на сценарий; job `build-iso` 150 мин, `nightly-iso` 100 мин | скрипт и workflow | код 124 в логе |
+| Логи | вывод сценария, serial-логи, скриншоты, метрики; артефакт на 14 дней, выгружается всегда (`always()`) | `build/qemu-logs/` | артефакты прогона |
+| Таймауты | 45 мин на сценарий; у каждого шага свой лимит, сумма меньше лимита job (`build-iso` 260 мин, `nightly-iso` 150 мин), поэтому зависший шаг даёт failure и issue | скрипт и workflow | код 124 в логе; `tests/unit/test-ci-qemu-lint.sh` |
+| Ошибки ota | счётчик ошибок гостя переживает reboot; хост валит сценарий при любой строке `NIDA_OTA: FAIL`; при ошибке `nida-update` в serial идут последние 20 строк вывода | `/.snapshots/.nida-ota-fail`, `rootfs/nida-ota-test.sh`, `scripts/test-qemu.sh` | `tests/unit/test-qemu-failures.sh` |
+| Ранний выход | ожидание успеха прерывается на `NIDA_INSTALL_FAILED`, `RESULT FAIL`, `*_TEST_FAIL`, `REPLACE_FAIL`; после таймаута фазы 2 второго ожидания нет | `scripts/test-qemu.sh`, `wait_serial` | там же |
 
 ### Что нужно `scripts/test-qemu.sh` на раннере
 
@@ -65,6 +67,7 @@ Alpine ISO в 1.4.13 (#110).
 
 ```bash
 bash tests/unit/test-ci-qemu-lint.sh
+bash tests/unit/test-qemu-failures.sh
 actionlint .github/workflows/nightly-iso.yml
 gh workflow run nightly-iso.yml      # после merge в master
 gh workflow run build-iso.yml        # без публикации

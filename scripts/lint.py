@@ -44,7 +44,7 @@ TOOLS = {
 }
 CLIPPY_RUST = "1.85.0"
 
-SHEBANG = re.compile(rb"^#!\s*(?:\S*/)?(?:env\s+(?:-S\s+)?)?(?:\S*/)?(bash|dash|ash|sh|openrc-run|python[0-9.]*)\b")
+SHEBANG = re.compile(rb"^#!\s*(?:\S*/)?(?:env\s+(?:-S\s+)?)?(?:\S*/)?(?:busybox\s+)?(bash|dash|ash|sh|openrc-run|python[0-9.]*)\b")
 # Трек Alpine заморожен, его каталоги не проверяются.
 FROZEN = ("scripts/alpine/", "rootfs/alpine/")
 

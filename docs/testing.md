@@ -65,6 +65,14 @@ doctor нашёл FAIL, агент пишет каждую упавшую про
 агент перезагружает устройство и проверяет сохранение данных и автозапуск
 MikoPBX (REBOOT_TEST_PASS).
 
+Ожидание маркера успеха прерывается сразу на маркере ошибки:
+`NIDA_INSTALL_FAILED`, `NIDA_TEST_FAIL`, `RESULT FAIL` и `*_TEST_FAIL`
+в ota и backup, `REPLACE_FAIL` в mirror. Сценарий errors (Т7a–c) ждёт
+`NIDA_INSTALL_FAILED` как успех. В ota счётчик ошибок хранится в
+`/.snapshots/.nida-ota-fail` и переживает reboot, а хост валит сценарий
+при любой строке `NIDA_OTA: FAIL`. Если `nida-update` повёл себя не так,
+как ждал тест, последние 20 строк его вывода идут в serial.
+
 ## Фактические результаты
 
 ### Прогон 2026-11-19, feature/gui-installer 1.4.0 — ВСЁ ЗЕЛЁНОЕ

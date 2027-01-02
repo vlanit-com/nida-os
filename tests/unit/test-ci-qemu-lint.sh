@@ -71,6 +71,15 @@ assert "always" not in steps[pub]["if"] and "failure" not in steps[pub]["if"]
 nightly = (wf / "nightly-iso.yml").read_text()
 assert "RELEASE_GPG" not in nightly and "gh release" not in nightly
 PY
+check "таймауты шагов меньше таймаута job, логи всегда" python3 - "$ROOT/.github/workflows" <<'PY'
+import sys, yaml
+from pathlib import Path
+for wf, name in (("build-iso.yml", "build"), ("nightly-iso.yml", "nightly")):
+    job = yaml.safe_load((Path(sys.argv[1]) / wf).read_text())["jobs"][name]
+    assert sum(s["timeout-minutes"] for s in job["steps"]) < job["timeout-minutes"], wf
+    logs = next(s for s in job["steps"] if "qemu-logs" in str(s.get("with", {}).get("path", "")))
+    assert logs["if"] == "${{ always() }}", wf
+PY
 
 # Линтеры: поиск файлов и сравнение с baseline.
 lint_selftest() { python3 -B - "$ROOT/scripts" "$TMP/lint"  <<'PY'
@@ -80,13 +89,13 @@ sys.path.insert(0, sys.argv[1])
 import lint
 root = Path(sys.argv[2])
 files = {"a": "#!/bin/sh\n", "b": "#!/usr/bin/env bash\n", "lib.sh": "x=1\n",
-         "c": "#!/usr/bin/env python3\n", "d.py": "", "e": "text\n",
+         "c": "#!/usr/bin/env python3\n", "d.py": "", "e": "text\n", "bb": "#!/bin/busybox sh\n",
          "rust/Cargo.lock": "", "onboard/Cargo.lock": ""}
 for name, body in files.items():
     (root / name).parent.mkdir(parents=True, exist_ok=True)
     (root / name).write_text(body)
 lint.ROOT = root
-assert lint.classify(sorted(files)) == (["a", "b"], ["lib.sh"], ["c", "d.py"], ["onboard/Cargo.lock", "rust/Cargo.lock"])
+assert lint.classify(sorted(files)) == (["a", "b", "bb"], ["lib.sh"], ["c", "d.py"], ["onboard/Cargo.lock", "rust/Cargo.lock"])
 key = ("shellcheck", "a", "SC2034")
 assert lint.compare({key: ["m"]}, {key: 1}) == 0
 assert lint.compare({}, {key: 1}) == 0
