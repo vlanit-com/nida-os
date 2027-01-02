@@ -1,5 +1,5 @@
-# Быстрый гейт на PR и на master: unit + cargo test onboard.
-# ISO собирается отдельно, только по тегу v* (build-iso / build-iso-alpine).
+# Быстрый гейт на PR и на master: unit + cargo test и линтеры.
+# ISO собирается отдельно: по тегу v* (build-iso) и ночью (nightly-iso).
 name: pr-check
 
 on:
@@ -42,3 +42,23 @@ jobs:
         run: |
           python3 scripts/compliance/pr_scan.py | tee /tmp/pr-scan.log
           grep -q '^duration_ms=' /tmp/pr-scan.log
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust 1.85 + clippy
+        run: |
+          rustup toolchain install 1.85.0 --profile minimal --component clippy
+          rustup default 1.85.0
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: shellcheck, ruff, cargo-audit
+        run: |
+          python3 scripts/lint.py install "$RUNNER_TEMP/lint-bin"
+          echo "$RUNNER_TEMP/lint-bin" >> "$GITHUB_PATH"
+
+      - name: Lint
+        run: python3 scripts/lint.py

@@ -70,8 +70,47 @@ for tool in nida-backup nida-update; do
     [ "$got" = "/media/NIDA USB" ] && ok "$tool: раздел USB найден" || bad "$tool: usb_mounts дал «$got»"
     unset -f usb_mounts
 done
-grep -q 'MNT="${1:-}"' "$ROOT/snapshots/nida-backup" && ok "backup без аргумента" || bad "backup: \$1 без значения по умолчанию"
-grep -q '#CAND_FILES\[@\]:-' "$ROOT/snapshots/nida-update" && bad "update: bad substitution" || ok "update без аргумента"
-grep -q 'unattended-upgrades --dry-run' "$ROOT/snapshots/nida-update" && bad "update: только пробный прогон" || ok "update ставит обновления"
+# Настоящие nida-backup и nida-update в песочнице.
+R="$WORK/root"
+mkdir -p "$R/etc/nida" "$R/etc/containers/systemd" "$R/var/log" "$R/opt/nida" "$WORK/usb" "$WORK/pkg"
+for tool in nida-backup nida-update; do
+    sed -E "s#(/etc/|/var/l|/opt/nida/)#$R\1#g" "$ROOT/snapshots/$tool" > "$WORK/$tool"
+done
+tool() { local t="$1"; shift; NIDA_ASSUME_YES=1 setsid -w bash "$WORK/$t" "$@" </dev/null 2>&1; }
+
+out="$(USB_AT="" tool nida-backup)"; rc=$?
+{ [ "$rc" = 2 ] && [[ "$out" == *"USB-носитель не найден"* ]]; } && ok "backup без аргумента ищет USB" || bad "backup без аргумента: rc=$rc $out"
+
+stub gpgv 'exit 0'
+stub zstd 'cat "$2"'
+stub podman 'case "$1" in load) cat;; logs) echo "All services are fully loaded welcome";; esac'
+stub apt-get "echo apt-get \"\$@\" >> '$CALLS'"
+stub unattended-upgrades "echo \"unattended-upgrades[\$*]\" >> '$CALLS'"
+stub curl 'for a; do case "$a" in http*) url="$a";; esac; case "$prev" in -o) dst="$a";; esac; prev="$a"; done
+    cp "'"$WORK"'/usb/${url##*/}" "$dst"'
+printf '#!/bin/sh\nexit 0\n' > "$R/opt/nida/nida-snapshot"; chmod +x "$R/opt/nida/nida-snapshot"
+cp "$ROOT/quadlet/mikopbx.container" "$R/etc/containers/systemd/"
+echo 'VERSION_ID=9.9.9' > "$R/etc/os-release"
+echo 'update_url=https://upd.example' > "$R/etc/nida/update.conf"
+touch "$R/etc/nida/release.pub"
+img=mikopbx-2099.1.1-amd64.tar.zst
+echo payload > "$WORK/pkg/$img"
+printf '{"mikopbx_image":"%s","mikopbx_image_sha256":"%s","target_min_version":"1.0"}\n' \
+    "$img" "$(sha256sum "$WORK/pkg/$img" | cut -d' ' -f1)" > "$WORK/pkg/manifest.json"
+
+out="$(USB_AT="$WORK/usb" tool nida-update)"; rc=$?
+{ [ "$rc" = 2 ] && [[ "$out" == *"пакет не найден"* ]]; } && ok "update без аргумента на пустом USB" || bad "update на пустом USB: rc=$rc $out"
+
+tar -cf "$WORK/usb/nida-update-test.tar" -C "$WORK/pkg" manifest.json "$img"
+touch "$WORK/usb/nida-update-test.tar.asc"
+: > "$CALLS"
+out="$(USB_AT="$WORK/usb" tool nida-update)"; rc=$?
+{ [ "$rc" = 0 ] && grep -q '^Image=localhost/nida/mikopbx:2099.1.1-amd64$' "$R/etc/containers/systemd/mikopbx.container" \
+    && ! grep -q unattended "$CALLS"; } && ok "update без аргумента ставит пакет с USB" || bad "update с USB: rc=$rc $out"
+
+echo '{"package":"nida-update-test.tar"}' > "$WORK/usb/latest.json"
+: > "$CALLS"
+out="$(tool nida-update --online)"; rc=$?
+{ [ "$rc" = 0 ] && grep -qx 'unattended-upgrades\[\]' "$CALLS"; } && ok "update --online ставит обновления безопасности" || bad "update --online: rc=$rc $out $(cat "$CALLS")"
 
 exit "$fail"

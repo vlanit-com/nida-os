@@ -135,7 +135,7 @@ OVMF_VARS_SRC="$OVMF_DIR/OVMF_VARS_4M.fd"
 XORRISO="tools/root/usr/bin/xorriso"
 export LD_LIBRARY_PATH="$PROJECT_ROOT/tools/root/usr/lib/x86_64-linux-gnu"
 
-QEMU_MEM="${QEMU_MEM:-4096}"
+QEMU_MEM="${QEMU_MEM:-3072}"
 QEMU_SMP="${QEMU_SMP:-2}"
 # kvm по умолчанию. tcg — если нет /dev/kvm (медленнее, таймауты длиннее).
 if [ -z "${QEMU_ACCEL:-}" ]; then
