@@ -21,6 +21,8 @@ installer:
 EOF
 PAYLOAD="$WORK/payload"
 
+# shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-probe.sh"
 # shellcheck source=../../installer/lib/common.sh
 source "$ROOT/installer/lib/common.sh"
 # shellcheck source=../../installer/lib/disk.sh
@@ -62,8 +64,6 @@ got="$(lv_data_mib $((13 * 1024**3)))"
 [ "$got" -eq 6080 ] && ok "lv_data_mib: override pct 50, 13=6080" || bad "lv_data_mib: ожидалось 6080, получено $got"
 SYS_SIZE_PCT_OVERRIDE=
 
-# shellcheck disable=SC1091
-. "$ROOT/tests/unit/lib-probe.sh"
 mkdir -p "$WORK/bin"
 cat > "$WORK/bin/lsblk" <<'EOF2'
 #!/bin/sh

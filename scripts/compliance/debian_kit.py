@@ -31,6 +31,7 @@ WHERE_MAP = {
 }
 PROGRAM_MAP = {
     "nida-tui": "installer",
+    "nida-validate": "installer",
     "installer": "installer",
     "nida-onboard": "nida-onboard",
     "nida-probe": "nida-probe",

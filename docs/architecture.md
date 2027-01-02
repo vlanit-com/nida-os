@@ -251,6 +251,9 @@ logind (`/etc/systemd/logind.conf.d/01-nida.conf`, 1.2.4):
 - Обнаружение оборудования, TPM, дисков и интерфейсов: Rust-бинарник
   `nida-probe` (`rust/nida-probe`). Bash-функции в `installer/lib/` —
   обёртки над ним. Спека: `docs/specs/rust-nida-probe.md`.
+- Проверка настроек для GUI, dialog и autoinstall: Rust-бинарник
+  `nida-validate` (`rust/nida-validate`). Сведения о машине собирает
+  `installer/lib/validate.sh`. Спека: `docs/specs/rust-nida-validate.md`.
 - Спека / галерея: `docs/specs/gui-installer.md`, `docs/gui-installer.md`.
 
 ## Безопасность установщика
@@ -260,7 +263,7 @@ logind (`/etc/systemd/logind.conf.d/01-nida.conf`, 1.2.4):
 - Нет фиксированных `/dev/sda|nvme0n1`.
 - Деструктивные операции — только после явного подтверждения (интерактив)
   или `confirm: yes` (только автоустановка в тестах).
-- Статический сетевой адрес — только IPv4 CIDR с префиксом; проверка в UI
-  и в `install_validate_preflight` до `apply_live_network` и разметки диска
+- Статический сетевой адрес — только IPv4 CIDR с префиксом; проверка
+  через `nida-validate` в UI и в `install_validate_preflight` до `apply_live_network` и разметки диска
   (для JSON и autoinstall). Alpine `netmask` вычисляется из префикса.
 - Контрольные суммы payload проверяются перед разметкой.

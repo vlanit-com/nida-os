@@ -47,11 +47,11 @@ def main(argv: list[str] | None = None) -> int:
             elif line.startswith("version = "):
                 version = line.split("=", 1)[1].strip().strip('"')
             elif line.startswith("[[package]]") or line == "":
-                if name and f"{name}@{version}" not in mapped and name not in {"nida-onboard", "nida-tui", "nida-probe", "nida-doctor"}:
+                if name and f"{name}@{version}" not in mapped and name not in {"nida-onboard", "nida-tui", "nida-probe", "nida-validate", "nida-doctor"}:
                     errors.append(f"нет лицензии crate {name}@{version}")
                 if line.startswith("[[package]]"):
                     name = version = ""
-        if name and f"{name}@{version}" not in mapped and name not in {"nida-onboard", "nida-tui", "nida-probe", "nida-doctor"}:
+        if name and f"{name}@{version}" not in mapped and name not in {"nida-onboard", "nida-tui", "nida-probe", "nida-validate", "nida-doctor"}:
             errors.append(f"нет лицензии crate {name}@{version}")
     slim = (ROOT / "scripts/slim-rootfs.sh").read_text(encoding="utf-8")
     if "usr/share/licenses/nida" not in slim:

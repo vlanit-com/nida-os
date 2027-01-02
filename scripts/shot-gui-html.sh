@@ -35,6 +35,7 @@ version)
 esac
 EOF
 chmod +x "$WORKDIR/bin/nida-probe"
+bash "$PROJECT_ROOT/scripts/mock-validate.sh" "$WORKDIR"
 
 # finish/progress fixtures for late screens
 mkdir -p /run/nida 2>/dev/null || mkdir -p "$WORKDIR/run"

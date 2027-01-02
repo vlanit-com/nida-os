@@ -56,6 +56,9 @@ ifaces) printf '%s\n' '{"interfaces":[{"name":"eth0","mac":"00:11:22:33:44:55"}]
 esac
 EOF
 chmod +x "$TMP/bin/nida-probe"
+# shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-probe.sh"
+bash "$ROOT/scripts/mock-validate.sh" "$TMP"
 # server uses INSTALLER_DIR/bin/nida-probe
 export INSTALLER_DIR="$TMP"
 export NIDA_GUI_STATIC="$TMP/gui/static"

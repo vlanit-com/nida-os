@@ -37,29 +37,18 @@ collect_from_autoinstall() {
     nida_lang_apply "$INSTALL_LANG"
     DIALOG_BACKTITLE="$(nida_msg dlg.backtitle "ver=$manifest_version")"
     TARGET_DISK="$(yaml_get "$AUTO_FILE" disk "")"
-    echo "$TARGET_DISK" | grep -q "^/dev/" || die "$(nida_msg die.auto_disk "disk=$TARGET_DISK")"
-    mapfile -t DISKS < <(list_candidate_disks)
-    [ "${#DISKS[@]}" -gt 0 ] || die "$(nida_msg die.auto_nodisk)"
-    known=0
-    for d in "${DISKS[@]}"; do [ "${d%%|*}" = "$TARGET_DISK" ] && known=1; done
-    [ "$known" -eq 1 ] || die "$(nida_msg die.auto_disk_list "disk=$TARGET_DISK")"
-    MIRROR_DISK=""
+    MIRROR_DISK="" MIRROR_REQUIRED=no
     mirror="$(yaml_get "$AUTO_FILE" mirror no | tr 'A-Z' 'a-z')"
     if [ "$mirror" = "yes" ] || [ "$mirror" = "true" ]; then
+        MIRROR_REQUIRED=yes
         MIRROR_DISK="$(yaml_get "$AUTO_FILE" mirror_disk "")"
         if [ -z "$MIRROR_DISK" ]; then
+            mapfile -t DISKS < <(list_candidate_disks)
             for d in "${DISKS[@]}"; do
                 [ "${d%%|*}" != "$TARGET_DISK" ] && { MIRROR_DISK="${d%%|*}"; break; }
             done
         fi
-        [ -n "$MIRROR_DISK" ] || die "$(nida_msg die.auto_mirror_missing)"
-        known=0
-        for d in "${DISKS[@]}"; do [ "${d%%|*}" = "$MIRROR_DISK" ] && known=1; done
-        [ "$known" -eq 1 ] || die "$(nida_msg die.auto_mirror_list "disk=$MIRROR_DISK")"
-        [ "$MIRROR_DISK" != "$TARGET_DISK" ] || die "$(nida_msg die.auto_mirror_same)"
-        disk_is_clean_target "$MIRROR_DISK" || die "$(nida_msg die.mounted "disk=$MIRROR_DISK")"
     fi
-    disk_is_clean_target "$TARGET_DISK" || die "$(nida_msg die.mounted "disk=$TARGET_DISK")"
     SYS_SIZE_PCT_OVERRIDE="$(yaml_get "$AUTO_FILE" system_size_pct "")"
     export SYS_SIZE_PCT_OVERRIDE
 
@@ -73,13 +62,10 @@ collect_from_autoinstall() {
     SYS_HOSTNAME="$(yaml_get "$AUTO_FILE" hostname nida-pbx)"
     ADMIN_USER="$(yaml_get "$AUTO_FILE" admin.user nida)"
     ADMIN_PASS="$(yaml_get "$AUTO_FILE" admin.password "")"
-    SSH_ENABLED="$(yaml_get "$AUTO_FILE" ssh.enabled yes | tr 'A-Z' 'a-z')"
-    case "$SSH_ENABLED" in yes|true) SSH_ENABLED="yes" ;; *) SSH_ENABLED="no" ;; esac
+    SSH_ENABLED="$(yaml_get "$AUTO_FILE" ssh.enabled yes)"
     TZ_NAME="$(yaml_get "$AUTO_FILE" timezone UTC)"
-    [ -n "$ADMIN_PASS" ] || die "$(nida_msg die.auto_pass)"
 
-    PORTAL_SKIP="$(yaml_get "$AUTO_FILE" portal.skip yes | tr 'A-Z' 'a-z')"
-    case "$PORTAL_SKIP" in no|false|0) PORTAL_SKIP="no" ;; *) PORTAL_SKIP="yes" ;; esac
+    PORTAL_SKIP="$(yaml_get "$AUTO_FILE" portal.skip yes)"
     PORTAL_URL="$(yaml_get "$AUTO_FILE" portal.url "")"
     [ -n "$PORTAL_URL" ] || PORTAL_URL="$(nida_portal_url_default)"
 
@@ -87,7 +73,7 @@ collect_from_autoinstall() {
     WG_ADDR="$(yaml_get "$AUTO_FILE" wireguard.address 10.66.66.1/24)"
     WG_PORT="$(yaml_get "$AUTO_FILE" wireguard.listen_port 51820)"
     WG_PEERS_FILE=""
-    if [ "$WG_ENABLED" = "yes" ] || [ "$WG_ENABLED" = "true" ]; then
+    if [ "$WG_ENABLED" = "yes" ] || [ "$WG_ENABLED" = "true" ] || [ "$WG_ENABLED" = "1" ]; then
         WG_ENABLED="yes"
         WG_PEERS_FILE="$(mktemp)"
         python3 - "$AUTO_FILE" > "$WG_PEERS_FILE" <<'PYEOF'
@@ -113,18 +99,24 @@ PYEOF
     AUTO_OVERWRITE="$(yaml_get "$AUTO_FILE" overwrite no | tr 'A-Z' 'a-z')"
     case "$AUTO_OVERWRITE" in yes|true) AUTO_OVERWRITE="yes" ;; *) AUTO_OVERWRITE="no" ;; esac
     export AUTO_OVERWRITE
-    confirm="$(yaml_get "$AUTO_FILE" confirm "")"
-    case "$confirm" in yes|Yes|YES|true|True|TRUE) : ;; *) die "$(nida_msg die.auto_confirm)" ;; esac
-    log "$(nida_msg log.auto_ok)"
+    INSTALL_CONFIRM="$(yaml_get "$AUTO_FILE" confirm "")"
 
     export TARGET_DISK MIRROR_DISK NET_IFACE NET_MODE NET_ADDR NET_GW NET_DNS
     export SYS_HOSTNAME ADMIN_USER ADMIN_PASS SSH_ENABLED TZ_NAME
     export WG_ENABLED WG_ADDR WG_PORT WG_PEERS_FILE
     export PORTAL_SKIP PORTAL_URL INSTALL_LANG
-    export PBX_NAME PBX_ADMIN_LOGIN PBX_ADMIN_PASS KERNEL_ARGS
+    export PBX_NAME PBX_ADMIN_LOGIN PBX_ADMIN_PASS KERNEL_ARGS INSTALL_CONFIRM
 }
 
 # ---------- dialog fallback (переходный) ----------
+# dialog_check <scope> — показать ошибку nida-validate и вернуть 1.
+dialog_check() {
+    local err
+    err="$(install_validate "$1")" && return 0
+    dialog --msgbox "$err" 10 72 || true
+    return 1
+}
+
 collect_from_dialog() {
     local lang_choice default_item
     default_item=1
@@ -140,7 +132,7 @@ collect_from_dialog() {
     DIALOG_BACKTITLE="$(nida_msg dlg.backtitle "ver=$manifest_version")"
     export DIALOG_BACKTITLE INSTALL_LANG
 
-    if [ "$HW_BOOT_MODE" != "UEFI" ]; then
+    if ! install_validate boot >/dev/null; then
         dialog --title "$(nida_msg dlg.uefi_title)" --msgbox \
             "$(nida_msg dlg.uefi_body "ver=$manifest_version" "mode=$HW_BOOT_MODE")" 10 60
         exit 1
@@ -168,7 +160,8 @@ $warn"
         choice="$(dialog --title "$(nida_msg dlg.disk_title)" --menu \
             "$(nida_msg dlg.disk_prompt)" \
             18 78 10 "${menu_items[@]}" --stdout)" || exit 1
-        TARGET_DISK="$(eval echo \$DISK_$choice)"
+        TARGET_DISK="$(eval echo \$DISK_$choice)" MIRROR_DISK=""
+        dialog_check disk || continue
         size_bytes="$(disk_size_bytes "$TARGET_DISK")"
         warn_gb="$(yaml_get "$PAYLOAD/build.yaml" installer.warn_disk_gb 64)"
         warn_bytes=$((warn_gb * 1024 * 1024 * 1024))
@@ -199,6 +192,7 @@ $(nida_msg dlg.continue)" 12 70 && break
                 "$(nida_msg dlg.mirror_pick)" \
                 14 70 8 "${items[@]}" --stdout)" || exit 1
             MIRROR_DISK="$(eval echo \$MDISK_$c)"
+            dialog_check disk || exit 1
             a_bytes="$(disk_size_bytes "$TARGET_DISK")"
             b_bytes="$(disk_size_bytes "$MIRROR_DISK")"
             min_disk_bytes=$(( a_bytes < b_bytes ? a_bytes : b_bytes ))
@@ -247,15 +241,13 @@ $(nida_msg dlg.continue)" 13 70 || exit 1
     ADMIN_USER="$(dialog --title "$(nida_msg dlg.admin_title)" --inputbox "$(nida_msg dlg.admin_user)" 8 60 "nida" --stdout)" || exit 1
     while :; do
         ADMIN_PASS="$(dialog --title "$(nida_msg dlg.pass_title)" --passwordbox "$(nida_msg dlg.pass)" 8 60 --stdout)" || exit 1
-        [ "${#ADMIN_PASS}" -ge 8 ] && break
-        dialog --msgbox "$(nida_msg sys.pass_short)" 7 50
+        dialog_check password && break
     done
     c="$(dialog --title "SSH" --menu "$(nida_msg dlg.ssh)" 9 60 3 1 "$(nida_msg sys.ssh_on)" 2 "$(nida_msg sys.ssh_off)" --stdout)" || exit 1
     [ "$c" = "2" ] && SSH_ENABLED="no"
     while :; do
         TZ_NAME="$(dialog --title "$(nida_msg dlg.tz_title)" --inputbox "$(nida_msg dlg.tz)" 8 60 "Asia/Dubai" --stdout)" || exit 1
-        [ -f "/usr/share/zoneinfo/$TZ_NAME" ] && break
-        dialog --msgbox "$(nida_msg sys.tz_unknown "tz=$TZ_NAME")" 7 60
+        dialog_check timezone && break
     done
 
     PBX_NAME="Nida-OS" PBX_ADMIN_LOGIN="admin" PBX_ADMIN_PASS=""
@@ -266,13 +258,13 @@ $(nida_msg dlg.continue)" 13 70 || exit 1
         10 64 3 1 "$(nida_msg wg.on)" 2 "$(nida_msg wg.off)" --stdout)" || exit 1
     if [ "$c" = "1" ]; then
         WG_ENABLED="yes"
-        WG_ADDR="$(dialog --title "WireGuard" --inputbox "$(nida_msg dlg.wg_addr)" \
-            8 60 "10.66.66.1/24" --stdout)" || exit 1
-        WG_PORT="$(dialog --title "WireGuard" --inputbox "$(nida_msg dlg.wg_port)" \
-            8 60 "51820" --stdout)" || exit 1
-        case "$WG_PORT" in
-            ''|*[!0-9]*) dialog --msgbox "$(nida_msg wg.port_bad)" 7 50; exit 1 ;;
-        esac
+        while :; do
+            WG_ADDR="$(dialog --title "WireGuard" --inputbox "$(nida_msg dlg.wg_addr)" \
+                8 60 "$WG_ADDR" --stdout)" || exit 1
+            WG_PORT="$(dialog --title "WireGuard" --inputbox "$(nida_msg dlg.wg_port)" \
+                8 60 "$WG_PORT" --stdout)" || exit 1
+            dialog_check wireguard && break
+        done
     else
         WG_ENABLED="no"
     fi
@@ -324,12 +316,12 @@ $summary"
 
 $(nida_msg dlg.confirm_start)" 28 76 || exit 1
 
-    KERNEL_ARGS=""
+    KERNEL_ARGS="" INSTALL_CONFIRM=yes
     export TARGET_DISK MIRROR_DISK NET_IFACE NET_MODE NET_ADDR NET_GW NET_DNS
     export SYS_HOSTNAME ADMIN_USER ADMIN_PASS SSH_ENABLED TZ_NAME
     export WG_ENABLED WG_ADDR WG_PORT WG_PEERS_FILE
     export PORTAL_SKIP PORTAL_URL INSTALL_LANG
-    export PBX_NAME PBX_ADMIN_LOGIN PBX_ADMIN_PASS KERNEL_ARGS
+    export PBX_NAME PBX_ADMIN_LOGIN PBX_ADMIN_PASS KERNEL_ARGS INSTALL_CONFIRM
 }
 
 # ---------- сбор параметров ----------
@@ -360,7 +352,9 @@ fi
 export UI_FRONTEND="${UI_FRONTEND:-dialog}"
 nida_lang_apply "${INSTALL_LANG:-en}"
 # Dialog и autoinstall не пишут JSON сами — тот же контракт, что GUI/TUI.
+# Повторное чтение приводит все пути к одним значениям по умолчанию.
 config_json_save /run/nida/install-config.json
+config_json_load /run/nida/install-config.json
 
 mirror_note=""
 [ -n "${MIRROR_DISK:-}" ] && mirror_note="$(nida_msg log.mirror "disk=$MIRROR_DISK")"
@@ -368,6 +362,7 @@ log "$(nida_msg log.target "disk=$TARGET_DISK" "mirror=$mirror_note")"
 log "$(nida_msg log.net "iface=$NET_IFACE" "mode=$NET_MODE" "ui=$UI_MODE")"
 install_ensure_pbx_password
 install_validate_preflight
+[ -z "$AUTOMODE" ] || log "$(nida_msg log.auto_ok)"
 apply_live_network "$NET_IFACE" "$NET_MODE" "$NET_ADDR" "$NET_GW" "$NET_DNS"
 case "$UI_MODE" in
     json) export PROGRESS_UI=json ;;
