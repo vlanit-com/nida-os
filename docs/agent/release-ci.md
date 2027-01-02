@@ -78,3 +78,4 @@ CHANGELOG — через stop-slop: факты, без штампов («поч�
 вместе с фиксом; открытые пункты — в notes релиза.
 План выезда: `docs/specs/field-visit-plan.md`.
 Бланк отметок на объекте: `docs/hardware-checklist.md`.
+Приёмка сборки к проду: `docs/prod-readiness-checklist.md`.

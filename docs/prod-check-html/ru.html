@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Проверка установленной Nida OS перед продом</title>
+  <link rel="stylesheet" href="app.css?v=9">
+</head>
+<body>
+  <div class="progress" aria-hidden="true"><span></span></div>
+  <header class="top">
+    <a href="index.html"><img src="assets/nida-wordmark-on-dark.svg" alt="Nida"></a>
+    <div class="top-actions">
+      <a class="lang" href="ru.html" aria-current="page">RU</a>
+      <a class="lang" href="en.html">EN</a>
+      <a class="ghost" href="https://github.com/vlanit-com/nida-os/wiki/Prod-Readiness-Check">В wiki</a>
+    </div>
+  </header>
+  <section class="hero">
+    <div class="hero-inner">
+      <h1>Проверить бокс до выхода в прод</h1>
+      <p>Скрипт снимает службы, диски, безопасность и портал на установленной Nida OS и пишет отчёт в --out. Пакеты он не ставит. Установщик и загрузка с live USB в эту проверку не входят.</p>
+      <div class="hero-meta"><span class="chip">Nida OS 1.4.13</span><span class="chip">Debian 13 и Alpine 3.25</span><span class="chip">UI по умолчанию на английском</span></div>
+    </div>
+  </section>
+  <div class="layout">
+    <nav class="rail" aria-label="steps"><a href="#s1">1. Скачать</a><a href="#s2">2. Каталог --out</a><a href="#s3">3. auto</a><a href="#s4">4. Ручные тесты</a><a href="#s5">5. Вердикт</a><a href="#s6">6. Сценарии</a><a href="#fail">Если не проходит</a><a href="#ref">Справка</a></nav>
+    <main>
+      <p class="note">Команды сверены со скриптом. На живом боксе эту последовательность при подготовке страницы не прогоняли. Powercut, OTA и rollback сначала делайте на тестовом боксе. Пакеты на проверяемом боксе не ставьте.</p>
+      
+<section class="step" id="s1">
+  <h2><span class="num">1</span>Скачайте скрипт и сверьте сумму</h2>
+  <p>Файл: <a href="https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh">prod-readiness-check.sh</a>. На ноутбуке с сетью:</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>curl -fsSL https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh -o prod-readiness-check.sh
+echo "b678e97d28c1328a474bfa911f5b1a1af2345c48ce1f86e20bf863c51e6aa244  prod-readiness-check.sh" | sha256sum -c</pre></div>
+  <p>Вторая команда должна напечатать <code>prod-readiness-check.sh: OK</code>. Если сумма не совпала, не копируйте файл на бокс. Скачайте заново.</p>
+  <figure class="shot"><img src="assets/ru/01-download-and-hash.png" alt="Скачивание скрипта и сверка SHA256"><figcaption>Прогон на ноутбуке. После sha256sum -c нужна строка prod-readiness-check.sh: OK.</figcaption></figure>
+  <p>Скопируйте проверенный файл на бокс. Подставьте логин и адрес в виде <code>USER@IP</code>, например <code>admin@192.168.1.10</code>.</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>scp prod-readiness-check.sh USER@IP:/tmp/</pre></div>
+</section>
+
+<section class="step" id="s2">
+  <h2><span class="num">2</span>Выберите каталог --out</h2>
+  <p>Все субкоманды пишут в один каталог. По умолчанию это <code>./prod-readiness</code>. Для приёмки указывайте один и тот же путь во всех запусках.</p>
+  <p>Для короткой базовой проверки без перезагрузок достаточно каталога на боксе:</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>--out /tmp/prod-check</pre></div>
+  <p>Если дальше будут <code>powercut</code>, <code>mirror</code>, <code>portal</code> или <code>rollback</code>, сразу пишите <code>--out</code> на смонтированную USB. <code>nida-rollback</code> откатывает корневой subvolume: файлы в <code>/tmp</code> и <code>/home</code>, появившиеся после снапшота, пропадут. <code>rollback</code> не запустится, если <code>--out</code> лежит на корневой ФС, в <code>/var/log</code>, внутри <code>/var/spool/mikopbx</code> или на tmpfs.</p>
+  <p>Раздел сверьте по <code>lsblk</code>.</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo mkdir -p /mnt/usb-bak
+sudo mount /dev/sdX1 /mnt/usb-bak</pre></div>
+  <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>--out /mnt/usb-bak/prod-check</pre></div>
+  <p>Если путь начинается с <code>/mnt/</code> или <code>/media/</code>, скрипт проверяет, что USB смонтирована. Иначе он завершается с кодом <code>3</code> и отчёт на корневой диск не пишет.</p>
+  <figure class="shot"><img src="assets/ru/05-out-on-usb.png" alt="Каталог --out на USB"><figcaption>Точка монтирования USB и путь --out внутри неё.</figcaption></figure>
+  <p>До первого <code>powercut</code> прогоните <code>auto</code> в тот же <code>--out</code>. Когда <code>auto</code> находит raid1, он создаёт <code>mirror.expected</code>.</p>
+</section>
+
+<section class="step" id="s3">
+  <h2><span class="num">3</span>Запустите автопроверки</h2>
+  <p>Нужны SSH с <code>sudo</code> и терминал <code>ssh -t</code>. Без <code>sudo</code> скрипт печатает, что субкоманда <code>auto</code> требует root, и выходит с кодом <code>1</code>.</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --out /tmp/prod-check'</pre></div>
+  <p>Для бокса с зеркалом добавьте <code>--expect-mirror</code>. Без raid1 тогда будет <code>FAIL</code> строки <code>mirror.layout</code>. Деградированное зеркало, например без одного диска, даёт <code>FAIL</code> и без флага. На однодисковом боксе без этого флага и без файла <code>mirror.expected</code> строка получает <code>SKIP</code>.</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --expect-mirror --out /tmp/prod-check'</pre></div>
+  <p><code>auto</code> конфигурацию ОС не меняет. Три ручных теста остаются <code>PENDING</code>, пока вы их не отметите. Код <code>1</code> ставится только при <code>FAIL</code>. Без TPM 2.0 строка <code>portal.tpm</code> получает <code>SKIP</code>. <code>FAIL</code> ставится, если TPM 2.0 есть, но непригоден, или <code>/etc/nida/tpm.json</code> не читается.</p>
+  <figure class="shot"><img src="assets/ru/02-auto-run.png" alt="Прогон auto"><figcaption>Пример вывода. Это не снимок живого бокса. Нужны статусы и строка Вердикт.</figcaption></figure>
+  <p>Если удобнее ответить в терминале сразу после <code>auto</code>, добавьте <code>--interactive</code>.</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --interactive --out /tmp/prod-check'</pre></div>
+</section>
+
+<section class="step" id="s4">
+  <h2><span class="num">4</span>Закройте три ручных теста</h2>
+  <p>Звонки и вход по SSH скрипт не выполняет.</p>
+  <p><strong>voice.test-call.</strong> Два внутренних номера, например 101 и 102. Голос в обе стороны, запись в CDR.</p>
+  <p><strong>voice.aes-gcm-call.</strong> AES-GCM первым в SRTP. Нужен двусторонний звук. На этом звонке не должно быть <code>Could not set SRTP policies</code>. Если звука нет, отметьте <code>нет</code>.</p>
+  <p><strong>sec.ssh-login.</strong> Вход с ноутбука под обычным пользователем. Root по SSH уже проверяет <code>auto</code>.</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru mark voice.test-call ок "звонок 101-102, голос в обе стороны, запись в CDR" --out /tmp/prod-check'
+ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru mark voice.aes-gcm-call ок "AES-GCM первым, голос в обе стороны" --out /tmp/prod-check'
+ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru mark sec.ssh-login ок "вход с ноутбука прошёл" --out /tmp/prod-check'</pre></div>
+  <figure class="shot"><img src="assets/ru/04-mark-manual.png" alt="Отметка ручных тестов"><figcaption>У voice.test-call, voice.aes-gcm-call и sec.ssh-login должен быть OK.</figcaption></figure>
+  <p>Вместо <code>ок</code> допустимы <code>нет</code> или <code>пропуск</code>. После отметок скачайте каталог отчёта:</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>scp -r USER@IP:/tmp/prod-check ./prod-check-отчёт</pre></div>
+</section>
+
+<section class="step" id="s5">
+  <h2><span class="num">5</span>Прочитайте отчёт и примите решение</h2>
+  <p>Откройте <code>report.md</code>. В начале файла стоит вердикт по уже выполненным проверкам. Та же сводка лежит в <code>report.json</code>.</p>
+  <figure class="shot"><img src="assets/ru/03-report-verdict.png" alt="Вердикт в report.md"><figcaption>Вердикт и список сценариев, которые ещё не запускались.</figcaption></figure>
+  <div class="verdicts">
+    <div class="verdict fail"><strong>ПРОВАЛ: есть FAIL (...)</strong>Бокс к проду не принимайте. Не закрывайте ошибку через <code>mark ок</code>.</div>
+    <div class="verdict pend"><strong>ТРЕБУЕТСЯ ПОДТВЕРЖДЕНИЕ ручных тестов (...)</strong>Вернитесь к шагу 4.</div>
+    <div class="verdict pend"><strong>ЕСТЬ НЕЗАВЕРШЁННЫЕ тесты (...) — FAIL нет</strong>Доведите soak, OTA, powercut или явно исключите сценарий из решения.</div>
+    <div class="verdict ok"><strong>Все выполненные проверки на установленной ОС пройдены</strong>Откройте список незапущенных сценариев. Этот вердикт не закрывает soak и откат, если их не запускали.</div>
+  </div>
+  <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru report --out /tmp/prod-check'</pre></div>
+</section>
+
+<section class="step" id="s6">
+  <h2><span class="num">6</span>Дополнительные сценарии</h2>
+  <p>Во всех командах указывайте тот же <code>--out</code>. Кроме <code>mark</code>, <code>soak-eval</code> и <code>report</code>, субкоманды требуют root. Перед запуском <code>nida-doctor</code> субкоманды <code>powercut</code>, <code>ota</code>, <code>post-rollback</code> и <code>restore-data</code> до 5 минут ждут, пока ответит веб-АТС и закончит работу <code>nida-atc-password-heal</code>. На 1.4.13 heal не перезапускается вслед за АТС, и права на базу АТС остаются открытыми. Тогда <code>ota</code>, <code>backup</code> и <code>restore-data</code> сами перезапускают heal и пишут <code>WARN</code> в <code>svc.heal-rerun</code>.</p>
+  <details class="block">
+    <summary>Звонки через оператора</summary>
+    <div class="inner">
+      <p>Настройте транк оператора. Позвоните с внешнего телефона на номер АТС и обратно. В обоих звонках нужен голос в обе стороны. Если транка нет, поставьте <code>пропуск</code> с причиной.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru mark voice.trunk-in ок "голос в обе стороны" --out /mnt/usb-bak/prod-check
+sudo bash /tmp/prod-readiness-check.sh --lang ru mark voice.trunk-out ок "голос в обе стороны" --out /mnt/usb-bak/prod-check</pre></div>
+    </div>
+  </details>
+  <details class="block">
+    <summary>Извлечение дисков зеркала (mirror)</summary>
+    <div class="inner">
+      <p>Вынимайте и возвращайте диски только при выключенном боксе. Запускайте одну команду на каждом шаге: до начала, после загрузки без первого диска и после его возврата. Затем повторите для второго диска.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru mirror --out /mnt/usb-bak/prod-check</pre></div>
+      <p>Звонок без диска отметьте через <code>mark mirror.disk1-call ок</code> и <code>mark mirror.disk2-call ок</code>. Пока идёт синхронизация, повторяйте <code>mirror</code>. Не запускайте <code>auto</code>, пока диск вынут. Итог в строке <code>mirror.summary</code>.</p>
+    </div>
+  </details>
+  <details class="block">
+    <summary>Подключение портала (portal)</summary>
+    <div class="inner">
+      <p>Нужен TPM 2.0. Получите код командой <code>sudo nida-onboard connect</code>, откройте на портале <code>/add</code> и нажмите «Подключить». Запустите <code>portal</code>, перезагрузите бокс и запустите снова. Скрипт до 5 минут ждёт туннель <code>wg-box</code>.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru portal --out /mnt/usb-bak/prod-check</pre></div>
+    </div>
+  </details>
+  <details class="block" open>
+    <summary>Отключение питания (powercut)</summary>
+    <div class="inner">
+      <p>Между циклами выдёргивайте питание. Скрипт питание не снимает. Повторный запуск без перезагрузки цикл не засчитывает. Если цикл дал FAIL, остановите серию.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru powercut --out /mnt/usb-bak/prod-check</pre></div>
+      <p>По умолчанию 10 циклов. <code>--cycles</code> достаточно указать один раз: дальше скрипт берёт сохранённое число. На цикле 1, на середине и в конце скрипт спрашивает вход в веб прежним паролем. Отвечайте <code>ок</code> или <code>нет</code>. На непонятный ответ скрипт спрашивает снова. Без терминала цикл остаётся неподтверждённым. Такой цикл можно подтвердить позже командой <code>mark powercut.c001 ок</code>: скрипт пересчитает <code>powercut.summary</code>. Для цикла <code>mark</code> принимает только <code>ок</code> или <code>нет</code> и только пока в нём <code>web_ok=PENDING</code>. Уже проваленный цикл остаётся <code>FAIL</code>.</p>
+    </div>
+  </details>
+  <details class="block">
+    <summary>Обновление и откат АТС</summary>
+    <div class="inner">
+      <p>Нужен подписанный пакет и файл <code>.asc</code>. Не запускайте <code>ota</code> на боевой площадке без согласованного простоя.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru ota /mnt/ota-usb/nida-update-ПАКЕТ.tar --out /mnt/usb-bak/prod-check</pre></div>
+      <p>Сначала проверяется отказ битой подписи со строкой <code>GPG-подпись пакета НЕВЕРНА</code>, затем штатный <code>nida-update</code>. После сводки пакета введите <code>YES</code> и нажмите Enter: приглашение <code>nida-update</code> не показывает. Любой другой ответ отменяет обновление с кодом <code>3</code>, строка <code>ota.apply</code> не записывается. Без терминала добавьте <code>--yes</code>. Эта проверка идёт из временной копии <code>nida-update</code> и не пишет в <code>/var/log/nida-update.log</code>. Новое обновление удаляет результаты прошлого отката.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru mark ota.post-update-call ок "голос в обе стороны, образ новый" --out /mnt/usb-bak/prod-check</pre></div>
+      <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru rollback pre-update --out /mnt/usb-bak/prod-check</pre></div>
+      <p>Скрипт берёт последний снапшот <code>pre-update</code> и проверяет все четыре его части. Если чего-то нет, откат не начинается. <code>rollback</code> не запустится, если <code>--out</code> лежит на корневой ФС, в <code>/var/log</code>, внутри <code>/var/spool/mikopbx</code> или на tmpfs. <code>post-rollback</code> работает только после <code>rollback</code> с тем же <code>--out</code> и перезагрузки. Иначе он выходит с кодом <code>1</code> и ничего не записывает. Если новый подтом <code>@.rolled-back-*</code> не появился, откат не состоялся и <code>ota.rollback-auto</code> получает <code>FAIL</code>.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru post-rollback --out /mnt/usb-bak/prod-check</pre></div>
+      <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru mark ota.rollback ок "голос есть, прежняя конфигурация на месте" --out /mnt/usb-bak/prod-check</pre></div>
+      <p>После отката закрывайте именно <code>mark ota.rollback</code>. Отметка <code>ota.rollback-call</code> эту строку не закрывает.</p>
+    </div>
+  </details>
+  <details class="block">
+    <summary>Бэкап и восстановление данных</summary>
+    <div class="inner">
+      <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru backup /mnt/usb-bak --out /mnt/usb-bak/prod-check</pre></div>
+      <p>В <code>SHA256SUMS</code> должны быть суммы и <code>data.tar.zst</code>, и <code>system-etc.tar.zst</code>. Пути временного каталога, которые пишет туда <code>nida-backup</code>, скрипт отбрасывает.</p>
+      <p><code>restore-data</code> принимает каталог бэкапа. Имя выглядит как <code>nida-backup-HOST-ДАТА.tar.zst</code>: это папка, внутри лежит <code>data.tar.zst</code>. Команда распаковывает только данные АТС. Текущие номера, история и настройки, которых нет в бэкапе, пропадут. Для продолжения введите <code>RESTORE</code>.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru restore-data /mnt/usb-bak/nida-backup-HOST-ДАТА.tar.zst --out /mnt/usb-bak/prod-check</pre></div>
+      <p>Имя каталога возьмите из вывода <code>backup</code> или из <code>last-backup-dir.txt</code> в <code>--out</code>. Если после восстановления <code>nida-doctor</code> находит ошибку, <code>backup.restore</code> получает <code>FAIL</code>.</p>
+    </div>
+  </details>
+  <details class="block">
+    <summary>Длительный прогон soak</summary>
+    <div class="inner">
+      <p>По умолчанию 72 часа с интервалом 600 секунд. Нагрузку звонками создаёте вы. <code>soak</code> сразу при старте ставит <code>soak.run</code> в <code>PENDING</code>. Рестарты учитываются и после сброса счётчика, например при перезагрузке.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo nohup bash /tmp/prod-readiness-check.sh --lang ru soak --hours 72 --interval 600 --out /mnt/usb-bak/prod-check &gt; /mnt/usb-bak/prod-check/soak-run.log 2&gt;&amp;1 &amp;</pre></div>
+      <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru soak-eval --out /mnt/usb-bak/prod-check</pre></div>
+    </div>
+  </details>
+</section>
+
+<section class="step" id="fail">
+  <h2>Если команда не проходит</h2>
+  <table>
+    <thead><tr><th>Что видите</th><th>Что сделать</th></tr></thead>
+    <tbody>
+      <tr><td><code>sha256sum</code> не дал OK</td><td>Скачайте скрипт заново и снова сверьте сумму.</td></tr>
+      <tr><td>субкоманда требует root</td><td>Запустите через <code>sudo</code>.</td></tr>
+      <tr><td>USB не смонтирована</td><td>Смонтируйте USB в ту же точку и повторите команду.</td></tr>
+      <tr><td>mark: статус должен быть ok, no, skip, ок, нет или пропуск</td><td>Передайте один из этих статусов.</td></tr>
+      <tr><td>ota: нет файла подписи</td><td>Положите <code>.asc</code> рядом с пакетом.</td></tr>
+      <tr><td>нужен терминал</td><td>Запустите <code>ssh -t</code> или добавьте <code>--yes</code>.</td></tr>
+      <tr><td>rollback: каталог пропадёт при откате</td><td>Скопируйте <code>--out</code> на смонтированную USB и повторите команду.</td></tr>
+      <tr><td>post-rollback: нет записанного отката</td><td>Укажите тот же <code>--out</code>, что и для <code>rollback</code>.</td></tr>
+      <tr><td>restore-data: каталог бэкапа невалиден</td><td>Укажите каталог после успешного <code>backup</code>, не отдельный файл.</td></tr>
+      <tr><td>Отменено</td><td>Введите <code>RESTORE</code> целиком или передайте <code>--yes</code>.</td></tr>
+      <tr><td>Вердикт ТРЕБУЕТСЯ ПОДТВЕРЖДЕНИЕ</td><td>Выполните звонки и вход по SSH, затем <code>mark</code>.</td></tr>
+      <tr><td>Вердикт ПРОВАЛ: есть FAIL</td><td>Откройте ID в скобках. Не закрывайте пункт через <code>mark ок</code>.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="step" id="ref">
+  <h2>Справка</h2>
+  <p>На боксе: <code>bash prod-readiness-check.sh --lang ru --help</code>. Без субкоманды скрипт выполняет <code>auto</code>.</p>
+  <table>
+    <thead><tr><th>Субкоманда</th><th>Root</th><th>Что остаётся человеку</th></tr></thead>
+    <tbody>
+      <tr><td><code>auto</code></td><td>да</td><td>Закрыть три ручных теста</td></tr>
+      <tr><td><code>mark</code></td><td>нет</td><td>Сначала выполнить само действие</td></tr>
+      <tr><td><code>mirror</code></td><td>да</td><td>Вынимать и возвращать диски, звонить</td></tr>
+      <tr><td><code>portal</code></td><td>да</td><td>Подтвердить код на портале, перезагрузить бокс</td></tr>
+      <tr><td><code>powercut</code></td><td>да</td><td>Выдернуть питание между циклами</td></tr>
+      <tr><td><code>ota</code> / <code>rollback</code></td><td>да</td><td>Звонок после обновления и после отката</td></tr>
+      <tr><td><code>backup</code> / <code>restore-data</code></td><td>да</td><td>Смонтировать USB, проверить веб</td></tr>
+      <tr><td><code>soak</code></td><td>да</td><td>Нагрузка звонками</td></tr>
+      <tr><td><code>report</code></td><td>нет</td><td>Только читает отчёт</td></tr>
+    </tbody>
+  </table>
+</section>
+
+    </main>
+  </div>
+  <p class="footer">Nida OS · https://github.com/vlanit-com/nida-os · SHA256 b678e97d28c1328a474bfa911f5b1a1af2345c48ce1f86e20bf863c51e6aa244</p>
+  <script src="app.js?v=9"></script>
+</body>
+</html>

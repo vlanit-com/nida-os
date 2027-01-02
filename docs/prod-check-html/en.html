@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Check an installed Nida OS box before production</title>
+  <link rel="stylesheet" href="app.css?v=9">
+</head>
+<body>
+  <div class="progress" aria-hidden="true"><span></span></div>
+  <header class="top">
+    <a href="index.html"><img src="assets/nida-wordmark-on-dark.svg" alt="Nida"></a>
+    <div class="top-actions">
+      <a class="lang" href="ru.html">RU</a>
+      <a class="lang" href="en.html" aria-current="page">EN</a>
+      <a class="ghost" href="https://github.com/vlanit-com/nida-os/wiki/Prod-Readiness-Check-EN">Wiki</a>
+    </div>
+  </header>
+  <section class="hero">
+    <div class="hero-inner">
+      <h1>Check the box before production</h1>
+      <p>The script records services, disks, security, and the portal on an installed Nida OS box and writes the report to --out. It installs no packages. The installer and a live USB boot are outside this check.</p>
+      <div class="hero-meta"><span class="chip">Nida OS 1.4.13</span><span class="chip">Debian 13 and Alpine 3.25</span><span class="chip">UI defaults to English</span></div>
+    </div>
+  </section>
+  <div class="layout">
+    <nav class="rail" aria-label="steps"><a href="#s1">1. Download</a><a href="#s2">2. --out directory</a><a href="#s3">3. auto</a><a href="#s4">4. Manual tests</a><a href="#s5">5. Verdict</a><a href="#s6">6. Scenarios</a><a href="#fail">If a command fails</a><a href="#ref">Reference</a></nav>
+    <main>
+      <p class="note">Commands match the script. This sequence was not run on a live box while the page was written. Run powercut, OTA, and rollback on a test box first. Do not install packages on the box under test.</p>
+      
+<section class="step" id="s1">
+  <h2><span class="num">1</span>Download the script and check the hash</h2>
+  <p>File: <a href="https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh">prod-readiness-check.sh</a>. On a laptop with network access:</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>curl -fsSL https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh -o prod-readiness-check.sh
+echo "b678e97d28c1328a474bfa911f5b1a1af2345c48ce1f86e20bf863c51e6aa244  prod-readiness-check.sh" | sha256sum -c</pre></div>
+  <p>The second command must print <code>prod-readiness-check.sh: OK</code>. If the hash does not match, do not copy the file to the box. Download it again.</p>
+  <figure class="shot"><img src="assets/en/01-download-and-hash.png" alt="Download and SHA256 check"><figcaption>Laptop run. After sha256sum -c the line should read prod-readiness-check.sh: OK.</figcaption></figure>
+  <p>Copy the verified file to the box. Use <code>USER@IP</code>, for example <code>admin@192.168.1.10</code>.</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>scp prod-readiness-check.sh USER@IP:/tmp/</pre></div>
+</section>
+
+<section class="step" id="s2">
+  <h2><span class="num">2</span>Choose the --out directory</h2>
+  <p>Every subcommand writes to one directory. The default is <code>./prod-readiness</code>. Use the same path on every run.</p>
+  <p>For a short baseline check with no reboots, a directory on the box is enough:</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>--out /tmp/prod-check</pre></div>
+  <p>If you will run <code>powercut</code>, <code>mirror</code>, <code>portal</code>, or <code>rollback</code>, put <code>--out</code> on a mounted USB. <code>nida-rollback</code> rolls back the root subvolume. Files that appeared in <code>/tmp</code> and <code>/home</code> after the snapshot disappear. <code>rollback</code> refuses to start if <code>--out</code> is on the root filesystem, in <code>/var/log</code>, under <code>/var/spool/mikopbx</code>, or on tmpfs.</p>
+  <p>Check the partition with <code>lsblk</code>.</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo mkdir -p /mnt/usb-bak
+sudo mount /dev/sdX1 /mnt/usb-bak</pre></div>
+  <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>--out /mnt/usb-bak/prod-check</pre></div>
+  <p>If the path starts with <code>/mnt/</code> or <code>/media/</code>, the script checks that the USB is mounted. Otherwise it exits with code <code>3</code> and does not write the report to the root disk.</p>
+  <figure class="shot"><img src="assets/en/05-out-on-usb.png" alt="--out on USB"><figcaption>USB mount point, with --out inside that path.</figcaption></figure>
+  <p>Run <code>auto</code> into the same <code>--out</code> before the first <code>powercut</code>. When <code>auto</code> finds raid1, it creates <code>mirror.expected</code>.</p>
+</section>
+
+<section class="step" id="s3">
+  <h2><span class="num">3</span>Run the automatic checks</h2>
+  <p>You need SSH with <code>sudo</code> and a terminal (<code>ssh -t</code>). Without <code>sudo</code> the script prints that <code>auto</code> requires root and exits with code <code>1</code>.</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --out /tmp/prod-check'</pre></div>
+  <p>On a mirrored box, add <code>--expect-mirror</code>. Missing raid1 then gives <code>FAIL</code> on <code>mirror.layout</code>. A degraded mirror, for example with one disk missing, gives <code>FAIL</code> even without the flag. On a single-disk box without that flag and without <code>mirror.expected</code>, the row gets <code>SKIP</code>.</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --expect-mirror --out /tmp/prod-check'</pre></div>
+  <p><code>auto</code> does not change OS configuration. The three manual tests stay <code>PENDING</code> until you mark them. Exit code <code>1</code> is set only on <code>FAIL</code>. Without TPM 2.0, <code>portal.tpm</code> gets <code>SKIP</code>. It gets <code>FAIL</code> if TPM 2.0 is present but unusable or <code>/etc/nida/tpm.json</code> cannot be read.</p>
+  <figure class="shot"><img src="assets/en/02-auto-run.png" alt="auto run"><figcaption>Sample output. This is not a live-box capture. Statuses and the Verdict line.</figcaption></figure>
+  <p>To answer in the terminal right after <code>auto</code>, add <code>--interactive</code>.</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --interactive --out /tmp/prod-check'</pre></div>
+</section>
+
+<section class="step" id="s4">
+  <h2><span class="num">4</span>Close the three manual tests</h2>
+  <p>The script does not place calls and does not log in over SSH.</p>
+  <p><strong>voice.test-call.</strong> Two internal numbers, for example 101 and 102. Two-way audio and a CDR row.</p>
+  <p><strong>voice.aes-gcm-call.</strong> AES-GCM first in SRTP. You need two-way audio. This call must not produce <code>Could not set SRTP policies</code>. If there is no audio, mark <code>no</code>.</p>
+  <p><strong>sec.ssh-login.</strong> Log in from the laptop as a normal user. Root SSH is already checked by <code>auto</code>.</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh mark voice.test-call ok "call 101-102, two-way audio, CDR row" --out /tmp/prod-check'
+ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh mark voice.aes-gcm-call ok "AES-GCM first, two-way audio" --out /tmp/prod-check'
+ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh mark sec.ssh-login ok "login from the laptop succeeded" --out /tmp/prod-check'</pre></div>
+  <figure class="shot"><img src="assets/en/04-mark-manual.png" alt="Mark manual tests"><figcaption>voice.test-call, voice.aes-gcm-call, and sec.ssh-login should be OK.</figcaption></figure>
+  <p>Instead of <code>ok</code> you can pass <code>no</code> or <code>skip</code>. Russian <code>ок</code>, <code>нет</code>, and <code>пропуск</code> are also accepted. Then download the report directory:</p>
+  <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>scp -r USER@IP:/tmp/prod-check ./prod-check-report</pre></div>
+</section>
+
+<section class="step" id="s5">
+  <h2><span class="num">5</span>Read the report and decide</h2>
+  <p>Open <code>report.md</code>. The top of the file is the verdict for checks that already ran. The same summary is in <code>report.json</code>.</p>
+  <figure class="shot"><img src="assets/en/03-report-verdict.png" alt="Verdict in report.md"><figcaption>The verdict and the scenarios that have not been run yet.</figcaption></figure>
+  <div class="verdicts">
+    <div class="verdict fail"><strong>FAIL: checks failed (...)</strong>Do not accept the box. Do not close the failed item with <code>mark ok</code>.</div>
+    <div class="verdict pend"><strong>MANUAL TESTS NEED CONFIRMATION (...)</strong>Return to step 4.</div>
+    <div class="verdict pend"><strong>UNFINISHED TESTS (...); no FAIL</strong>Finish soak, OTA, or powercut, or record that the scenario is outside this decision.</div>
+    <div class="verdict ok"><strong>All executed checks on the installed OS passed</strong>Open the list of scenarios that were not run. This verdict does not close soak or rollback if they were not run.</div>
+  </div>
+  <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh report --out /tmp/prod-check'</pre></div>
+</section>
+
+<section class="step" id="s6">
+  <h2><span class="num">6</span>Extra scenarios</h2>
+  <p>Pass the same <code>--out</code> in every command. Except for <code>mark</code>, <code>soak-eval</code>, and <code>report</code>, these subcommands require root. Before running <code>nida-doctor</code>, the <code>powercut</code>, <code>ota</code>, <code>post-rollback</code>, and <code>restore-data</code> subcommands wait up to 5 minutes for the PBX web UI and for <code>nida-atc-password-heal</code> to finish. On 1.4.13, heal does not rerun after a PBX restart, and PBX database permissions stay open. In that case <code>ota</code>, <code>backup</code>, and <code>restore-data</code> restart heal themselves and record <code>WARN</code> in <code>svc.heal-rerun</code>.</p>
+  <details class="block">
+    <summary>Calls through the carrier</summary>
+    <div class="inner">
+      <p>Set up the carrier trunk. Call the PBX number from an external phone and call back. Both calls need two-way audio. If there is no trunk, mark <code>skip</code> with a reason.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh mark voice.trunk-in ok "two-way audio" --out /mnt/usb-bak/prod-check
+sudo bash /tmp/prod-readiness-check.sh mark voice.trunk-out ok "two-way audio" --out /mnt/usb-bak/prod-check</pre></div>
+    </div>
+  </details>
+  <details class="block">
+    <summary>Removing mirror disks (mirror)</summary>
+    <div class="inner">
+      <p>Remove and return disks only when the box is shut down. Run the same command at each step: before you start, after booting without the first disk, and after returning it. Then repeat for the second disk.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh mirror --out /mnt/usb-bak/prod-check</pre></div>
+      <p>Mark the calls with <code>mark mirror.disk1-call ok</code> and <code>mark mirror.disk2-call ok</code>. Repeat <code>mirror</code> while syncing. Do not run <code>auto</code> while a disk is out. The result is in <code>mirror.summary</code>.</p>
+    </div>
+  </details>
+  <details class="block">
+    <summary>Portal connection (portal)</summary>
+    <div class="inner">
+      <p>TPM 2.0 is required. Get the code with <code>sudo nida-onboard connect</code>, open <code>/add</code> on the portal, and press Connect. Run <code>portal</code>, reboot the box, and run it again. The script waits up to 5 minutes for the <code>wg-box</code> tunnel.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh portal --out /mnt/usb-bak/prod-check</pre></div>
+    </div>
+  </details>
+  <details class="block" open>
+    <summary>Power cut (powercut)</summary>
+    <div class="inner">
+      <p>Unplug power between cycles. The script does not cut power itself. A repeated run without a reboot does not count as a cycle. If a cycle gives FAIL, stop the series.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh powercut --out /mnt/usb-bak/prod-check</pre></div>
+      <p>The default series is 10 cycles. Pass <code>--cycles</code> once: later runs reuse the saved number. On cycle 1, the middle cycle, and the last cycle the script asks about web login with the previous password. Answer <code>ok</code> or <code>no</code>. After any other answer the script asks again. Without a terminal the cycle stays unconfirmed. Confirm such a cycle later with <code>mark powercut.c001 ok</code>, and the script recalculates <code>powercut.summary</code>. <code>mark</code> accepts only <code>ok</code> or <code>no</code> for a cycle, and only while it has <code>web_ok=PENDING</code>. A cycle that already failed stays <code>FAIL</code>.</p>
+    </div>
+  </details>
+  <details class="block">
+    <summary>PBX update and rollback</summary>
+    <div class="inner">
+      <p>You need a signed package and a <code>.asc</code> file. Do not run <code>ota</code> on a production site without an agreed outage window.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh ota /mnt/ota-usb/nida-update-PACKAGE.tar --out /mnt/usb-bak/prod-check</pre></div>
+      <p>The script first checks that a bad signature is rejected with <code>GPG-подпись пакета НЕВЕРНА</code>, then runs stock <code>nida-update</code>. After the package summary, type <code>YES</code> and press Enter. <code>nida-update</code> does not show the prompt. Any other answer cancels the update with exit code <code>3</code> and does not record <code>ota.apply</code>. Without a terminal, add <code>--yes</code>. This check runs from a temporary copy of <code>nida-update</code> and leaves <code>/var/log/nida-update.log</code> untouched. A new update clears the results of an earlier rollback.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh mark ota.post-update-call ok "two-way audio, image is new" --out /mnt/usb-bak/prod-check</pre></div>
+      <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh rollback pre-update --out /mnt/usb-bak/prod-check</pre></div>
+      <p>The script picks the latest <code>pre-update</code> snapshot and checks all four of its parts. If anything is missing, rollback does not start. <code>rollback</code> refuses to start if <code>--out</code> is on the root filesystem, in <code>/var/log</code>, under <code>/var/spool/mikopbx</code>, or on tmpfs. <code>post-rollback</code> works only after <code>rollback</code> with the same <code>--out</code> and a reboot. Otherwise it exits with code <code>1</code> and records nothing. If no new <code>@.rolled-back-*</code> subvolume appeared, the rollback did not happen and <code>ota.rollback-auto</code> gets <code>FAIL</code>.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh post-rollback --out /mnt/usb-bak/prod-check</pre></div>
+      <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh mark ota.rollback ok "audio present, previous configuration is in place" --out /mnt/usb-bak/prod-check</pre></div>
+      <p>After rollback, close <code>mark ota.rollback</code>. The <code>ota.rollback-call</code> mark does not close that row.</p>
+    </div>
+  </details>
+  <details class="block">
+    <summary>Backup and data restore</summary>
+    <div class="inner">
+      <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh backup /mnt/usb-bak --out /mnt/usb-bak/prod-check</pre></div>
+      <p><code>SHA256SUMS</code> must contain entries for both <code>data.tar.zst</code> and <code>system-etc.tar.zst</code>. The script ignores the temporary directory paths that <code>nida-backup</code> writes there.</p>
+      <p><code>restore-data</code> takes the backup directory. The name looks like <code>nida-backup-HOST-DATE.tar.zst</code>: it is a folder, and <code>data.tar.zst</code> sits inside it. The command unpacks only PBX data. Numbers, history, and settings that are not in the backup disappear. Type <code>RESTORE</code> to continue.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh restore-data /mnt/usb-bak/nida-backup-HOST-DATE.tar.zst --out /mnt/usb-bak/prod-check</pre></div>
+      <p>Take the directory name from the <code>backup</code> output or from <code>last-backup-dir.txt</code> in <code>--out</code>. If <code>nida-doctor</code> reports a failure after restore, <code>backup.restore</code> gets <code>FAIL</code>.</p>
+    </div>
+  </details>
+  <details class="block">
+    <summary>Long soak run</summary>
+    <div class="inner">
+      <p>The default is 72 hours with a 600-second interval. You create the call load. <code>soak</code> sets <code>soak.run</code> to <code>PENDING</code> as soon as it starts. Restarts are counted even if the counter was reset, for example by a reboot.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo nohup bash /tmp/prod-readiness-check.sh soak --hours 72 --interval 600 --out /mnt/usb-bak/prod-check &gt; /mnt/usb-bak/prod-check/soak-run.log 2&gt;&amp;1 &amp;</pre></div>
+      <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh soak-eval --out /mnt/usb-bak/prod-check</pre></div>
+    </div>
+  </details>
+</section>
+
+<section class="step" id="fail">
+  <h2>If a command fails</h2>
+  <table>
+    <thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+    <tbody>
+      <tr><td><code>sha256sum</code> did not print OK</td><td>Download the script again and check the hash.</td></tr>
+      <tr><td>subcommand requires root</td><td>Run with <code>sudo</code>.</td></tr>
+      <tr><td>USB is not mounted</td><td>Mount the USB at the same point and repeat the command.</td></tr>
+      <tr><td>mark: status must be ok, no, or skip</td><td>Pass <code>ok</code>, <code>no</code>, or <code>skip</code>. Russian <code>ок</code>, <code>нет</code>, and <code>пропуск</code> are also accepted.</td></tr>
+      <tr><td>ota: signature file is missing</td><td>Put <code>.asc</code> next to the package.</td></tr>
+      <tr><td>a terminal is required</td><td>Use <code>ssh -t</code> or add <code>--yes</code>.</td></tr>
+      <tr><td>rollback: directory would be lost in the rollback</td><td>Copy <code>--out</code> to a mounted USB and repeat the command.</td></tr>
+      <tr><td>post-rollback: no recorded rollback</td><td>Use the same <code>--out</code> as for <code>rollback</code>.</td></tr>
+      <tr><td>restore-data: backup directory is invalid</td><td>Pass the directory from a successful <code>backup</code>, not a single file.</td></tr>
+      <tr><td>Cancelled</td><td>Type <code>RESTORE</code> in full, or pass <code>--yes</code>.</td></tr>
+      <tr><td>Verdict MANUAL TESTS NEED CONFIRMATION</td><td>Place the calls and the SSH login, then <code>mark</code>.</td></tr>
+      <tr><td>Verdict FAIL: checks failed</td><td>Open the IDs in parentheses. Do not close the item with <code>mark ok</code>.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="step" id="ref">
+  <h2>Reference</h2>
+  <p>On the box: <code>bash prod-readiness-check.sh --help</code>. With no subcommand the script runs <code>auto</code>.</p>
+  <table>
+    <thead><tr><th>Subcommand</th><th>Root</th><th>What a person still does</th></tr></thead>
+    <tbody>
+      <tr><td><code>auto</code></td><td>yes</td><td>Close the three manual tests</td></tr>
+      <tr><td><code>mark</code></td><td>no</td><td>Do the action first</td></tr>
+      <tr><td><code>mirror</code></td><td>yes</td><td>Remove and return disks, make calls</td></tr>
+      <tr><td><code>portal</code></td><td>yes</td><td>Confirm the code on the portal, reboot the box</td></tr>
+      <tr><td><code>powercut</code></td><td>yes</td><td>Unplug power between cycles</td></tr>
+      <tr><td><code>ota</code> / <code>rollback</code></td><td>yes</td><td>Call after update and after rollback</td></tr>
+      <tr><td><code>backup</code> / <code>restore-data</code></td><td>yes</td><td>Mount the USB, check the web UI</td></tr>
+      <tr><td><code>soak</code></td><td>yes</td><td>Call load</td></tr>
+      <tr><td><code>report</code></td><td>no</td><td>Reads the report only</td></tr>
+    </tbody>
+  </table>
+</section>
+
+    </main>
+  </div>
+  <p class="footer">Nida OS · https://github.com/vlanit-com/nida-os · SHA256 b678e97d28c1328a474bfa911f5b1a1af2345c48ce1f86e20bf863c51e6aa244</p>
+  <script src="app.js?v=9"></script>
+</body>
+</html>
