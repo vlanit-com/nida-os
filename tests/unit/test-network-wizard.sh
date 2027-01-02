@@ -151,6 +151,10 @@ PY
 TARGET="$WORK/target"
 mkdir -p "$TARGET/etc"
 echo 'ID=alpine' > "$TARGET/etc/os-release"
+# shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-probe.sh"
+[ "$(iface_mac lo)" = "00:00:00:00:00:00" ] && ok "iface_mac lo" || bad "iface_mac lo"
+[ -z "$(iface_mac nida-missing)" ] && ok "iface_mac missing is empty" || bad "iface_mac missing"
 iface_mac() { echo "00:11:22:33:44:55"; }
 
 if ( die() { exit 1; }; write_target_network "$TARGET" eth0 static "10.77.0.13/16" "10.77.0.1" "9.9.9.9" ); then

@@ -1,6 +1,7 @@
 # Спека: #64 TUI обрыв после «Диск» (as-built)
 
-Статус: **в 1.4.6** (PR #65).
+Статус: **в 1.4.6** (PR #65). Позже `nida-probe` переписан на Rust
+(`rust-nida-probe.md`); регрессию ловит `tests/unit/test-probe-ifaces.sh`.
 
 ## Корень
 

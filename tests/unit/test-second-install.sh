@@ -43,6 +43,11 @@ HW_BOOT_MODE=UEFI; ADMIN_PASS=12345678; TZ_NAME=UTC; NET_IFACE=lo; NET_MODE=dhcp
 disk_is_clean_target() { return 0; }
 disk_size_bytes() { echo $((256 * 1024 ** 3)); }
 dialog() { :; }
+# shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-probe.sh"
+disk_has_nida /dev/nida-missing && bad "несуществующий диск с Nida" || ok "disk_has_nida: нет устройства"
+( NIDA_PROBE_BIN="$WORK/none"; disk_has_nida /dev/sda; echo survived ) 2>/dev/null | grep -q survived \
+  && bad "без nida-probe проверка диска пропущена" || ok "без nida-probe проверка диска останавливает установку"
 HAS=""
 disk_has_nida() { [[ " $HAS " == *" $1 "* ]]; }
 # vg0_elsewhere требует блочное устройство: в тесте его нет

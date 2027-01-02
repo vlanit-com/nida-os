@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/run-unit.sh — все tests/unit + cargo test onboard и tui-cursive.
+# scripts/run-unit.sh — fmt/clippy/test rust/, все tests/unit, cargo test onboard и tui-cursive.
 # Потребители: make unit, CI .github/workflows/pr-check.yml.
 # Не требует docker. Live HTTPS-тест onboard ходит на портал.
 set -u
@@ -21,6 +21,17 @@ run_one() {
         fail=1
     fi
 }
+
+# rust/ проверяется первым: тестам нужен собранный nida-probe.
+if command -v cargo >/dev/null 2>&1; then
+    run_one "rust cargo fmt" bash -c 'cd rust && cargo fmt --all --check'
+    run_one "rust cargo clippy" bash -c 'cd rust && cargo clippy --locked --all-targets -- -D warnings'
+    run_one "rust cargo test" bash -c 'cd rust && cargo test --locked'
+else
+    echo "=== rust cargo test ==="
+    echo "FAIL rust cargo test: нет cargo"
+    fail=1
+fi
 
 shopt -s nullglob
 for t in tests/unit/test-*.sh; do

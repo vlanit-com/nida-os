@@ -33,6 +33,7 @@ PROGRAM_MAP = {
     "nida-tui": "installer",
     "installer": "installer",
     "nida-onboard": "nida-onboard",
+    "nida-probe": "nida-probe",
 }
 
 
@@ -113,7 +114,7 @@ def unique_crates(rows: list[dict]) -> list[dict]:
         for token in (prev.get("where", ""), program):
             if token and token not in places:
                 places.append(token)
-        order = [x for x in ("installer", "nida-onboard") if x in places]
+        order = [x for x in ("installer", "nida-onboard", "nida-probe") if x in places]
         extra = [x for x in places if x not in order]
         prev["where"] = "+".join(order + extra)
         if not prev.get("license") and row.get("license"):

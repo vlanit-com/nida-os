@@ -19,7 +19,7 @@
 ## Контракт
 
 - Конфиг: JSON `/run/nida/install-config.json`.
-- Probe: `installer/bin/nida-probe`; раннер: `installer/lib/install-run.sh`.
+- Probe: `installer/bin/nida-probe` (исходники `rust/nida-probe`); раннер: `installer/lib/install-run.sh`.
 - Реестр экранов: `installer/screens.yaml` (добавление/выключение шагов).
 - Брендинг: `installer/branding/<profile>/`, переключение `NIDA_BRANDING`.
 

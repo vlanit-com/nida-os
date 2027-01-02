@@ -145,6 +145,10 @@ Debian шрифт консоли `CyrSlav-DejaVu30x16`. Alpine: `UniCyr_8x16.psf
 `consolefont`, GRUB `fbcon=nodefer`. Alpine sudo: `/etc/sudoers.d/wheel`.
 Спека: `docs/specs/console-login-brand.md`.
 
+**Alpine-трек заморожен** до выбора базовой ОС (#133). По тегу Alpine ISO
+не собирается, новые функции делаются для Debian. Подробности:
+`docs/specs/alpine-dual-track.md`.
+
 **Alpine pin.** Образ dual-track ISO: `alpine:3.25`
 (`/etc/alpine-release` на golden 3.25.1). Файлы:
 `scripts/alpine/10-golden-rootfs.sh`, `20-live-rootfs.sh`,
@@ -158,6 +162,12 @@ Debian шрифт консоли `CyrSlav-DejaVu30x16`. Alpine: `UniCyr_8x16.psf
 В Debian golden/live стоят `tpm2-tools` и `tpm-udev`; в Alpine golden
 `tpm2-tools`. Проверка: `nida-probe hardware`, `nida-doctor` (`tpm2-tools`,
 `tpm-status`). Спека: `docs/specs/tpm2-runtime.md`.
+
+**Зонд оборудования.** `nida-probe` написан на Rust (`rust/nida-probe`,
+сборка `scripts/build-probe.sh`). В live он лежит в
+`/opt/nida/installer/bin/nida-probe`, на системе в `/opt/nida/bin/nida-probe`;
+`/opt/nida/lib/hardware.sh` вызывает его. Проверка: тест-агент `nida-probe`.
+Для `make unit` нужны `rustfmt` и `clippy`. Спека: `docs/specs/rust-nida-probe.md`.
 
 **Владение файлами (1.2.9).** Вся система — root:root (guard сборки:
 файлы uid/gid ≥ 1000 обрывают сборку; сборка только в build-контейнере,
@@ -341,10 +351,9 @@ make clean-old      # после проверки: ISO прошлых верси
    Merge — после зелёного `pr-check`. ISO на PR не собирается.
 2. Тег и файлы релиза после публикации не меняются.
 3. Каждый релиз собирает CI из запушенных исходников: `git tag vX.Y.Z &&
-   git push origin vX.Y.Z` запускает `build-iso` (Debian ISO, `--verify-tag`)
-   и отдельно `build-iso-alpine` (Alpine ISO догружается в тот же релиз,
-   без перезаписи уже опубликованных файлов). Ручной запуск —
-   `workflow_dispatch`.
+   git push origin vX.Y.Z` запускает `build-iso` (Debian ISO, `--verify-tag`).
+   `build-iso-alpine` на время заморозки запускается только вручную.
+   Ручной запуск — `workflow_dispatch`.
 4. Контрольные суммы ISO подписаны GPG-ключом релиза (публичный ключ —
    `rootfs/etc-nida-release.pub`, приватный — GitHub Secret
    `RELEASE_GPG_PRIVATE_KEY`). Проверка перед записью на USB:

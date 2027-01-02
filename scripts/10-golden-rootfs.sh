@@ -159,6 +159,13 @@ install -D -m 0644 "$PROJECT_ROOT/rootfs/lib-checks.sh" \
     "$ROOTFS/opt/nida/lib/checks.sh"
 install -D -m 0644 "$PROJECT_ROOT/installer/lib/hardware.sh" \
     "$ROOTFS/opt/nida/lib/hardware.sh"
+# hardware.sh вызывает ../bin/nida-probe
+[ -x "$PROJECT_ROOT/installer/bin/nida-probe" ] || {
+    echo "ОШИБКА: нет installer/bin/nida-probe — сначала scripts/build-probe.sh" >&2
+    exit 1
+}
+install -D -m 0755 "$PROJECT_ROOT/installer/bin/nida-probe" \
+    "$ROOTFS/opt/nida/bin/nida-probe"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/lib-checks-en.sh" \
     "$ROOTFS/opt/nida/lib/checks-en.sh"
 # периодический doctor по таймеру (issue #87): каждые 5 минут, только установленная система

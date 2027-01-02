@@ -210,7 +210,7 @@ logind (`/etc/systemd/logind.conf.d/01-nida.conf`, 1.2.4):
   контрольных сумм → публикация релиза (`--verify-tag`). Тег и уже
   опубликованные файлы после публикации не меняются (идея #11).
 - Workflow `build-iso-alpine` (`.github/workflows/build-iso-alpine.yml`):
-  тот же тег, отдельная сборка `make iso-alpine`. Pin контейнера сборки
+  трек заморожен, запуск только вручную, отдельная сборка `make iso-alpine`. Pin контейнера сборки
   golden/live: `alpine:3.25` (`NIDA_ALPINE_IMAGE`). В релиз добавляются
   только `*-alpine-amd64.iso` и подписи; Debian ISO не пересобирается
   и не перезаписывается. Спека: `docs/specs/alpine-3.25-iso.md`.
@@ -246,6 +246,9 @@ logind (`/etc/systemd/logind.conf.d/01-nida.conf`, 1.2.4):
   (default `default`).
 - Контракт данных: `/run/nida/install-config.json` через
   `nida-probe` + `config-json.sh`; этапы — `install-run.sh`.
+- Обнаружение оборудования, TPM, дисков и интерфейсов: Rust-бинарник
+  `nida-probe` (`rust/nida-probe`). Bash-функции в `installer/lib/` —
+  обёртки над ним. Спека: `docs/specs/rust-nida-probe.md`.
 - Спека / галерея: `docs/specs/gui-installer.md`, `docs/gui-installer.md`.
 
 ## Безопасность установщика

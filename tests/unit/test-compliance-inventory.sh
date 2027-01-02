@@ -61,6 +61,8 @@ rows=json.loads(Path("$TMP/out3/inventory.json").read_text())["components"]
 musl=[r for r in rows if r["name"]=="musl"][0]
 assert musl["license"]=="MIT"
 assert musl["source"]=="deadbeef"
+probe=[r for r in rows if r["name"]=="nida-probe"][0]
+assert probe["where"]=="nida-probe" and probe["license"]=="Apache-2.0", probe
 print("apk ok")
 PY
 

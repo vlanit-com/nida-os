@@ -1,6 +1,6 @@
 # Спецификация: Alpine ISO на 3.25
 
-Статус: **as-built**. Дата: 2026-12-21.
+Статус: **as-built**, трек заморожен (`docs/specs/alpine-dual-track.md`). Дата: 2026-12-21.
 Worktree этой сборки: ветка `feature/1.4.10-alpine-3.25`.
 Продуктовый pin ISO-скриптов в этом worktree: `alpine:3.25`.
 

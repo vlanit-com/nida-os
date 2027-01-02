@@ -1,48 +1,21 @@
 # Операции с дисками: обнаружение (с защитными проверками) и разметка.
 # Никаких фиксированных /dev/sda — всё определяется динамически.
 
-# Устройство, с которого загружена Live-среда (установочный USB/ISO)
-live_source_device() {
-    local src
-    src="$(findmnt -n -o SOURCE "$ISO_MOUNT" 2>/dev/null || true)"
-    # /dev/sr0 напрямую; для /dev/mapper/* берём родителя не требуется
-    echo "$src"
-}
+NIDA_PROBE_BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/nida-probe"
 
-# Список кандидатов: внутренние непереносные диски, не занятые системой
+# Список кандидатов (dev|size|tran|model): внутренние непереносные диски,
+# кроме носителя Live-среды. Логика в rust/nida-probe.
 list_candidate_disks() {
-    local src
-    src="$(live_source_device)"
-    lsblk -b -d -n -o NAME,TYPE,RM,RO,SIZE,MODEL,TRAN 2>/dev/null | \
-    awk -v src="$src" '
-        $2 == "disk" && $3 == "0" && $4 == "0" {
-            dev = "/dev/" $1
-            if (dev == src || src ~ ("^" dev "[0-9p]")) next
-            printf "%s|%s|%s|%s\n", dev, $5, $7, $6
-        }' | while IFS='|' read -r dev size tran model; do
-        # пометка видна в списке дисков во всех трёх мастерах
-        if disk_has_nida "$dev"; then model="${model:+$model, }Nida OS"; fi
-        printf '%s|%s|%s|%s\n' "$dev" "$size" "$tran" "$model"
-    done
+    ISO_MOUNT="${ISO_MOUNT:-}" "$NIDA_PROBE_BIN" lib list_candidate_disks
 }
 
-# Стоит ли на диске законченная установка Nida OS: загрузчик на ESP
-# пишется предпоследним шагом, до него данных АТС ещё нет.
+# Стоит ли на диске законченная установка Nida OS.
+# Сбой самого бинаря не должен выглядеть как «диска с Nida нет».
 disk_has_nida() {
-    local part mnt found=1
-    part="$(partition_device "$1" 1)"
-    [ -b "$part" ] || return 1
-    case "$(blkid -s LABEL -o value "$part" 2>/dev/null)" in
-        NIDA_EFI|NIDA-ESPB) ;;
-        *) return 1 ;;
-    esac
-    mnt="$(mktemp -d)"
-    if mount -o ro "$part" "$mnt" 2>/dev/null; then
-        [ ! -f "$mnt/EFI/NIDA/grubx64.efi" ] || found=0
-        umount "$mnt" 2>/dev/null || true
-    fi
-    rmdir "$mnt" 2>/dev/null || true
-    return "$found"
+    local rc=0
+    "$NIDA_PROBE_BIN" lib disk_has_nida "$1" || rc=$?
+    [ "$rc" -le 1 ] || { echo "nida-probe: disk_has_nida rc=$rc" >&2; exit "$rc"; }
+    return "$rc"
 }
 
 # LVM-группы, чьи тома лежат на диске $1

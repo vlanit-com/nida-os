@@ -1,0 +1,10 @@
+{"blockdevices": [
+  {"name":"nidaa","type":"disk","rm":false,"ro":false,"size":53687091200,"model":"Model1","tran":"sata"},
+  {"name":"nidab","type":"disk","rm":false,"ro":false,"size":1342177280,"model":"Model2","tran":"virtio"},
+  {"name":"nidac","type":"disk","rm":false,"ro":false,"size":1000204886016,"model":null,"tran":null},
+  {"name":"nidad","type":"disk","rm":true,"ro":false,"size":16000000000,"model":"Flash","tran":"usb"},
+  {"name":"nidae","type":"disk","rm":false,"ro":true,"size":16000000000,"model":"RO","tran":"sata"},
+  {"name":"nidaf","type":"disk","rm":false,"ro":false,"size":16000000000,"model":"Live","tran":"sata"},
+  {"name":"loop0","type":"loop","rm":false,"ro":false,"size":1000,"model":null,"tran":null},
+  {"name":"sr0","type":"rom","rm":false,"ro":false,"size":1000,"model":"DVD","tran":"sata"}
+]}

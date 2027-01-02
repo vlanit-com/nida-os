@@ -194,6 +194,12 @@ install -D -m 0755 "$P/rootfs/nida-debug" "$R/usr/local/sbin/nida-debug"
 install -D -m 0755 "$P/rootfs/nida-lock-atc-data.sh" "$R/opt/nida/nida-lock-atc-data.sh"
 install -D -m 0644 "$P/rootfs/lib-checks.sh" "$R/opt/nida/lib/checks.sh"
 install -D -m 0644 "$P/installer/lib/hardware.sh" "$R/opt/nida/lib/hardware.sh"
+# hardware.sh вызывает ../bin/nida-probe
+[ -x "$P/rust/bin/nida-probe-musl" ] || {
+  echo "ОШИБКА: нет rust/bin/nida-probe-musl — сначала scripts/build-probe.sh musl" >&2
+  exit 1
+}
+install -D -m 0755 "$P/rust/bin/nida-probe-musl" "$R/opt/nida/bin/nida-probe"
 install -D -m 0644 "$P/rootfs/lib-checks-en.sh" "$R/opt/nida/lib/checks-en.sh"
 # doctor GUI (#56) + OTA GUI (#58): ассеты как на Debian; runtime netsurf-fb — follow-up
 install -d -m 0755 "$R/opt/nida/doctor/static" "$R/opt/nida/doctor/templates"
@@ -242,6 +248,7 @@ EOF
 # sanity
 test -f "$R/opt/nida/lib/checks.sh"
 test -f "$R/opt/nida/lib/hardware.sh"
+test -x "$R/opt/nida/bin/nida-probe"
 grep -q '^ttyS0::' "$R/etc/inittab"
 test -x "$R/usr/local/sbin/nida-doctor"
 test -x "$R/usr/local/sbin/nida-doctor-scheduled"

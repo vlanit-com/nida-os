@@ -1,15 +1,8 @@
 # Настройка сети: выбор интерфейса, DHCP/static; конфиг для установленной системы.
-list_interfaces() {
-    # eth0@if3 → eth0 (sysfs без суффикса)
-    ip -o link show | awk -F': ' '
-        $2 != "lo" && $2 !~ /^docker|^veth|^br-/ {
-            split($2, a, "@"); print a[1]
-        }'
-}
-
-iface_mac() {
-    cat "/sys/class/net/$1/address" 2>/dev/null || printf ''
-}
+NIDA_PROBE_BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/nida-probe"
+# Логика в rust/nida-probe.
+list_interfaces() { "$NIDA_PROBE_BIN" lib list_interfaces; }
+iface_mac() { "$NIDA_PROBE_BIN" lib iface_mac "$1"; }
 
 network_is_ipv4() {
     local ip="$1" a b c d extra o
