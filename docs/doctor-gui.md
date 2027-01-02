@@ -3,7 +3,8 @@
 Диагностика установленной Nida OS на консоли (HTML + `netsurf-fb`),
 по аналогии с GUI-установщиком. Issue #56.
 Спека: [`docs/specs/nida-doctor-gui.md`](specs/nida-doctor-gui.md).
-CLI as-built: [`docs/specs/1.2.8-nida-doctor.md`](specs/1.2.8-nida-doctor.md).
+CLI as-built: [`docs/specs/rust-nida-doctor.md`](specs/rust-nida-doctor.md),
+[`docs/specs/1.2.8-nida-doctor.md`](specs/1.2.8-nida-doctor.md).
 Установка / после firstboot: [`docs/installation.md`](installation.md) §5.
 OTA с консоли: [`docs/update-gui.md`](update-gui.md) (issue #58).
 
@@ -47,6 +48,7 @@ nida-doctor --json
 
 Группа **updates** (в т.ч.): `apt-upgradable`, `pre-update-snapshot`,
 `mikopbx-image-pin`, `ota-package-present`, `ota-last-result`.
+`apt-upgradable` читает текущий индекс apt и сам его не обновляет.
 
 ---
 

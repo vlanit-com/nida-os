@@ -134,7 +134,9 @@ chain `output`, `oifname "lo" meta skuid != 0 tcp dport { 80, 443 } drop`.
 `checks`; режим `0644`). Новые `FAIL`/`WARN` и их возврат в `OK` пишутся в
 журнал (`logger -t nida-doctor` + stdout) по одному разу. На live-установщике
 не запускается. Проверка: `cat /var/lib/nida/doctor-last.json`,
-`journalctl -t nida-doctor`. Спека: `docs/specs/doctor-scheduled.md`.
+`journalctl -t nida-doctor`. На Debian `/usr/local/sbin/nida-doctor-scheduled` —
+бинарник на Rust из `rust/nida-doctor` (таймаут 180 с, проверка тест-агента
+`nida-doctor-scheduled-rust`). Спека: `docs/specs/doctor-scheduled.md`.
 
 **SSH и вход.** Host-ключи генерируются drop-in'ом `ssh.service.d/00-keygen.conf`
 (`ssh-keygen -A` до старта sshd; с 1.2.9 — ssh.service стартует без падений,
@@ -144,6 +146,10 @@ firstboot-логика осталась идемпотентной подстр�
 Debian шрифт консоли `CyrSlav-DejaVu30x16`. Alpine: `UniCyr_8x16.psf.gz`, служба
 `consolefont`, GRUB `fbcon=nodefer`. Alpine sudo: `/etc/sudoers.d/wheel`.
 Спека: `docs/specs/console-login-brand.md`.
+
+**Alpine-трек заморожен** до выбора базовой ОС (#133). По тегу Alpine ISO
+не собирается, новые функции делаются для Debian. Подробности:
+`docs/specs/alpine-dual-track.md`.
 
 **Alpine pin.** Образ dual-track ISO: `alpine:3.25`
 (`/etc/alpine-release` на golden 3.25.1). Файлы:
@@ -158,6 +164,23 @@ Debian шрифт консоли `CyrSlav-DejaVu30x16`. Alpine: `UniCyr_8x16.psf
 В Debian golden/live стоят `tpm2-tools` и `tpm-udev`; в Alpine golden
 `tpm2-tools`. Проверка: `nida-probe hardware`, `nida-doctor` (`tpm2-tools`,
 `tpm-status`). Спека: `docs/specs/tpm2-runtime.md`.
+
+**Зонд оборудования.** `nida-probe` написан на Rust (`rust/nida-probe`,
+сборка `scripts/build-rust.sh`). В live он лежит в
+`/opt/nida/installer/bin/nida-probe`, на системе в `/opt/nida/bin/nida-probe`;
+`/opt/nida/lib/hardware.sh` вызывает его. Проверка: тест-агент `nida-probe`.
+Для `make unit` нужны `rustfmt` и `clippy`. Спека: `docs/specs/rust-nida-probe.md`.
+
+**Проверка настроек установки.** Общие правила для GUI, dialog и
+autoinstall собраны в `nida-validate` (`rust/nida-validate`). В live он
+лежит в `/opt/nida/installer/bin/nida-validate`, сведения о машине
+собирает `lib/validate.sh`. Data-раздел от 8 ГиБ. Проверка:
+`tests/unit/test-validate.sh`. Спека: `docs/specs/rust-nida-validate.md`.
+
+**Сервер GUI установщика.** `nida-gui` (`rust/nida-gui`) лежит в live в
+`/opt/nida/installer/bin/nida-gui` и слушает только `127.0.0.1:8765`.
+`/run/nida/install-config.json` создаётся с правами `0600`. Проверка:
+`tests/unit/test-gui-server.sh`. Спека: `docs/specs/rust-nida-gui.md`.
 
 **Владение файлами (1.2.9).** Вся система — root:root (guard сборки:
 файлы uid/gid ≥ 1000 обрывают сборку; сборка только в build-контейнере,
@@ -262,9 +285,12 @@ nida-doctor --gui        # HTML + framebuffer на консоли (#56)
 # или: nida-doctor-gui
 ```
 
-Проверки: `/opt/nida/lib/checks.sh` (общий с тест-агентом). Язык `desc`/`hint`
-и итога: `/etc/nida/lang` (`en` → English, `ru` → Русский), переопределение —
-`NIDA_DOCTOR_LANG=en|ru`. Английский каталог — `/opt/nida/lib/checks-en.sh`.
+На Debian `/usr/local/sbin/nida-doctor` — бинарник на Rust
+(`rust/nida-doctor`, сборка `scripts/build-rust.sh`). Тест-агент вызывает
+те же проверки через адаптер `/opt/nida/lib/checks.sh`. Проверка:
+тест-агент `nida-doctor-rust`. Спека: `docs/specs/rust-nida-doctor.md`.
+Язык `desc`/`hint` и итога: `/etc/nida/lang` (`en` → English,
+`ru` → Русский), переопределение — `NIDA_DOCTOR_LANG=en|ru`.
 Спека языка и SIGPIPE-фикса: `docs/specs/field-wizard-network-96.md`.
 Руководство + скрины: [`docs/doctor-gui.md`](docs/doctor-gui.md),  
 OTA GUI: [`docs/update-gui.md`](docs/update-gui.md),  
@@ -347,10 +373,9 @@ make clean-old      # после проверки: ISO прошлых верси
 2. Тег и файлы релиза после публикации не меняются. Версия релиза
    задаётся только в `config/build.yaml` (`distro.version`).
 3. Каждый релиз собирает CI из запушенных исходников: `git tag vX.Y.Z &&
-   git push origin vX.Y.Z` запускает `build-iso` (Debian ISO, `--verify-tag`)
-   и отдельно `build-iso-alpine` (Alpine ISO догружается в тот же релиз,
-   без перезаписи уже опубликованных файлов). Ручной запуск —
-   `workflow_dispatch`.
+   git push origin vX.Y.Z` запускает `build-iso` (Debian ISO, `--verify-tag`).
+   `build-iso-alpine` на время заморозки запускается только вручную.
+   Ручной запуск — `workflow_dispatch`.
 4. Контрольные суммы ISO подписаны GPG-ключом релиза (публичный ключ —
    `rootfs/etc-nida-release.pub`, приватный — GitHub Secret
    `RELEASE_GPG_PRIVATE_KEY`). Проверка перед записью на USB:

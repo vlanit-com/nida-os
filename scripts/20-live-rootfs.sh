@@ -100,6 +100,18 @@ if [ -x "$PROJECT_ROOT/onboard/bin/nida-onboard" ]; then
     install -d -m 0755 "$ROOTFS/usr/local/sbin"
     ln -sfn /opt/nida/nida-onboard "$ROOTFS/usr/local/sbin/nida-onboard"
 fi
+[ -x "$PROJECT_ROOT/installer/bin/nida-probe" ] || {
+    echo "ОШИБКА: нет installer/bin/nida-probe — сначала scripts/build-rust.sh" >&2
+    exit 1
+}
+[ -x "$PROJECT_ROOT/installer/bin/nida-validate" ] || {
+    echo "ОШИБКА: нет installer/bin/nida-validate — сначала scripts/build-rust.sh" >&2
+    exit 1
+}
+[ -x "$PROJECT_ROOT/installer/bin/nida-gui" ] || {
+    echo "ОШИБКА: нет installer/bin/nida-gui — сначала scripts/build-rust.sh" >&2
+    exit 1
+}
 cp -a "$PROJECT_ROOT/installer/." "$ROOTFS/opt/nida/installer/"
 # исходники Rust/target не нужны в live
 rm -rf "$ROOTFS/opt/nida/installer/tui-cursive/target"
@@ -111,7 +123,6 @@ chown -R root:root "$ROOTFS/opt/nida" "$ROOTFS/usr/share/nida"
 chmod 0755 "$ROOTFS/opt/nida/installer/nida-installer"
 chmod 0755 "$ROOTFS/opt/nida/installer/bin/"* 2>/dev/null || true
 chmod 0755 "$ROOTFS/opt/nida/installer/gui/"*.sh 2>/dev/null || true
-chmod 0755 "$ROOTFS/opt/nida/installer/gui/server.py"
 install -D -m 0644 "$PROJECT_ROOT/installer/lib/netsurf-fb.sh" \
     "$ROOTFS/opt/nida/lib/netsurf-fb.sh"
 install -D -m 0755 "$PROJECT_ROOT/live/nida-init" "$ROOTFS/opt/nida/nida-init"

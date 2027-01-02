@@ -399,9 +399,11 @@ check_dns_case() {
     NIDA_MIKOPBX_CONTAINER_CONF="$c" MOCK_RESOLV="$r" bash -c '
         podman() { cat "$MOCK_RESOLV"; }
         export -f podman
-        source "$1/rootfs/lib-checks.sh"
+        ROOT="$1"
+        source "$ROOT/tests/unit/lib-doctor.sh"
+        doctor_adapter "$2" || exit 9
         check_atc-dns-configured
-    ' _ "$ROOT" >/dev/null 2>&1
+    ' _ "$ROOT" "$TMP" >/dev/null 2>&1
     rc=$?
     [ "$rc" = "$want_rc" ] && ok "$name (rc=$rc)" || bad "$name: ожидался rc=$want_rc, получен $rc"
 }

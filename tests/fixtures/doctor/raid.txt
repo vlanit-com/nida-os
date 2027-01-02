@@ -1,0 +1,298 @@
+OS: Nida OS 9.9
+
+[1m[system][0m
+  [32mOK[0m   hostname — hostname задан
+  [32mOK[0m   timezone-set — часовой пояс задан (/etc/timezone)
+  [32mOK[0m   timesyncd — служба синхронизации времени активна
+  [32mOK[0m   ntp-synchronized — часы синхронизированы с NTP
+  [32mOK[0m   apt-security-source — apt: security-источник подключён
+  [32mOK[0m   unattended-upgrades — автообновления безопасности включены
+  [32mOK[0m   tpm2-tools — userspace TPM: есть tpm2_getcap
+  [32mOK[0m   tpm-status — записанный статус TPM 2.0 (/etc/nida/tpm.json)
+
+[1m[disks][0m
+  [32mOK[0m   btrfs-root — корень на Btrfs
+  [32mOK[0m   btrfs-subvol-mikopbx-cf — данные АТС на Btrfs-subvolume
+  [32mOK[0m   fstab-uuid — fstab по UUID
+  [32mOK[0m   btrfs-snapshot-list — снапшоты доступны (nida-snapshot list)
+  [32mOK[0m   btrfs-device-stats — Btrfs device stats без ошибок I/O
+  [32mOK[0m   disk-space — свободное место System и Data (>10%)
+  [32mOK[0m   lvm-layout — хранилище на LVM (vg0/root, vg0/data)
+  [33mWARN[0m lvm-mirror-health — LVM-зеркало деградировано: не хватает диска
+        └─ см.: lvs -a -o +health_status; runbook Mirror-Disk-Replace (wiki)
+  [32mOK[0m   disk-smart — диски не сообщают об отказе (SMART)
+  [32mOK[0m   efi-esp — ESP смонтирован, EFI-загрузчик на месте
+
+[1m[network][0m
+  [32mOK[0m   networkd-active — сетевой стек хоста активен
+  [32mOK[0m   network-address — IP-адрес получен
+  [32mOK[0m   dns-resolve — DNS резолвит deb.debian.org
+  [32mOK[0m   wireguard-active — WireGuard (если включён): интерфейс поднят
+  [32mOK[0m   wireguard-handshake — WireGuard: свежий handshake с peer
+
+[1m[firewall][0m
+  [32mOK[0m   nft-active — nftables активен
+  [32mOK[0m   nft-policy-drop — политика input: default drop
+  [32mOK[0m   nft-no-testnet — нет тестовой подсети 10.0.2.0/24 в правилах
+  [32mOK[0m   nft-localhost-root-only — API АТС с loopback — только root (skuid на output)
+  [32mOK[0m   ports-listening — ожидаемые порты слушаются (443 tcp, 5060 udp)
+
+[1m[ssh][0m
+  [32mOK[0m   ssh-host-keys — SSH host keys сгенерированы
+  [32mOK[0m   ssh-service-active — ssh.service активен
+  [32mOK[0m   security-root-ssh-denied — root по SSH запрещён
+  [32mOK[0m   security-fail2ban — fail2ban активен (sshd jail)
+  [32mOK[0m   bin-login-present — консольный login присутствует
+
+[1m[mikopbx][0m
+  [32mOK[0m   quadlet-service — quadlet mikopbx.service включён
+  [32mOK[0m   mikopbx-service-active — служба mikopbx активна
+  [32mOK[0m   mikopbx-image-version — образ MikoPBX присутствует (localhost/nida)
+  [32mOK[0m   mikopbx-cf-nonempty — конфигурация MikoPBX создана (/cf не пуст)
+  [32mOK[0m   atc-ssh-port-23 — SSH АТС на порту 23
+  [32mOK[0m   atc-password-nonempty — пароль веб-админа АТС задан (root-600 файл)
+  [32mOK[0m   atc-secret-exists — Podman secret atc-admin-password создан
+  [32mOK[0m   atc-no-plaintext-in-quadlet — пароля открытым текстом нет в unit/env
+  [32mOK[0m   atc-env-in-container — env мастера дошли до контейнера
+  [32mOK[0m   atc-dns-configured — DNS мастера в /etc/resolv.conf контейнера АТС
+  [32mOK[0m   atc-db-not-public — база АТС недоступна обычному пользователю
+  [32mOK[0m   atc-password-not-in-journal — пароль веб-админа не находится поиском по журналу
+  [32mOK[0m   atc-stop-timeout — лимит остановки контейнера из настройки
+  [32mOK[0m   pids-limit — PidsLimit контейнера из настройки
+  [32mOK[0m   mikopbx-webui — веб-интерфейс отвечает (HTTPS, внешний адрес)
+  [32mOK[0m   mikopbx-api-login — API-логин паролем из quadlet (localhost)
+
+[1m[logs][0m
+  [32mOK[0m   journal-persistent — journald persistent (логи переживают reboot)
+  [32mOK[0m   journal-last-boot — journald пишет журналы текущей загрузки
+
+[1m[updates][0m
+  [32mOK[0m   apt-upgradable — нет ожидающих security-обновлений
+  [32mOK[0m   reboot-required — обновления вступили в силу (перезагрузка не ждёт)
+  [32mOK[0m   pre-update-snapshot — есть pre-update снапшот (откат)
+  [32mOK[0m   mikopbx-image-pin — образ АТС совпадает с закреплённой версией
+  [32mOK[0m   ota-package-present — на USB есть пакет nida-update (подпись)
+  [32mOK[0m   ota-last-result — последний nida-update завершился успешно
+
+[1m[portal][0m
+  [32mOK[0m   onboard-client — клиент портала: бинарь, команда connect, службы
+  [32mOK[0m   onboard-secrets — секреты onboard запечатаны, сырого токена нет
+  [32mOK[0m   onboard-tunnel — портал: пропуск, ожидание Connect или туннель wg-box
+
+[33mИТОГ: WARN[0m — есть предупреждения (не FAIL; --fix-hints)
+rc=0
+{"host": "nida-pbx-001", "result": "WARN", "checks": [{"group": "system", "check": "hostname", "status": "OK", "desc": "hostname задан", "hint": "hostnamectl set-hostname nida-pbx-001"},
+{"group": "system", "check": "timezone-set", "status": "OK", "desc": "часовой пояс задан (/etc/timezone)", "hint": "timedatectl set-timezone Asia/Dubai"},
+{"group": "system", "check": "timesyncd", "status": "OK", "desc": "служба синхронизации времени активна", "hint": "rc-service chronyd status || systemctl enable --now systemd-timesyncd"},
+{"group": "system", "check": "ntp-synchronized", "status": "OK", "desc": "часы синхронизированы с NTP", "hint": "timedatectl status; systemctl restart systemd-timesyncd"},
+{"group": "system", "check": "apt-security-source", "status": "OK", "desc": "apt: security-источник подключён", "hint": "проверьте /etc/apt/sources.list.d/"},
+{"group": "system", "check": "unattended-upgrades", "status": "OK", "desc": "автообновления безопасности включены", "hint": "dpkg-reconfigure unattended-upgrades"},
+{"group": "system", "check": "tpm2-tools", "status": "OK", "desc": "userspace TPM: есть tpm2_getcap", "hint": "поставить пакет tpm2-tools"},
+{"group": "system", "check": "tpm-status", "status": "OK", "desc": "записанный статус TPM 2.0 (/etc/nida/tpm.json)", "hint": "cat /etc/nida/tpm.json; tpm2_getcap properties-fixed"},
+{"group": "disks", "check": "btrfs-root", "status": "OK", "desc": "корень на Btrfs", "hint": "findmnt /"},
+{"group": "disks", "check": "btrfs-subvol-mikopbx-cf", "status": "OK", "desc": "данные АТС на Btrfs-subvolume", "hint": "findmnt /var/spool/mikopbx/cf"},
+{"group": "disks", "check": "fstab-uuid", "status": "OK", "desc": "fstab по UUID", "hint": "проверьте /etc/fstab"},
+{"group": "disks", "check": "btrfs-snapshot-list", "status": "OK", "desc": "снапшоты доступны (nida-snapshot list)", "hint": "/opt/nida/nida-snapshot list"},
+{"group": "disks", "check": "btrfs-device-stats", "status": "OK", "desc": "Btrfs device stats без ошибок I/O", "hint": "btrfs device stats /; проверьте диски/кабель"},
+{"group": "disks", "check": "disk-space", "status": "OK", "desc": "свободное место System и Data (>10%)", "hint": "df -h; очистите записи разговоров/снапшоты"},
+{"group": "disks", "check": "lvm-layout", "status": "OK", "desc": "хранилище на LVM (vg0/root, vg0/data)", "hint": "lvs; findmnt / (источник должен быть /dev/mapper/vg0-root)"},
+{"group": "disks", "check": "lvm-mirror-health", "status": "WARN", "desc": "LVM-зеркало деградировано: не хватает диска", "hint": "lvs -a -o +health_status; runbook Mirror-Disk-Replace (wiki)"},
+{"group": "disks", "check": "disk-smart", "status": "OK", "desc": "диски не сообщают об отказе (SMART)", "hint": "smartctl -a /dev/<диск>; замените диск: runbook Mirror-Disk-Replace (wiki)"},
+{"group": "disks", "check": "efi-esp", "status": "OK", "desc": "ESP смонтирован, EFI-загрузчик на месте", "hint": "findmnt /boot/efi; ls /boot/efi/EFI/*/ ; efibootmgr -v"},
+{"group": "network", "check": "networkd-active", "status": "OK", "desc": "сетевой стек хоста активен", "hint": "rc-service networking status || systemctl status systemd-networkd"},
+{"group": "network", "check": "network-address", "status": "OK", "desc": "IP-адрес получен", "hint": "ip a; проверьте DHCP/статический адрес"},
+{"group": "network", "check": "dns-resolve", "status": "OK", "desc": "DNS резолвит deb.debian.org", "hint": "resolvectl status; проверьте DNS-серверы"},
+{"group": "network", "check": "wireguard-active", "status": "OK", "desc": "WireGuard (если включён): интерфейс поднят", "hint": "systemctl status wg-quick@wg0; wg show"},
+{"group": "network", "check": "wireguard-handshake", "status": "OK", "desc": "WireGuard: свежий handshake с peer", "hint": "wg show; проверьте ключи/endpoint peer и UDP 51820"},
+{"group": "firewall", "check": "nft-active", "status": "OK", "desc": "nftables активен", "hint": "systemctl enable --now nftables"},
+{"group": "firewall", "check": "nft-policy-drop", "status": "OK", "desc": "политика input: default drop", "hint": "nft -f /etc/nftables.conf"},
+{"group": "firewall", "check": "nft-no-testnet", "status": "OK", "desc": "нет тестовой подсети 10.0.2.0/24 в правилах", "hint": "проверьте /etc/nftables.conf"},
+{"group": "firewall", "check": "nft-localhost-root-only", "status": "OK", "desc": "API АТС с loopback — только root (skuid на output)", "hint": "проверьте /etc/nftables.conf (chain output: oifname lo meta skuid != 0 drop)"},
+{"group": "firewall", "check": "ports-listening", "status": "OK", "desc": "ожидаемые порты слушаются (443 tcp, 5060 udp)", "hint": "ss -tlnp; rc-service mikopbx status || systemctl status mikopbx"},
+{"group": "ssh", "check": "ssh-host-keys", "status": "OK", "desc": "SSH host keys сгенерированы", "hint": "ssh-keygen -A && systemctl restart ssh"},
+{"group": "ssh", "check": "ssh-service-active", "status": "OK", "desc": "ssh.service активен", "hint": "journalctl -u ssh -b || rc-service sshd status"},
+{"group": "ssh", "check": "security-root-ssh-denied", "status": "OK", "desc": "root по SSH запрещён", "hint": "PermitRootLogin no в sshd_config.d"},
+{"group": "ssh", "check": "security-fail2ban", "status": "OK", "desc": "fail2ban активен (sshd jail)", "hint": "rc-service fail2ban status || systemctl status fail2ban"},
+{"group": "ssh", "check": "bin-login-present", "status": "OK", "desc": "консольный login присутствует", "hint": "apk add busybox-openrc || apt install login"},
+{"group": "mikopbx", "check": "quadlet-service", "status": "OK", "desc": "quadlet mikopbx.service включён", "hint": "systemctl enable mikopbx.service"},
+{"group": "mikopbx", "check": "mikopbx-service-active", "status": "OK", "desc": "служба mikopbx активна", "hint": "rc-service mikopbx start || systemctl start mikopbx.service"},
+{"group": "mikopbx", "check": "mikopbx-image-version", "status": "OK", "desc": "образ MikoPBX присутствует (localhost/nida)", "hint": "podman images; импорт из /var/lib/nida/payload"},
+{"group": "mikopbx", "check": "mikopbx-cf-nonempty", "status": "OK", "desc": "конфигурация MikoPBX создана (/cf не пуст)", "hint": "контейнер ещё не инициализировался — подождите"},
+{"group": "mikopbx", "check": "atc-ssh-port-23", "status": "OK", "desc": "SSH АТС на порту 23", "hint": "проверьте Environment=SSH_PORT в quadlet"},
+{"group": "mikopbx", "check": "atc-password-nonempty", "status": "OK", "desc": "пароль веб-админа АТС задан (root-600 файл)", "hint": "файл создаёт установщик; см. troubleshooting"},
+{"group": "mikopbx", "check": "atc-secret-exists", "status": "OK", "desc": "Podman secret atc-admin-password создан", "hint": "podman secret create atc-admin-password /etc/nida/atc-admin-password"},
+{"group": "mikopbx", "check": "atc-no-plaintext-in-quadlet", "status": "OK", "desc": "пароля открытым текстом нет в unit/env", "hint": "пароль должен быть в Podman secret, не в юните"},
+{"group": "mikopbx", "check": "atc-env-in-container", "status": "OK", "desc": "env мастера дошли до контейнера", "hint": "блок NIDA-ENV должен быть в [Container] quadlet"},
+{"group": "mikopbx", "check": "atc-dns-configured", "status": "OK", "desc": "DNS мастера в /etc/resolv.conf контейнера АТС", "hint": "проверьте DNS= в /etc/nida/mikopbx-container.conf и restart mikopbx"},
+{"group": "mikopbx", "check": "atc-db-not-public", "status": "OK", "desc": "база АТС недоступна обычному пользователю", "hint": "/opt/nida/nida-lock-atc-data.sh; ls -ld /var/spool/mikopbx /var/spool/mikopbx/cf"},
+{"group": "mikopbx", "check": "atc-password-not-in-journal", "status": "OK", "desc": "пароль веб-админа не находится поиском по журналу", "hint": "журнал не должен содержать пароль АТС; journalctl -b | grep -F"},
+{"group": "mikopbx", "check": "atc-stop-timeout", "status": "OK", "desc": "лимит остановки контейнера из настройки", "hint": "/etc/nida/mikopbx-container.conf + restart"},
+{"group": "mikopbx", "check": "pids-limit", "status": "OK", "desc": "PidsLimit контейнера из настройки", "hint": "/etc/nida/mikopbx-container.conf + restart"},
+{"group": "mikopbx", "check": "mikopbx-webui", "status": "OK", "desc": "веб-интерфейс отвечает (HTTPS, внешний адрес)", "hint": "podman logs mikopbx | tail; curl -k https://<ip>/"},
+{"group": "mikopbx", "check": "mikopbx-api-login", "status": "OK", "desc": "API-логин паролем из quadlet (localhost)", "hint": "известный upstream-баг #10; см. docs/troubleshooting.md"},
+{"group": "logs", "check": "journal-persistent", "status": "OK", "desc": "journald persistent (логи переживают reboot)", "hint": "Storage=persistent в /etc/systemd/journald.conf"},
+{"group": "logs", "check": "journal-last-boot", "status": "OK", "desc": "journald пишет журналы текущей загрузки", "hint": "systemctl status systemd-journald"},
+{"group": "updates", "check": "apt-upgradable", "status": "OK", "desc": "нет ожидающих security-обновлений", "hint": "apt-get upgrade; unattended-upgrades"},
+{"group": "updates", "check": "reboot-required", "status": "OK", "desc": "обновления вступили в силу (перезагрузка не ждёт)", "hint": "перезагрузите вне рабочих часов; причина: cat /run/reboot-required.pkgs"},
+{"group": "updates", "check": "pre-update-snapshot", "status": "OK", "desc": "есть pre-update снапшот (откат)", "hint": "/opt/nida/nida-snapshot create manual"},
+{"group": "updates", "check": "mikopbx-image-pin", "status": "OK", "desc": "образ АТС совпадает с закреплённой версией", "hint": "nida-update / проверьте Image= в mikopbx.container"},
+{"group": "updates", "check": "ota-package-present", "status": "OK", "desc": "на USB есть пакет nida-update (подпись)", "hint": "подключите USB с nida-update-*.tar + .asc; nida-update --gui"},
+{"group": "updates", "check": "ota-last-result", "status": "OK", "desc": "последний nida-update завершился успешно", "hint": "tail /var/log/nida-update.log; nida-rollback при необходимости"},
+{"group": "portal", "check": "onboard-client", "status": "OK", "desc": "клиент портала: бинарь, команда connect, службы", "hint": "ls -l /opt/nida/nida-onboard; nida-onboard; systemctl is-enabled nida-onboard-connect"},
+{"group": "portal", "check": "onboard-secrets", "status": "OK", "desc": "секреты onboard запечатаны, сырого токена нет", "hint": "ls /etc/nida/onboard/*.sealed; grep -L token /etc/nida/onboard/state.json"},
+{"group": "portal", "check": "onboard-tunnel", "status": "OK", "desc": "портал: пропуск, ожидание Connect или туннель wg-box", "hint": "nida-onboard connect; ip -br link show wg-box; wg show wg-box"}]}
+rc=0
+OS: Nida OS 9.9
+
+[1m[system][0m
+  [32mOK[0m   hostname — hostname is set
+  [32mOK[0m   timezone-set — time zone is set (/etc/timezone)
+  [32mOK[0m   timesyncd — time synchronization service is active
+  [32mOK[0m   ntp-synchronized — clock is synchronized with NTP
+  [32mOK[0m   apt-security-source — apt: security repository enabled
+  [32mOK[0m   unattended-upgrades — unattended security upgrades enabled
+  [32mOK[0m   tpm2-tools — TPM userspace: tpm2_getcap present
+  [32mOK[0m   tpm-status — recorded TPM 2.0 status (/etc/nida/tpm.json)
+
+[1m[disks][0m
+  [32mOK[0m   btrfs-root — root filesystem on Btrfs
+  [32mOK[0m   btrfs-subvol-mikopbx-cf — PBX data on a Btrfs subvolume
+  [32mOK[0m   fstab-uuid — fstab mounts by UUID
+  [32mOK[0m   btrfs-snapshot-list — snapshots available (nida-snapshot list)
+  [32mOK[0m   btrfs-device-stats — Btrfs device stats report no I/O errors
+  [32mOK[0m   disk-space — free space on System and Data (>10%)
+  [32mOK[0m   lvm-layout — storage on LVM (vg0/root, vg0/data)
+  [33mWARN[0m lvm-mirror-health — LVM mirror degraded: a disk is missing
+        └─ see: lvs -a -o +health_status; Mirror-Disk-Replace runbook (wiki)
+  [32mOK[0m   disk-smart — no disk reports a failure (SMART)
+  [32mOK[0m   efi-esp — ESP mounted, EFI bootloader present
+
+[1m[network][0m
+  [32mOK[0m   networkd-active — host network stack is active
+  [32mOK[0m   network-address — IP address assigned
+  [32mOK[0m   dns-resolve — DNS resolves deb.debian.org
+  [32mOK[0m   wireguard-active — WireGuard (if enabled): interface is up
+  [32mOK[0m   wireguard-handshake — WireGuard: recent handshake with peer
+
+[1m[firewall][0m
+  [32mOK[0m   nft-active — nftables is active
+  [32mOK[0m   nft-policy-drop — input chain default policy: drop
+  [32mOK[0m   nft-no-testnet — no test subnet 10.0.2.0/24 in rules
+  [32mOK[0m   nft-localhost-root-only — PBX API from loopback: root only (skuid on output)
+  [32mOK[0m   ports-listening — expected ports listening (443 tcp, 5060 udp)
+
+[1m[ssh][0m
+  [32mOK[0m   ssh-host-keys — SSH host keys generated
+  [32mOK[0m   ssh-service-active — ssh.service is active
+  [32mOK[0m   security-root-ssh-denied — SSH login as root is denied
+  [32mOK[0m   security-fail2ban — fail2ban active (sshd jail)
+  [32mOK[0m   bin-login-present — console login binary present
+
+[1m[mikopbx][0m
+  [32mOK[0m   quadlet-service — quadlet mikopbx.service enabled
+  [32mOK[0m   mikopbx-service-active — mikopbx service is active
+  [32mOK[0m   mikopbx-image-version — MikoPBX image present (localhost/nida)
+  [32mOK[0m   mikopbx-cf-nonempty — MikoPBX configuration created (/cf not empty)
+  [32mOK[0m   atc-ssh-port-23 — PBX SSH on port 23
+  [32mOK[0m   atc-password-nonempty — PBX web admin password set (root-600 file)
+  [32mOK[0m   atc-secret-exists — Podman secret atc-admin-password created
+  [32mOK[0m   atc-no-plaintext-in-quadlet — no plaintext password in unit/env files
+  [32mOK[0m   atc-env-in-container — wizard env variables reached the container
+  [32mOK[0m   atc-dns-configured — ATC DNS servers match installer choice
+  [32mOK[0m   atc-db-not-public — PBX database port is not exposed publicly
+  [32mOK[0m   atc-password-not-in-journal — admin password is not written to journal logs
+  [32mOK[0m   atc-stop-timeout — container stop timeout from settings
+  [32mOK[0m   pids-limit — container PidsLimit from settings
+  [32mOK[0m   mikopbx-webui — web interface responds (HTTPS, external address)
+  [32mOK[0m   mikopbx-api-login — API login with password from settings (localhost)
+
+[1m[logs][0m
+  [32mOK[0m   journal-persistent — journald persistent (logs survive reboot)
+  [32mOK[0m   journal-last-boot — journald writes current boot logs
+
+[1m[updates][0m
+  [32mOK[0m   apt-upgradable — no pending security updates
+  [32mOK[0m   reboot-required — updates are in effect (no restart is due)
+  [32mOK[0m   pre-update-snapshot — pre-update snapshot exists (rollback)
+  [32mOK[0m   mikopbx-image-pin — PBX image matches the pinned version
+  [32mOK[0m   ota-package-present — nida-update package on USB (signed)
+  [32mOK[0m   ota-last-result — last nida-update finished successfully
+
+[1m[portal][0m
+  [32mOK[0m   onboard-client — portal client: binary, connect command, services
+  [32mOK[0m   onboard-secrets — onboard secrets sealed, no raw token on disk
+  [32mOK[0m   onboard-tunnel — portal: skipped, waiting for Connect, or wg-box tunnel
+
+[33mSUMMARY: WARN[0m — warnings present (not FAIL; --fix-hints)
+rc=0
+{"host": "nida-pbx-001", "result": "WARN", "checks": [{"group": "system", "check": "hostname", "status": "OK", "desc": "hostname is set", "hint": "hostnamectl set-hostname nida-pbx-001"},
+{"group": "system", "check": "timezone-set", "status": "OK", "desc": "time zone is set (/etc/timezone)", "hint": "timedatectl set-timezone Asia/Dubai"},
+{"group": "system", "check": "timesyncd", "status": "OK", "desc": "time synchronization service is active", "hint": "rc-service chronyd status || systemctl enable --now systemd-timesyncd"},
+{"group": "system", "check": "ntp-synchronized", "status": "OK", "desc": "clock is synchronized with NTP", "hint": "timedatectl status; systemctl restart systemd-timesyncd"},
+{"group": "system", "check": "apt-security-source", "status": "OK", "desc": "apt: security repository enabled", "hint": "check /etc/apt/sources.list.d/"},
+{"group": "system", "check": "unattended-upgrades", "status": "OK", "desc": "unattended security upgrades enabled", "hint": "dpkg-reconfigure unattended-upgrades"},
+{"group": "system", "check": "tpm2-tools", "status": "OK", "desc": "TPM userspace: tpm2_getcap present", "hint": "install package tpm2-tools"},
+{"group": "system", "check": "tpm-status", "status": "OK", "desc": "recorded TPM 2.0 status (/etc/nida/tpm.json)", "hint": "cat /etc/nida/tpm.json; tpm2_getcap properties-fixed"},
+{"group": "disks", "check": "btrfs-root", "status": "OK", "desc": "root filesystem on Btrfs", "hint": "findmnt /"},
+{"group": "disks", "check": "btrfs-subvol-mikopbx-cf", "status": "OK", "desc": "PBX data on a Btrfs subvolume", "hint": "findmnt /var/spool/mikopbx/cf"},
+{"group": "disks", "check": "fstab-uuid", "status": "OK", "desc": "fstab mounts by UUID", "hint": "check /etc/fstab"},
+{"group": "disks", "check": "btrfs-snapshot-list", "status": "OK", "desc": "snapshots available (nida-snapshot list)", "hint": "/opt/nida/nida-snapshot list"},
+{"group": "disks", "check": "btrfs-device-stats", "status": "OK", "desc": "Btrfs device stats report no I/O errors", "hint": "btrfs device stats /; check disks/cables"},
+{"group": "disks", "check": "disk-space", "status": "OK", "desc": "free space on System and Data (>10%)", "hint": "df -h; clean up call recordings / snapshots"},
+{"group": "disks", "check": "lvm-layout", "status": "OK", "desc": "storage on LVM (vg0/root, vg0/data)", "hint": "lvs; findmnt / (source must be /dev/mapper/vg0-root)"},
+{"group": "disks", "check": "lvm-mirror-health", "status": "WARN", "desc": "LVM mirror degraded: a disk is missing", "hint": "lvs -a -o +health_status; Mirror-Disk-Replace runbook (wiki)"},
+{"group": "disks", "check": "disk-smart", "status": "OK", "desc": "no disk reports a failure (SMART)", "hint": "smartctl -a /dev/<disk>; replace the disk: runbook Mirror-Disk-Replace (wiki)"},
+{"group": "disks", "check": "efi-esp", "status": "OK", "desc": "ESP mounted, EFI bootloader present", "hint": "findmnt /boot/efi; ls /boot/efi/EFI/*/ ; efibootmgr -v"},
+{"group": "network", "check": "networkd-active", "status": "OK", "desc": "host network stack is active", "hint": "rc-service networking status || systemctl status systemd-networkd"},
+{"group": "network", "check": "network-address", "status": "OK", "desc": "IP address assigned", "hint": "ip a; check DHCP / static address settings"},
+{"group": "network", "check": "dns-resolve", "status": "OK", "desc": "DNS resolves deb.debian.org", "hint": "resolvectl status; check DNS servers"},
+{"group": "network", "check": "wireguard-active", "status": "OK", "desc": "WireGuard (if enabled): interface is up", "hint": "systemctl status wg-quick@wg0; wg show"},
+{"group": "network", "check": "wireguard-handshake", "status": "OK", "desc": "WireGuard: recent handshake with peer", "hint": "wg show; check peer keys/endpoint and UDP 51820"},
+{"group": "firewall", "check": "nft-active", "status": "OK", "desc": "nftables is active", "hint": "systemctl enable --now nftables"},
+{"group": "firewall", "check": "nft-policy-drop", "status": "OK", "desc": "input chain default policy: drop", "hint": "nft -f /etc/nftables.conf"},
+{"group": "firewall", "check": "nft-no-testnet", "status": "OK", "desc": "no test subnet 10.0.2.0/24 in rules", "hint": "check /etc/nftables.conf"},
+{"group": "firewall", "check": "nft-localhost-root-only", "status": "OK", "desc": "PBX API from loopback: root only (skuid on output)", "hint": "check /etc/nftables.conf (chain output: oifname lo meta skuid != 0 drop)"},
+{"group": "firewall", "check": "ports-listening", "status": "OK", "desc": "expected ports listening (443 tcp, 5060 udp)", "hint": "ss -tlnp; rc-service mikopbx status || systemctl status mikopbx"},
+{"group": "ssh", "check": "ssh-host-keys", "status": "OK", "desc": "SSH host keys generated", "hint": "ssh-keygen -A && systemctl restart ssh"},
+{"group": "ssh", "check": "ssh-service-active", "status": "OK", "desc": "ssh.service is active", "hint": "journalctl -u ssh -b || rc-service sshd status"},
+{"group": "ssh", "check": "security-root-ssh-denied", "status": "OK", "desc": "SSH login as root is denied", "hint": "PermitRootLogin no in sshd_config.d"},
+{"group": "ssh", "check": "security-fail2ban", "status": "OK", "desc": "fail2ban active (sshd jail)", "hint": "rc-service fail2ban status || systemctl status fail2ban"},
+{"group": "ssh", "check": "bin-login-present", "status": "OK", "desc": "console login binary present", "hint": "apk add busybox-openrc || apt install login"},
+{"group": "mikopbx", "check": "quadlet-service", "status": "OK", "desc": "quadlet mikopbx.service enabled", "hint": "systemctl enable mikopbx.service"},
+{"group": "mikopbx", "check": "mikopbx-service-active", "status": "OK", "desc": "mikopbx service is active", "hint": "rc-service mikopbx start || systemctl start mikopbx.service"},
+{"group": "mikopbx", "check": "mikopbx-image-version", "status": "OK", "desc": "MikoPBX image present (localhost/nida)", "hint": "podman images; import from /var/lib/nida/payload"},
+{"group": "mikopbx", "check": "mikopbx-cf-nonempty", "status": "OK", "desc": "MikoPBX configuration created (/cf not empty)", "hint": "container has not finished initializing yet — wait"},
+{"group": "mikopbx", "check": "atc-ssh-port-23", "status": "OK", "desc": "PBX SSH on port 23", "hint": "check Environment=SSH_PORT in the quadlet file"},
+{"group": "mikopbx", "check": "atc-password-nonempty", "status": "OK", "desc": "PBX web admin password set (root-600 file)", "hint": "file is created by the installer; see troubleshooting"},
+{"group": "mikopbx", "check": "atc-secret-exists", "status": "OK", "desc": "Podman secret atc-admin-password created", "hint": "podman secret create atc-admin-password /etc/nida/atc-admin-password"},
+{"group": "mikopbx", "check": "atc-no-plaintext-in-quadlet", "status": "OK", "desc": "no plaintext password in unit/env files", "hint": "password must be in a Podman secret, not in the unit file"},
+{"group": "mikopbx", "check": "atc-env-in-container", "status": "OK", "desc": "wizard env variables reached the container", "hint": "NIDA-ENV block must be in [Container] of the quadlet file"},
+{"group": "mikopbx", "check": "atc-dns-configured", "status": "OK", "desc": "ATC DNS servers match installer choice", "hint": "check DNS= in /etc/nida/mikopbx-container.conf and run password-heal sync"},
+{"group": "mikopbx", "check": "atc-db-not-public", "status": "OK", "desc": "PBX database port is not exposed publicly", "hint": "check nft input rules and published quadlet ports (ss -ltnp)"},
+{"group": "mikopbx", "check": "atc-password-not-in-journal", "status": "OK", "desc": "admin password is not written to journal logs", "hint": "check journalctl for password leaks and password logging settings"},
+{"group": "mikopbx", "check": "atc-stop-timeout", "status": "OK", "desc": "container stop timeout from settings", "hint": "/etc/nida/mikopbx-container.conf + restart"},
+{"group": "mikopbx", "check": "pids-limit", "status": "OK", "desc": "container PidsLimit from settings", "hint": "/etc/nida/mikopbx-container.conf + restart"},
+{"group": "mikopbx", "check": "mikopbx-webui", "status": "OK", "desc": "web interface responds (HTTPS, external address)", "hint": "podman logs mikopbx | tail; curl -k https://<ip>/"},
+{"group": "mikopbx", "check": "mikopbx-api-login", "status": "OK", "desc": "API login with password from settings (localhost)", "hint": "known upstream bug #10; see docs/troubleshooting.md"},
+{"group": "logs", "check": "journal-persistent", "status": "OK", "desc": "journald persistent (logs survive reboot)", "hint": "Storage=persistent in /etc/systemd/journald.conf"},
+{"group": "logs", "check": "journal-last-boot", "status": "OK", "desc": "journald writes current boot logs", "hint": "systemctl status systemd-journald"},
+{"group": "updates", "check": "apt-upgradable", "status": "OK", "desc": "no pending security updates", "hint": "apt-get upgrade; unattended-upgrades"},
+{"group": "updates", "check": "reboot-required", "status": "OK", "desc": "updates are in effect (no restart is due)", "hint": "restart outside working hours; reason: cat /run/reboot-required.pkgs"},
+{"group": "updates", "check": "pre-update-snapshot", "status": "OK", "desc": "pre-update snapshot exists (rollback)", "hint": "/opt/nida/nida-snapshot create manual"},
+{"group": "updates", "check": "mikopbx-image-pin", "status": "OK", "desc": "PBX image matches the pinned version", "hint": "nida-update / check Image= in mikopbx.container"},
+{"group": "updates", "check": "ota-package-present", "status": "OK", "desc": "nida-update package on USB (signed)", "hint": "insert USB with nida-update-*.tar + .asc; nida-update --gui"},
+{"group": "updates", "check": "ota-last-result", "status": "OK", "desc": "last nida-update finished successfully", "hint": "tail /var/log/nida-update.log; nida-rollback if needed"},
+{"group": "portal", "check": "onboard-client", "status": "OK", "desc": "portal client: binary, connect command, services", "hint": "ls -l /opt/nida/nida-onboard; nida-onboard; systemctl is-enabled nida-onboard-connect"},
+{"group": "portal", "check": "onboard-secrets", "status": "OK", "desc": "onboard secrets sealed, no raw token on disk", "hint": "ls /etc/nida/onboard/*.sealed; grep -L token /etc/nida/onboard/state.json"},
+{"group": "portal", "check": "onboard-tunnel", "status": "OK", "desc": "portal: skipped, waiting for Connect, or wg-box tunnel", "hint": "nida-onboard connect; ip -br link show wg-box; wg show wg-box"}]}
+rc=0
+rc=0
+## linear
+result=OK rc=0
+lvm-mirror-health=SKIP
+## legacy
+result=OK rc=0
+lvm-layout=SKIP lvm-mirror-health=SKIP
+## ext4
+result=FAIL rc=1
+btrfs-root=FAIL btrfs-subvol-mikopbx-cf=FAIL btrfs-device-stats=SKIP lvm-layout=FAIL lvm-mirror-health=SKIP

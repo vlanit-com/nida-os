@@ -146,8 +146,12 @@ install -D -m 0755 "$PROJECT_ROOT/snapshots/nida-backup" \
 install -d -m 0755 "$ROOTFS/var/lib/nida"
 touch "$ROOTFS/var/lib/nida/dockerenv"
 
-# диагностика (issue #9): doctor + общая библиотека проверок
-install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-doctor" \
+# диагностика (issue #9, #142): doctor на Rust + адаптер для тест-агента и GUI
+[ -x "$PROJECT_ROOT/rust/bin/nida-doctor" ] || {
+    echo "ОШИБКА: нет rust/bin/nida-doctor — сначала scripts/build-rust.sh" >&2
+    exit 1
+}
+install -D -m 0755 "$PROJECT_ROOT/rust/bin/nida-doctor" \
     "$ROOTFS/usr/local/sbin/nida-doctor"
 install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-doctor-gui" \
     "$ROOTFS/usr/local/sbin/nida-doctor-gui"
@@ -159,10 +163,19 @@ install -D -m 0644 "$PROJECT_ROOT/rootfs/lib-checks.sh" \
     "$ROOTFS/opt/nida/lib/checks.sh"
 install -D -m 0644 "$PROJECT_ROOT/installer/lib/hardware.sh" \
     "$ROOTFS/opt/nida/lib/hardware.sh"
-install -D -m 0644 "$PROJECT_ROOT/rootfs/lib-checks-en.sh" \
-    "$ROOTFS/opt/nida/lib/checks-en.sh"
-# периодический doctor по таймеру (issue #87): каждые 5 минут, только установленная система
-install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-doctor-scheduled.sh" \
+# hardware.sh вызывает ../bin/nida-probe
+[ -x "$PROJECT_ROOT/installer/bin/nida-probe" ] || {
+    echo "ОШИБКА: нет installer/bin/nida-probe — сначала scripts/build-rust.sh" >&2
+    exit 1
+}
+install -D -m 0755 "$PROJECT_ROOT/installer/bin/nida-probe" \
+    "$ROOTFS/opt/nida/bin/nida-probe"
+# периодический doctor по таймеру (issue #87, #143): каждые 5 минут, только установленная система
+[ -x "$PROJECT_ROOT/rust/bin/nida-doctor-scheduled" ] || {
+    echo "ОШИБКА: нет rust/bin/nida-doctor-scheduled — сначала scripts/build-rust.sh" >&2
+    exit 1
+}
+install -D -m 0755 "$PROJECT_ROOT/rust/bin/nida-doctor-scheduled" \
     "$ROOTFS/usr/local/sbin/nida-doctor-scheduled"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-doctor-scheduled.service" \
     "$ROOTFS/etc/systemd/system/nida-doctor-scheduled.service"

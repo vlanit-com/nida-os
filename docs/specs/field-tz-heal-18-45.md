@@ -11,7 +11,7 @@
    только через heal REST после баннера готовности (~2–2,5 мин).
 
 **Решение:**
-1. Дефолт IANA во всех UI: `Asia/Dubai` (GUI `server.py`, dialog
+1. Дефолт IANA во всех UI: `Asia/Dubai` (GUI `nida-gui`, dialog
    `nida-installer`, TUI `main.rs`).
 2. В NIDA-ENV quadlet рядом с `TZ=<пояс>` — `PBX_TIMEZONE=<пояс>`
    (`PbxSettings::PBX_TIMEZONE`). DockerCloud применяет env при каждом

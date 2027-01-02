@@ -16,9 +16,12 @@
 | Бамп версии / тег / release notes | Чеклист [release-ci.md](release-ci.md); CI `build-iso` на теге | Локальный ISO не заменяет публикацию с тега |
 | Зеркало дисков / LVM | Сценарий mirror в QEMU / тест-агент | См. `docs/specs/mirror-two-disk.md`, wiki Mirror-Disk-Replace |
 
+Alpine-трек заморожен: `make iso-alpine` и QEMU для Alpine не требуются.
+
 ## Инструменты (как есть)
 
-- `make unit` / `scripts/run-unit.sh` — все `tests/unit` + `cargo test` в
+- `make unit` / `scripts/run-unit.sh` — fmt, clippy, test в `rust/` (нужны
+  rustfmt и clippy), все `tests/unit` + `cargo test` в
   `onboard/` и `installer/tui-cursive/`. Тот же набор гоняет CI `pr-check`.
 - `make check` / `make test` — docker-хост и QEMU.
 - `tests/unit/` — точечные unit (disk, doctor, config-json, quadlet, …).

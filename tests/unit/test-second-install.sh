@@ -39,14 +39,20 @@ want=$'vgchange -an vg0\nwipefs -a /dev/sda1\nwipefs -a /dev/sda2\nwipefs -a /de
 [ "$(head -n 5 "$CALLS")" = "$want" ] && ok "прежний LVM снят до разметки" || bad "порядок: $(cat "$CALLS")"
 
 # preflight: группа vg0 на невыбранном диске и забытая флешка
-HW_BOOT_MODE=UEFI; ADMIN_PASS=12345678; TZ_NAME=UTC; NET_IFACE=lo; NET_MODE=dhcp; DATA_MIN_GIB=1
+HW_BOOT_MODE=UEFI; ADMIN_PASS=12345678; TZ_NAME=UTC; NET_IFACE=lo; NET_MODE=dhcp;
+list_candidate_disks() { printf "/dev/sda|0||\n/dev/sdb|0||\n"; }
 disk_is_clean_target() { return 0; }
 disk_size_bytes() { echo $((256 * 1024 ** 3)); }
 dialog() { :; }
+# shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-probe.sh"
+disk_has_nida /dev/nida-missing && bad "несуществующий диск с Nida" || ok "disk_has_nida: нет устройства"
+( NIDA_PROBE_BIN="$WORK/none"; disk_has_nida /dev/sda; echo survived ) 2>/dev/null | grep -q survived \
+  && bad "без nida-probe проверка диска пропущена" || ok "без nida-probe проверка диска останавливает установку"
 HAS=""
 disk_has_nida() { [[ " $HAS " == *" $1 "* ]]; }
-# vg0_elsewhere требует блочное устройство: в тесте его нет
-eval "$(declare -f vg0_elsewhere | sed 's/\[ -b "$pv" \]/true/')"
+# vg0_pvs требует блочное устройство: в тесте его нет
+eval "$(declare -f vg0_pvs | sed 's/\[ -b "$pv" \]/true/')"
 pre() { ( AUTOMODE="$1" AUTO_OVERWRITE="$2" TARGET_DISK="$3" MIRROR_DISK="$4"; install_validate_preflight ) 2>&1; }
 if [ -f /usr/share/zoneinfo/UTC ]; then
     out="$(pre 1 no /dev/sda /dev/sdb)" && ok "автоустановка на чистые диски" || bad "чистые: $out"

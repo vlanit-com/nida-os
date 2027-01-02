@@ -1,0 +1,679 @@
+### POST / screen=lang&lang=ru
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 2. Проверка оборудования</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 2. Проверка оборудования</h1>
+
+<div class="card">
+<p>Процессор: Test &lt;CPU&gt; &amp; Co (4 ядер)</p>
+<p>ОЗУ: 8192 МБ</p>
+<p>Интерфейсы: eth0 eth1</p>
+<p>Режим загрузки: UEFI</p>
+<p>TPM 2.0: можно использовать</p>
+
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="hardware">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=hardware
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 3. Выбор диска</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 3. Выбор диска</h1>
+
+<img class="disk-scheme" src="/static/disk-scheme.png" alt="схема диска">
+<img class="disk-scheme" src="/static/mirror-scheme.png" alt="зеркало">
+<form method="post" action="/">
+<input type="hidden" name="screen" value="disk">
+<table class="form">
+<tr><td class="lbl">Целевой диск</td><td class="ctl"><select name="disk"><option value="/dev/sda">/dev/sda  50.0 GiB  Disk &quot;A&quot;  [sata]</option><option value="/dev/sdb">/dev/sdb  931.5 GiB  unknown  []</option></select></td></tr>
+<tr><td class="lbl">Режим</td><td class="ctl"><select name="mirror_mode">
+<option value="single" selected>Один диск</option>
+<option value="raid1">Зеркало RAID1</option>
+</select></td></tr>
+<tr><td class="lbl">Второй диск</td><td class="ctl"><select name="mirror_disk"><option value="">- нет -</option><option value="/dev/sda">/dev/sda (50.0 GiB)</option><option value="/dev/sdb">/dev/sdb (931.5 GiB)</option></select></td></tr>
+</table>
+<p class="muted">Будут стёрты выбранный диск и, в режиме зеркала, второй диск.</p>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=boot lang=ru mirror=no boot=UEFI
+### POST / screen=disk&disk=%2Fdev%2Fsda&mirror_mode=raid1&mirror_disk=%2Fdev%2Fsdb
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 4. Настройка сети</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 4. Настройка сети</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="network">
+<table class="form">
+<tr><td class="lbl">Интерфейс</td><td class="ctl"><select name="iface"><option value="eth0">eth0 (00:11:22:33:44:55)</option><option value="eth1">eth1 ()</option></select></td></tr>
+<tr><td class="lbl">Режим</td><td class="ctl"><select name="net_mode">
+<option value="dhcp" selected>DHCP</option>
+<option value="static">Статический IPv4</option>
+</select></td></tr>
+<tr><td class="lbl">Адрес (CIDR)</td><td class="ctl"><input type="text" name="net_addr" value=""></td></tr>
+<tr><td class="lbl">Шлюз</td><td class="ctl"><input type="text" name="net_gw" value=""></td></tr>
+<tr><td class="lbl">DNS</td><td class="ctl"><input type="text" name="net_dns" value="9.9.9.9"></td></tr>
+</table>
+<p class="muted">Пример static: 192.168.1.10/24 (маска обязательна), шлюз 192.168.1.1, DNS 9.9.9.9</p>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=disk lang=ru mirror=yes boot=
+### POST / screen=network&action=back
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 3. Выбор диска</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 3. Выбор диска</h1>
+
+<img class="disk-scheme" src="/static/disk-scheme.png" alt="схема диска">
+<img class="disk-scheme" src="/static/mirror-scheme.png" alt="зеркало">
+<form method="post" action="/">
+<input type="hidden" name="screen" value="disk">
+<table class="form">
+<tr><td class="lbl">Целевой диск</td><td class="ctl"><select name="disk"><option value="/dev/sda" selected>/dev/sda  50.0 GiB  Disk &quot;A&quot;  [sata]</option><option value="/dev/sdb">/dev/sdb  931.5 GiB  unknown  []</option></select></td></tr>
+<tr><td class="lbl">Режим</td><td class="ctl"><select name="mirror_mode">
+<option value="single">Один диск</option>
+<option value="raid1" selected>Зеркало RAID1</option>
+</select></td></tr>
+<tr><td class="lbl">Второй диск</td><td class="ctl"><select name="mirror_disk"><option value="">- нет -</option><option value="/dev/sdb" selected>/dev/sdb (931.5 GiB)</option></select></td></tr>
+</table>
+<p class="muted">Будут стёрты выбранный диск и, в режиме зеркала, второй диск.</p>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=disk&disk=%2Fdev%2Fsda&mirror_mode=raid1&mirror_disk=%2Fdev%2Fsdb
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 4. Настройка сети</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 4. Настройка сети</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="network">
+<table class="form">
+<tr><td class="lbl">Интерфейс</td><td class="ctl"><select name="iface"><option value="eth0">eth0 (00:11:22:33:44:55)</option><option value="eth1">eth1 ()</option></select></td></tr>
+<tr><td class="lbl">Режим</td><td class="ctl"><select name="net_mode">
+<option value="dhcp" selected>DHCP</option>
+<option value="static">Статический IPv4</option>
+</select></td></tr>
+<tr><td class="lbl">Адрес (CIDR)</td><td class="ctl"><input type="text" name="net_addr" value=""></td></tr>
+<tr><td class="lbl">Шлюз</td><td class="ctl"><input type="text" name="net_gw" value=""></td></tr>
+<tr><td class="lbl">DNS</td><td class="ctl"><input type="text" name="net_dns" value="9.9.9.9"></td></tr>
+</table>
+<p class="muted">Пример static: 192.168.1.10/24 (маска обязательна), шлюз 192.168.1.1, DNS 9.9.9.9</p>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=disk lang=ru mirror=yes boot=
+### POST / screen=network&iface=eth1&net_mode=static&net_addr=+10.0.0.2%2F24+&net_gw=10.0.0.1&net_dns=1.1.1.1
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 5. Система и MikoPBX</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 5. Система и MikoPBX</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="system">
+<div class="card">
+<table class="form">
+<tr><td class="lbl">Hostname</td><td class="ctl"><input type="text" name="hostname" value="nida-pbx"></td></tr>
+<tr><td class="lbl">Администратор</td><td class="ctl"><input type="text" name="admin_user" value="nida"></td></tr>
+<tr><td class="lbl">Пароль (мин. 8)</td><td class="ctl"><input type="password" name="admin_pass" value=""></td></tr>
+<tr><td class="lbl">SSH</td><td class="ctl"><select name="ssh">
+<option value="yes" selected>Включить</option>
+<option value="no">Отключить</option>
+</select></td></tr>
+<tr><td class="lbl">Часовой пояс</td><td class="ctl"><input type="text" name="timezone" value="Asia/Dubai"></td></tr>
+<tr><td class="lbl">Имя АТС</td><td class="ctl"><input type="text" name="pbx_name" value="Nida-OS"></td></tr>
+<tr><td class="lbl">Пароль веб-АТС</td><td class="ctl"><input type="password" name="pbx_pass" value="" placeholder="пусто = автоген"></td></tr>
+</table>
+<p class="muted">Часовой пояс - IANA (напр. Asia/Dubai). Пустой пароль веб-АТС = автоген.</p>
+</div>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=iface,static lang=ru mirror=yes boot=
+### POST / screen=system&action=back
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 4. Настройка сети</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 4. Настройка сети</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="network">
+<table class="form">
+<tr><td class="lbl">Интерфейс</td><td class="ctl"><select name="iface"><option value="eth0">eth0 (00:11:22:33:44:55)</option><option value="eth1" selected>eth1 ()</option></select></td></tr>
+<tr><td class="lbl">Режим</td><td class="ctl"><select name="net_mode">
+<option value="dhcp">DHCP</option>
+<option value="static" selected>Статический IPv4</option>
+</select></td></tr>
+<tr><td class="lbl">Адрес (CIDR)</td><td class="ctl"><input type="text" name="net_addr" value="10.0.0.2/24"></td></tr>
+<tr><td class="lbl">Шлюз</td><td class="ctl"><input type="text" name="net_gw" value="10.0.0.1"></td></tr>
+<tr><td class="lbl">DNS</td><td class="ctl"><input type="text" name="net_dns" value="1.1.1.1"></td></tr>
+</table>
+<p class="muted">Пример static: 192.168.1.10/24 (маска обязательна), шлюз 192.168.1.1, DNS 9.9.9.9</p>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=system&hostname=+%D1%83%D0%B7%D0%B5%D0%BB+&admin_user=+ops+&admin_pass=S3cretAdminPw&ssh=no&timezone=+Europe%2FMoscow+&pbx_name=%D0%90%D0%A2%D0%A1&pbx_pass=S3cretPbxPw
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 6. WireGuard</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 6. WireGuard</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="wireguard">
+<div class="card">
+<table class="form">
+<tr><td class="lbl">WireGuard</td><td class="ctl"><select name="wg">
+<option value="no" selected>Не включать</option>
+<option value="yes">Включить после установки</option>
+</select></td></tr>
+<tr><td class="lbl">Адрес wg0</td><td class="ctl"><input type="text" name="wg_addr" value="10.66.66.1/24"></td></tr>
+<tr><td class="lbl">Порт</td><td class="ctl"><input type="text" name="wg_port" value="51820"></td></tr>
+</table>
+<p class="muted">При «Не включать» адрес и порт не применяются. Ключи генерируются при установке.</p>
+</div>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=password,timezone lang=ru mirror=yes boot=
+### POST / screen=wireguard&action=back
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 5. Система и MikoPBX</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 5. Система и MikoPBX</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="system">
+<div class="card">
+<table class="form">
+<tr><td class="lbl">Hostname</td><td class="ctl"><input type="text" name="hostname" value="узел"></td></tr>
+<tr><td class="lbl">Администратор</td><td class="ctl"><input type="text" name="admin_user" value="ops"></td></tr>
+<tr><td class="lbl">Пароль (мин. 8)</td><td class="ctl"><input type="password" name="admin_pass" value=""></td></tr>
+<tr><td class="lbl">SSH</td><td class="ctl"><select name="ssh">
+<option value="yes">Включить</option>
+<option value="no" selected>Отключить</option>
+</select></td></tr>
+<tr><td class="lbl">Часовой пояс</td><td class="ctl"><input type="text" name="timezone" value="Europe/Moscow"></td></tr>
+<tr><td class="lbl">Имя АТС</td><td class="ctl"><input type="text" name="pbx_name" value="АТС"></td></tr>
+<tr><td class="lbl">Пароль веб-АТС</td><td class="ctl"><input type="password" name="pbx_pass" value="" placeholder="пусто = автоген"></td></tr>
+</table>
+<p class="muted">Часовой пояс - IANA (напр. Asia/Dubai). Пустой пароль веб-АТС = автоген.</p>
+</div>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=system&hostname=%D1%83%D0%B7%D0%B5%D0%BB&admin_user=ops&admin_pass=&ssh=no&timezone=Europe%2FMoscow&pbx_name=%D0%90%D0%A2%D0%A1&pbx_pass=S3cretPbxPw
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 6. WireGuard</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 6. WireGuard</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="wireguard">
+<div class="card">
+<table class="form">
+<tr><td class="lbl">WireGuard</td><td class="ctl"><select name="wg">
+<option value="no" selected>Не включать</option>
+<option value="yes">Включить после установки</option>
+</select></td></tr>
+<tr><td class="lbl">Адрес wg0</td><td class="ctl"><input type="text" name="wg_addr" value="10.66.66.1/24"></td></tr>
+<tr><td class="lbl">Порт</td><td class="ctl"><input type="text" name="wg_port" value="51820"></td></tr>
+</table>
+<p class="muted">При «Не включать» адрес и порт не применяются. Ключи генерируются при установке.</p>
+</div>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=password,timezone lang=ru mirror=yes boot=
+### POST / screen=wireguard&wg=yes&wg_addr=10.9.0.1%2F24&wg_port=51999
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 7. Портал</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 7. Портал</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="portal">
+<div class="card">
+<table class="form">
+<tr><td class="lbl">Портал</td><td class="ctl"><select name="portal_skip">
+<option value="yes" selected>Пропустить</option>
+<option value="no">Настроить после установки</option>
+</select></td></tr>
+<tr><td class="lbl">Адрес портала</td><td class="ctl"><input type="text" name="portal_url" value="https://portal.nida.ae/" placeholder="https://portal.nida.ae/"></td></tr>
+</table>
+<p class="muted">Nida Portal: https://portal.nida.ae/ . Адрес подставлен, можно заменить.</p>
+</div>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=wireguard lang=ru mirror=yes boot=
+### POST / screen=portal&action=back
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 6. WireGuard</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 6. WireGuard</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="wireguard">
+<div class="card">
+<table class="form">
+<tr><td class="lbl">WireGuard</td><td class="ctl"><select name="wg">
+<option value="no">Не включать</option>
+<option value="yes" selected>Включить после установки</option>
+</select></td></tr>
+<tr><td class="lbl">Адрес wg0</td><td class="ctl"><input type="text" name="wg_addr" value="10.9.0.1/24"></td></tr>
+<tr><td class="lbl">Порт</td><td class="ctl"><input type="text" name="wg_port" value="51999"></td></tr>
+</table>
+<p class="muted">При «Не включать» адрес и порт не применяются. Ключи генерируются при установке.</p>
+</div>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=portal&portal_skip=no&portal_url=+https%3A%2F%2Fp.example%2F%3Fa%3D1%26b%3D2+
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 8. Подтверждение</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 8. Подтверждение</h1>
+
+<div class="card">
+<pre style="white-space:pre-wrap;font-family:inherit">Язык: Русский
+TPM 2.0: можно использовать
+Целевой диск: /dev/sda
+Зеркало: RAID1 (/dev/sda + /dev/sdb)
+Сеть: static (eth1)
+IP-адрес: 10.0.0.2/24
+Шлюз: 10.0.0.1
+DNS: 1.1.1.1
+Hostname: узел
+Часовой пояс: Europe/Moscow
+Админ: ops
+SSH: no
+Имя АТС: АТС
+WireGuard: вкл (10.9.0.1/24, порт 51999)
+Портал: настроить после установки (https://p.example/?a=1&amp;b=2)
+
+ВСЕ ДАННЫЕ НА УКАЗАННЫХ ДИСКАХ БУДУТ УДАЛЕНЫ.</pre>
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="confirm">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Начать установку</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=confirm&action=back
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 7. Портал</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 7. Портал</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="portal">
+<div class="card">
+<table class="form">
+<tr><td class="lbl">Портал</td><td class="ctl"><select name="portal_skip">
+<option value="yes">Пропустить</option>
+<option value="no" selected>Настроить после установки</option>
+</select></td></tr>
+<tr><td class="lbl">Адрес портала</td><td class="ctl"><input type="text" name="portal_url" value="https://p.example/?a=1&amp;b=2" placeholder="https://portal.nida.ae/"></td></tr>
+</table>
+<p class="muted">Nida Portal: https://portal.nida.ae/ . Адрес подставлен, можно заменить.</p>
+</div>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=portal&portal_skip=no&portal_url=https%3A%2F%2Fp.example%2F
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 8. Подтверждение</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 8. Подтверждение</h1>
+
+<div class="card">
+<pre style="white-space:pre-wrap;font-family:inherit">Язык: Русский
+TPM 2.0: можно использовать
+Целевой диск: /dev/sda
+Зеркало: RAID1 (/dev/sda + /dev/sdb)
+Сеть: static (eth1)
+IP-адрес: 10.0.0.2/24
+Шлюз: 10.0.0.1
+DNS: 1.1.1.1
+Hostname: узел
+Часовой пояс: Europe/Moscow
+Админ: ops
+SSH: no
+Имя АТС: АТС
+WireGuard: вкл (10.9.0.1/24, порт 51999)
+Портал: настроить после установки (https://p.example/)
+
+ВСЕ ДАННЫЕ НА УКАЗАННЫХ ДИСКАХ БУДУТ УДАЛЕНЫ.</pre>
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="confirm">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Начать установку</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=confirm
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="2">
+<title>Экран 9. Установка</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 9. Установка</h1>
+
+<p class="muted">Подготовка... — 0%</p>
+<div class="bar"><span style="width:0%"></span></div>
+<p class="muted">Страница обновляется автоматически.</p>
+
+</div>
+</body>
+</html>
+
+validate: scope= lang=ru mirror=yes boot=UEFI
+--- gui-done
+ok
+
+--- install-config.json
+{
+ "admin": {
+  "password": "S3cretAdminPw",
+  "user": "ops"
+ },
+ "confirm": "yes",
+ "disk": "/dev/sda",
+ "hostname": "узел",
+ "kernel_args": "",
+ "lang": "ru",
+ "mikopbx": {
+  "name": "АТС",
+  "web_admin_login": "admin",
+  "web_admin_password": "S3cretPbxPw"
+ },
+ "mirror_disk": "/dev/sdb",
+ "network": {
+  "address": "10.0.0.2/24",
+  "dns": "1.1.1.1",
+  "gateway": "10.0.0.1",
+  "interface": "eth1",
+  "mode": "static"
+ },
+ "portal": {
+  "skip": "no",
+  "url": "https://p.example/"
+ },
+ "ssh_enabled": "no",
+ "timezone": "Europe/Moscow",
+ "wireguard": {
+  "address": "10.9.0.1/24",
+  "enabled": "yes",
+  "listen_port": "51999"
+ }
+}
+--- lang
+ru
+
+exit 0

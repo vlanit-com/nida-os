@@ -616,6 +616,8 @@ def attach_crate_licenses(rows: list[dict[str, Any]]) -> None:
         maps.append(crate_licenses_from_cargo(ROOT / "onboard"))
     if (ROOT / "installer/tui-cursive/Cargo.toml").is_file():
         maps.append(crate_licenses_from_cargo(ROOT / "installer/tui-cursive"))
+    if (ROOT / "rust/Cargo.toml").is_file():
+        maps.append(crate_licenses_from_cargo(ROOT / "rust"))
     merged: dict[tuple[str, str], str] = {}
     for m in maps:
         merged.update(m)
@@ -720,6 +722,16 @@ def main(argv: list[str] | None = None) -> int:
 
     # crates from lockfiles always, even without ISO
     rows.extend(parse_cargo_lock(ROOT / "onboard/Cargo.lock", "nida-onboard"))
+    # Crates nida-gui и nida-doctor (бинари nida-doctor и nida-doctor-scheduled) ставятся
+    # только в Debian; зависимости у crates общие.
+    debian = "alpine" not in (args.edition or "")
+    own = ("nida-probe", "nida-validate", "nida-gui", "nida-doctor")
+    for row in parse_cargo_lock(ROOT / "rust/Cargo.lock", "nida-probe"):
+        for program in own:
+            if program in ("nida-doctor", "nida-gui") and not debian:
+                continue
+            if row["name"] == program or row["name"] not in own:
+                rows.append({**row, "where": program})
     if "alpine" not in (args.edition or ""):
         rows.extend(parse_cargo_lock(ROOT / "installer/tui-cursive/Cargo.lock", "nida-tui"))
     attach_crate_licenses(rows)

@@ -73,20 +73,23 @@ for o in 0 1; do
 done
 
 # --- nida-doctor ---
-cat > "$TMP/lib.sh" <<'EOF'
-CHECK_GROUPS=("mikopbx:good-one bad-one")
-check_good-one() { return 0; }
-check_bad-one() { return "${BAD_RC:-1}"; }
-desc_good-one() { echo "good"; }
-desc_bad-one() { echo "bad"; }
-hint_good-one() { echo h; }
-hint_bad-one() { echo h; }
-EOF
+# shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-doctor.sh"
+# Настоящий отчёт nida-doctor в песочнице: hostname -> OK,
+# apt-security-source -> FAIL или (BAD_RC=3) OK + WARN reboot-required.
+mkdir -p "$TMP/droot/etc/apt" "$TMP/droot/run" "$TMP/dbin"
+printf '#!/bin/sh\necho host\n' > "$TMP/dbin/hostname"
+chmod +x "$TMP/dbin/hostname"
 cat > "$TMP/bin/nida-doctor" <<EOF
 #!/bin/bash
 echo "\$(cat "$TMP/clock")" >> "$TMP/doctor.calls"
 [ -n "\${CRASH:-}" ] && { echo "doctor crashed" >&2; exit 7; }
-NIDA_DOCTOR_CHECKS_LIB="$TMP/lib.sh" NIDA_DOCTOR_LANG=en exec bash "$ROOT/rootfs/nida-doctor" "\$@"
+PATH="$TMP/dbin" NIDA_DOCTOR_ROOT="$TMP/droot" NIDA_DOCTOR_LANG=en \
+    "$NIDA_DOCTOR_BIN" "\$@" > "$TMP/doctor.out"
+# В песочнице падают и другие проверки: оставляем нужные строки.
+grep -E ' (hostname|apt-security-source|reboot-required) ' "$TMP/doctor.out" > "$TMP/doctor.sel"
+cat "$TMP/doctor.sel"
+! grep -q FAIL "$TMP/doctor.sel"
 EOF
 chmod +x "$TMP/bin/nida-doctor"
 
@@ -97,6 +100,9 @@ run_doctor() (
     PATH="$TMP/bin:$PATH"
     AGENT_LOG="$TMP/agent.log"; : > "$AGENT_LOG"; : > "$TMP/doctor.calls"
     echo 0 > "$TMP/clock"
+    : > "$TMP/droot/etc/apt/sources.list"; rm -f "$TMP/droot/run/reboot-required"
+    [ "${BAD_RC:-1}" = 1 ] || echo trixie-security > "$TMP/droot/etc/apt/sources.list"
+    [ "${BAD_RC:-1}" != 3 ] || touch "$TMP/droot/run/reboot-required"
     pass=0; fail=0
     clock() { cat "$TMP/clock"; }
     out() { echo "$*"; }
@@ -123,10 +129,10 @@ res="$(run_doctor 0 0 0)"
 grep -q '^FAIL nida-doctor' <<<"$res" && grep -q 'pass=0 fail=1' <<<"$res" \
     && ok "FAIL doctor остаётся FAIL агента" || bad "FAIL doctor: $res"
 [ "$(wc -l < "$TMP/doctor.calls")" = 1 ] && ok "doctor запущен один раз" || bad "doctor запущен не один раз"
-grep -q 'FAIL bad-one' "$TMP/agent.log" && ! grep -q 'good-one' "$TMP/agent.log" \
+grep -q 'FAIL apt-security-source' "$TMP/agent.log" && ! grep -q 'hostname' "$TMP/agent.log" \
     && ! grep -q $'\033' "$TMP/agent.log" \
     && ok "в AGENT_LOG только FAIL-строки без цветов" || bad "AGENT_LOG: $(cat "$TMP/agent.log")"
-grep -q 'bad-one' <<<"$res" && ok "id упавшей проверки виден в serial" || bad "serial: $res"
+grep -q 'apt-security-source' <<<"$res" && ok "id упавшей проверки виден в serial" || bad "serial: $res"
 
 res="$(BAD_RC=3 run_doctor 0 0 0)"
 grep -q '^PASS nida-doctor' <<<"$res" && grep -q 'pass=1 fail=0' <<<"$res" \

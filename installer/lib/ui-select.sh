@@ -2,7 +2,7 @@
 
 ui_gui_available() {
     command -v netsurf-fb >/dev/null 2>&1 || return 1
-    [ -f "$INSTALLER_DIR/gui/server.py" ] || return 1
+    [ -x "$INSTALLER_DIR/bin/nida-gui" ] || return 1
     [ -f "$INSTALLER_DIR/gui/launch-gui.sh" ] || return 1
     # fb0 или sdl-поверхность (QEMU)
     [ -c /dev/fb0 ] && return 0

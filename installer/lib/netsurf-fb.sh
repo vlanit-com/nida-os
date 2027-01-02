@@ -80,7 +80,8 @@ nida_fb_wait_done() {
         fi
         sleep 0.3
     done
-    return 1
+    # Сервер мог записать done-файл и выйти между проверками.
+    [ -f "$done_file" ]
 }
 
 # Старт netsurf с одним повтором при ранней смерти (VT после plymouth).

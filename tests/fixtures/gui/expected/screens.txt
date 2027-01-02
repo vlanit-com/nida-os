@@ -1,0 +1,257 @@
+### GET /
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Step 1. Hardware check</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 1. Hardware check</h1>
+
+<div class="card">
+<p>Processor: Test &lt;CPU&gt; &amp; Co (cores: 4)</p>
+<p>Memory: 8192 MB</p>
+<p>Network ports: eth0 eth1</p>
+<p>Boot mode: UEFI</p>
+<p>TPM 2.0: ready to use</p>
+
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="hardware">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Back</button>
+<button type="submit" name="action" value="next">Next</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST /
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Language / Язык</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Language / Язык</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="lang">
+<div class="card">
+<p>Choose the language for installation and first-boot setup.</p>
+<p class="muted">English is the default. Choose Русский if you need it.</p>
+<div class="lang-choice">
+<label class="choice"><input type="radio" name="lang" value="en" checked> English</label>
+<label class="choice"><input type="radio" name="lang" value="ru"> Русский</label>
+</div>
+</div>
+<div class="actions">
+<button type="submit" name="action" value="next">Next</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=boot lang=en mirror=no boot=UEFI
+### POST / screen=lang
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Step 3. Check and confirm</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 3. Check and confirm</h1>
+
+<div class="card">
+<pre style="white-space:pre-wrap;font-family:inherit">Language: English
+TPM 2.0: ready to use
+Disk to install on: 
+
+Network: dhcp ()
+IP address, gateway and DNS: assigned automatically (DHCP)
+Hostname: nida-pbx
+Time zone: Asia/Dubai
+Administrator: nida
+SSH: yes
+Phone system name: Nida-OS
+WireGuard: off
+Portal: skipped
+
+EVERYTHING ON THE DISKS NAMED ABOVE WILL BE ERASED.</pre>
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="confirm">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Back</button>
+<button type="submit" name="action" value="next">Start the installation</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=confirm&action=back
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Language / Язык</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Language / Язык</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="lang">
+<div class="card">
+<p>Choose the language for installation and first-boot setup.</p>
+<p class="muted">English is the default. Choose Русский if you need it.</p>
+<div class="lang-choice">
+<label class="choice"><input type="radio" name="lang" value="en" checked> English</label>
+<label class="choice"><input type="radio" name="lang" value="ru"> Русский</label>
+</div>
+</div>
+<div class="actions">
+<button type="submit" name="action" value="next">Next</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=disk
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Step 1. Hardware check</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 1. Hardware check</h1>
+
+<div class="card">
+<p>Processor: Test &lt;CPU&gt; &amp; Co (cores: 4)</p>
+<p>Memory: 8192 MB</p>
+<p>Network ports: eth0 eth1</p>
+<p>Boot mode: UEFI</p>
+<p>TPM 2.0: ready to use</p>
+
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="hardware">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Back</button>
+<button type="submit" name="action" value="next">Next</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=disk lang=en mirror=no boot=
+### POST / screen=confirm
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="2">
+<title>Step 4. Installing</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 4. Installing</h1>
+
+<p class="muted">Getting ready... — 0%</p>
+<div class="bar"><span style="width:0%"></span></div>
+<p class="muted">This page updates by itself.</p>
+
+</div>
+</body>
+</html>
+
+validate: scope= lang=en mirror=no boot=UEFI
+--- gui-done
+ok
+
+--- install-config.json
+{
+ "admin": {
+  "password": "",
+  "user": "nida"
+ },
+ "confirm": "yes",
+ "disk": "",
+ "hostname": "nida-pbx",
+ "kernel_args": "",
+ "lang": "en",
+ "mikopbx": {
+  "name": "Nida-OS",
+  "web_admin_login": "admin",
+  "web_admin_password": ""
+ },
+ "mirror_disk": "",
+ "network": {
+  "address": "",
+  "dns": "9.9.9.9",
+  "gateway": "",
+  "interface": "",
+  "mode": "dhcp"
+ },
+ "portal": {
+  "skip": "yes",
+  "url": "https://portal.nida.ae/"
+ },
+ "ssh_enabled": "yes",
+ "timezone": "Asia/Dubai",
+ "wireguard": {
+  "address": "10.66.66.1/24",
+  "enabled": "no",
+  "listen_port": "51820"
+ }
+}
+--- lang
+en
+
+exit 0

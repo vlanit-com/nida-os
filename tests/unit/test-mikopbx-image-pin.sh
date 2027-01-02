@@ -17,12 +17,13 @@ source "$ROOT/scripts/versions-common.sh"
 nida_versions_load || exit 1
 nida_render "$ROOT/quadlet/mikopbx.container" > "$Q"
 sandbox() { sed -E "s#(/etc/|/var/l|/opt/nida/)#$R\1#g" "$1" > "$2"; }
-sandbox "$ROOT/rootfs/lib-checks.sh" "$TMP/checks.sh"
 sandbox "$ROOT/snapshots/nida-update" "$TMP/nida-update"
 # shellcheck disable=SC1091
-source "$TMP/checks.sh"
+. "$ROOT/tests/unit/lib-doctor.sh"
+# shellcheck disable=SC1091
+. "$ROOT/rootfs/lib-checks.sh" || exit 1
 
-expect() { local rc=0; check_mikopbx-image-pin || rc=$?; [ "$rc" = "$1" ] && ok "$2" || bad "$2: rc=$rc, ждали $1"; }
+expect() { local rc=0; NIDA_DOCTOR_ROOT="$R" check_mikopbx-image-pin || rc=$?; [ "$rc" = "$1" ] && ok "$2" || bad "$2: rc=$rc, ждали $1"; }
 
 expect 2 "без файла пина — SKIP"
 

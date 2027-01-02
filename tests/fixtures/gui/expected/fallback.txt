@@ -1,0 +1,76 @@
+### GET /
+200 text/html; charset=utf-8
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">
+<title>Language / Язык</title><link rel="stylesheet" href="/static/style.css"></head>
+<body><div class="wrap"><img class="brand" src="/static/logo.svg" alt="Nida"><h1>Language / Язык</h1>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="lang">
+<div class="card">
+<p>Выберите язык установки и первичной настройки.</p>
+<p class="muted">English is the default. Choose Русский if you need it.</p>
+<div class="lang-choice">
+<label class="choice"><input type="radio" name="lang" value="en"> English</label>
+<label class="choice"><input type="radio" name="lang" value="ru" checked> Русский</label>
+</div>
+</div>
+<div class="actions">
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+</div></body></html>
+### GET /static/logo.svg
+200 image/svg+xml
+file content
+### POST / screen=hardware
+200 text/html; charset=utf-8
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">
+<title>Экран 3. Выбор диска</title><link rel="stylesheet" href="/static/style.css"></head>
+<body><div class="wrap"><img class="brand" src="/static/logo.svg" alt="Nida"><h1>Экран 3. Выбор диска</h1>
+<img class="disk-scheme" src="/static/disk-scheme.svg" alt="схема диска">
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="disk">
+<table class="form">
+<tr><td class="lbl">Целевой диск</td><td class="ctl"><select name="disk"><option value="/dev/sda">/dev/sda  50.0 GiB  Disk &quot;A&quot;  [sata]</option><option value="/dev/sdb">/dev/sdb  931.5 GiB  unknown  []</option></select></td></tr>
+<tr><td class="lbl">Режим</td><td class="ctl"><select name="mirror_mode">
+<option value="single" selected>Один диск</option>
+<option value="raid1">Зеркало RAID1</option>
+</select></td></tr>
+<tr><td class="lbl">Второй диск</td><td class="ctl"><select name="mirror_disk"><option value="">- нет -</option><option value="/dev/sda">/dev/sda (50.0 GiB)</option><option value="/dev/sdb">/dev/sdb (931.5 GiB)</option></select></td></tr>
+</table>
+<p class="muted">Будут стёрты выбранный диск и, в режиме зеркала, второй диск.</p>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+</div></body></html>
+validate: scope=boot lang=ru mirror=no boot=UEFI
+### POST / screen=wireguard
+200 text/html; charset=utf-8
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">
+<title>Экран 7. Портал</title><link rel="stylesheet" href="/static/style.css"></head>
+<body><div class="wrap"><img class="brand" src="/static/logo.svg" alt="Nida"><h1>Экран 7. Портал</h1>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="portal">
+<div class="card">
+<table class="form">
+<tr><td class="lbl">Портал</td><td class="ctl"><select name="portal_skip">
+<option value="yes" selected>Пропустить</option>
+<option value="no">Настроить после установки</option>
+</select></td></tr>
+<tr><td class="lbl">Адрес портала</td><td class="ctl"><input type="text" name="portal_url" value="https://portal.nida.ae/" placeholder="https://portal.nida.ae/"></td></tr>
+</table>
+<p class="muted">Nida Portal: https://portal.nida.ae/ . Адрес подставлен, можно заменить.</p>
+</div>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+</div></body></html>
+validate: scope=wireguard lang=ru mirror=no boot=
+--- lang
+ru
+
+running

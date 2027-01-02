@@ -17,12 +17,14 @@
 ## CI `build-iso` (с 1.2.6)
 
 - Workflow Debian: `.github/workflows/build-iso.yml`.
-- Workflow Alpine: `.github/workflows/build-iso-alpine.yml` — отдельный
-  хук на тот же тег `v*`. Собирает `make iso-alpine`, подписывает checksums,
-  догружает `*-alpine-amd64.iso` в релиз, который создал `build-iso`.
-  Уже опубликованные файлы не перезаписывает (без `--clobber`).
-- Push тега `v*` → оба workflow из исходников тега. Debian публикует релиз
-  (`--verify-tag`). Alpine ждёт релиз и добавляет только свои файлы.
+- Push тега `v*` → `build-iso` из исходников тега. Debian публикует релиз
+  (`--verify-tag`).
+- Alpine-трек **заморожен** до решения #133: новые функции и перенос на
+  Rust делаются только для Debian. Код Alpine остаётся в репозитории.
+- Workflow Alpine: `.github/workflows/build-iso-alpine.yml` — только
+  вручную. Собирает `make iso-alpine`, подписывает checksums, с
+  `release: true` догружает `*-alpine-amd64.iso` в релиз от `build-iso`
+  (без `--clobber`). Разморозка: вернуть в `on:` триггер `push.tags: ["v*"]`.
 - Ручной запуск: `workflow_dispatch` (артефакт или `release: true`).
 - **Тег и файлы релиза после публикации не меняются.** Локально ISO не
   пересобирать «поверх» опубликованного релиза — бамп версии → новый тег.
@@ -70,11 +72,12 @@ CHANGELOG — через stop-slop: факты, без штампов («поч�
 
 ## Параллельные ветки
 
-- Миграция на Python — только `feature/python-migration`.
-- Полевые фиксы и релизы — короткие ветки → master.
-- Перед мерджем миграции в master: rebase на master + полная регрессия
-  QEMU. Одновременное редактирование одних файлов в обоих потоках
-  запрещено: сначала полевой фикс в master, потом rebase миграции.
+- Полевые фиксы, релизы и перенос на Rust — короткие ветки → master.
+- Перенос на Rust: один модуль на PR, правила в
+  `docs/adr/0006-rust-system-tools.md`. Срочный фикс того же модуля
+  вливается первым, затем ветка переноса обновляется.
+- Ветки `feature/python-migration` и `feature/media-python-port`
+  заморожены.
 
 ## Полевой фидбек
 

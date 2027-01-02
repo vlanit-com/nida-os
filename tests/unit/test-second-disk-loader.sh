@@ -32,8 +32,9 @@ fresh; out="$(sync_esp "$WORK/gone")"; rc=$?
 { [ "$rc" = 0 ] && [[ "$out" == *"не монтируется"* ]]; } && ok "второй диск не отвечает: код 0, строка в журнале" || bad "нет диска: $rc $out"
 fresh; [ -n "$(sync_esp "")" ] && [ "$(cat "$A/EFI/BOOT/BOOTX64.EFI")" = new ] && ok "один диск: обновлён запасной загрузчик" || bad "один диск"
 
-# shellcheck source=../../rootfs/lib-checks.sh
-source "$ROOT/rootfs/lib-checks.sh"
+# shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-doctor.sh"
+doctor_adapter "$WORK" || exit 1
 lsblk() { printf '/dev/nvme0n1 disk nvme\n/dev/nvme1n1 disk nvme\n/dev/sda disk usb\n'; }
 smart() { local want="$1"; shift; local codes=("$@"); eval "smartctl() { case \"\$2\" in *nvme0n1) return ${codes[0]} ;; *nvme1n1) return ${codes[1]} ;; *) return 8 ;; esac; }"
     check_disk-smart; local rc=$?; [ "$rc" = "$want" ] && ok "disk-smart коды $* -> $want" || bad "disk-smart $*: $rc"; }

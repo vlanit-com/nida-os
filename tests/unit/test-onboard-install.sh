@@ -66,7 +66,7 @@ grep -q 'ALPINE_IMAGE:-alpine:3.25' "$ROOT/scripts/alpine/build.sh"
 grep -q 'nida-onboard-musl' "$ROOT/scripts/alpine/build.sh"
 ! grep -q 'Alpine ISO не ставится' "$ROOT/installer/lib/onboard.sh"
 ! grep -q 'в Alpine ISO нет nida-onboard' "$ROOT/installer/lib/install-run.sh"
-! grep -q 'Alpine ISO не ставится' "$ROOT/installer/gui/server.py"
+! grep -rq 'Alpine ISO не ставится' "$ROOT/rust/nida-gui/src"
 ! grep -q 'Alpine ISO не ставится' "$ROOT/installer/nida-installer"
 # служба первой загрузки повторяет после сбоя, туннель поднимается после ребута
 grep -q 'nida-onboard connect --loop' "$ROOT/rootfs/nida-onboard-connect.service"

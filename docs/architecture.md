@@ -166,20 +166,22 @@ fstab генерируется по UUID. Монтирование: `compress=zs
 | `nida-debug` | `/usr/local/sbin/nida-debug`: локальный архив поддержки без секретов (`docs/specs/nida-debug.md`) |
 | `mikopbx.service` | quadlet-служба контейнера MikoPBX |
 | `nida-test-agent.service` | только при `NIDA_TEST=1` в cmdline (QEMU-тесты) |
-| `nida-doctor-scheduled.timer` / `.service` | Debian: запуск `nida-doctor --json` раз в 5 минут (`OnUnitActiveSec=5min`, issue #87); на Alpine то же делает cron `*/5` в `/etc/crontabs/root` |
+| `nida-doctor-scheduled.timer` / `.service` | Debian: запуск `nida-doctor --json` раз в 5 минут (`OnUnitActiveSec=5min`, бинарник Rust, issue #87, #143); на Alpine то же делает cron `*/5` в `/etc/crontabs/root` |
 | `systemd-timesyncd.service` | NTP-синхронизация (1.2.3; FallbackNTP pool.ntp.org) |
 | `nftables.service` | firewall: input policy drop, явные разрешения (1.2.4, ADR-0003); API АТС с loopback только root: chain `output`, `oifname "lo" meta skuid != 0 tcp dport { 80, 443 } drop` (`/etc/nftables.conf`, issue #74) |
 | `ssh.service.d/00-keygen.conf` | drop-in: `ssh-keygen -A` до старта sshd (1.2.6) |
 
 ## Диагностика и периодический doctor
 
-`nida-doctor` (`/usr/local/sbin/nida-doctor`, библиотека
-`/opt/nida/lib/checks.sh`) выводит статусы `OK`/`FAIL`/`WARN`/`SKIP` и в
+`nida-doctor` (`/usr/local/sbin/nida-doctor`; на Debian бинарник
+`rust/nida-doctor`, к которому тест-агент обращается через адаптер
+`/opt/nida/lib/checks.sh`, спека `docs/specs/rust-nida-doctor.md`) выводит статусы `OK`/`FAIL`/`WARN`/`SKIP` и в
 JSON (ключ `result` = `OK`/`WARN`/`FAIL`; код возврата 0 без `FAIL`, 1
 при `FAIL`). На установленной системе его раз в 5 минут вызывает обёртка
-`/usr/local/sbin/nida-doctor-scheduled` (Debian — systemd timer, Alpine —
-`crond`); в live-установщике периодический запуск отключён. Обёртка под
-`flock -n` и `timeout` атомарно пишет `/var/lib/nida/doctor-last.json`
+`/usr/local/sbin/nida-doctor-scheduled` (Debian — бинарник из
+`rust/nida-doctor` и systemd timer, Alpine — скрипт и `crond`); в
+live-установщике периодический запуск отключён. Обёртка под
+`flock` и с таймаутом 180 с атомарно пишет `/var/lib/nida/doctor-last.json`
 (`checked_at`, `status`, `exit_code`, `checks`) и пишет в журнал
 (`logger -t nida-doctor` и stdout → journald/syslog) только переходы
 проверок: новый `FAIL`/`WARN` и возврат в `OK` — каждый по одному разу
@@ -218,7 +220,7 @@ logind (`/etc/systemd/logind.conf.d/01-nida.conf`, 1.2.4):
   контрольных сумм → публикация релиза (`--verify-tag`). Тег и уже
   опубликованные файлы после публикации не меняются (идея #11).
 - Workflow `build-iso-alpine` (`.github/workflows/build-iso-alpine.yml`):
-  тот же тег, отдельная сборка `make iso-alpine`. Pin контейнера сборки
+  трек заморожен, запуск только вручную, отдельная сборка `make iso-alpine`. Pin контейнера сборки
   golden/live: `alpine:3.25` (`NIDA_ALPINE_IMAGE`). В релиз добавляются
   только `*-alpine-amd64.iso` и подписи; Debian ISO не пересобирается
   и не перезаписывается. Спека: `docs/specs/alpine-3.25-iso.md`.
@@ -243,8 +245,8 @@ logind (`/etc/systemd/logind.conf.d/01-nida.conf`, 1.2.4):
 - Реестр экранов: `installer/screens.yaml` (id / title / enabled / phase).
   Первый collect-экран — язык (дефолт English). Alpine live — dialog,
   тот же первый шаг; locale live `C.UTF-8`.
-  GUI ходит только по `enabled: true` collect; handlers в
-  `installer/gui/server.py` (`RENDERERS`).
+  GUI ходит только по `enabled: true` collect; обработчики в
+  `rust/nida-gui/src/`.
   Сводка подтверждения показывает язык, TPM 2.0, диск, сеть (интерфейс,
   режим; для static — IP с префиксом, шлюз и DNS; для DHCP — строка DHCP)
   и портал. В TUI у списков есть `on_submit` на Enter, подпись `SSH:` и
@@ -254,6 +256,14 @@ logind (`/etc/systemd/logind.conf.d/01-nida.conf`, 1.2.4):
   (default `default`).
 - Контракт данных: `/run/nida/install-config.json` через
   `nida-probe` + `config-json.sh`; этапы — `install-run.sh`.
+- Обнаружение оборудования, TPM, дисков и интерфейсов: Rust-бинарник
+  `nida-probe` (`rust/nida-probe`). Bash-функции в `installer/lib/` —
+  обёртки над ним. Спека: `docs/specs/rust-nida-probe.md`.
+- Проверка настроек для GUI, dialog и autoinstall: Rust-бинарник
+  `nida-validate` (`rust/nida-validate`). Сведения о машине собирает
+  `installer/lib/validate.sh`. Спека: `docs/specs/rust-nida-validate.md`.
+- HTTP-сервер GUI: Rust-бинарник `nida-gui` (`rust/nida-gui`),
+  `127.0.0.1:8765`. Спека: `docs/specs/rust-nida-gui.md`.
 - Спека / галерея: `docs/specs/gui-installer.md`, `docs/gui-installer.md`.
 
 ## Безопасность установщика
@@ -263,7 +273,7 @@ logind (`/etc/systemd/logind.conf.d/01-nida.conf`, 1.2.4):
 - Нет фиксированных `/dev/sda|nvme0n1`.
 - Деструктивные операции — только после явного подтверждения (интерактив)
   или `confirm: yes` (только автоустановка в тестах).
-- Статический сетевой адрес — только IPv4 CIDR с префиксом; проверка в UI
-  и в `install_validate_preflight` до `apply_live_network` и разметки диска
+- Статический сетевой адрес — только IPv4 CIDR с префиксом; проверка
+  через `nida-validate` в UI и в `install_validate_preflight` до `apply_live_network` и разметки диска
   (для JSON и autoinstall). Alpine `netmask` вычисляется из префикса.
 - Контрольные суммы payload проверяются перед разметкой.

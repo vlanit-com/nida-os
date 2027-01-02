@@ -107,21 +107,13 @@ installer_system_size_pct() {
     yaml_get "$PAYLOAD/build.yaml" installer.system_size_pct 25
 }
 
-# root-LV (MiB) из процента usable-диска. Чистая функция (тестируется).
+NIDA_VALIDATE_BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/nida-validate"
+
+# root-LV (MiB) из процента usable-диска. Расчёт в rust/nida-validate.
 # installer_root_mib <usable_mib>
 installer_root_mib() {
-    local usable="$1" pct
-    pct="$(installer_system_size_pct)"
-    awk -v u="$usable" -v p="$pct" 'BEGIN {
-        if (p < 1) p = 1
-        if (p > 90) p = 90
-        print int(u * p / 100)
-    }'
+    "$NIDA_VALIDATE_BIN" root "$(installer_system_size_pct)" "$1"
 }
-
-# Минимальный размер Data-LV, ГиБ: ниже этого установщик отказывает
-# в установке (проверка до деструктивных операций).
-DATA_MIN_GIB=8
 
 # Трек ОС целевого rootfs ($1 = mountpoint) или текущего хоста.
 is_alpine_root() {

@@ -361,7 +361,7 @@ WARN, не FAIL. Спека: `docs/specs/t11-performance-baseline.md`.
 - gui-screens-registry — collect-экраны из `installer/screens.yaml`;
   `enabled: false` пропускает шаг; shots `docs/gui-installer/shots/`.
 - gui-branding-profile — `NIDA_BRANDING=default` подставляет logo/
-  theme.css; переключение профиля без правки server.py.
+  theme.css; переключение профиля без правки `nida-gui`.
 - installer-wg-step — отдельный экран WireGuard (GUI / Cursive / dialog);
   `wireguard.enabled` в install-config; shots 04-system без WG,
   05-wireguard.

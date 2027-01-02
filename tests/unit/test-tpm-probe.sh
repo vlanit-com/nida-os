@@ -3,6 +3,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-probe.sh"
+export INSTALL_LANG=en
+# shellcheck disable=SC1091
 . "$ROOT/installer/lib/hardware.sh"
 
 fail=0
@@ -88,5 +91,19 @@ collect_tpm_info
   && echo "$HW_TPM_REASON" | grep -q 'tpm2_getcap' \
   && ok "tpm2_getcap: постоянный отказ даёт usable=false" \
   || bad "tpm2_getcap fail: usable=$HW_TPM_USABLE reason=$HW_TPM_REASON"
+
+# раскладка установленной системы: /opt/nida/{lib,bin}, без lang.sh
+mkdir -p "$WORK/opt/lib" "$WORK/opt/bin"
+cp "$ROOT/installer/lib/hardware.sh" "$WORK/opt/lib/"
+cp "$ROOT/installer/bin/nida-probe" "$WORK/opt/bin/"
+dev_json="$(unset INSTALLER_DIR; set -Eeuo pipefail; . "$WORK/opt/lib/hardware.sh"; tpm_status_json)"
+echo "$dev_json" | grep -q 'did not answer tpm2_getcap' \
+  && ok "раскладка /opt/nida: tpm_status_json работает" || bad "раскладка /opt/nida: $dev_json"
+rm "$WORK/opt/bin/nida-probe"
+if ( unset INSTALLER_DIR; . "$WORK/opt/lib/hardware.sh"; tpm_status_json ) >/dev/null 2>&1; then
+  bad "без бинаря tpm_status_json вернул 0"
+else
+  ok "без бинаря tpm_status_json возвращает ошибку"
+fi
 
 exit $fail

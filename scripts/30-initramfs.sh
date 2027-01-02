@@ -23,6 +23,10 @@ install -D -m 0644 "$PROJECT_ROOT/live/initramfs-conf.d-nida-live.conf" \
 install -D -m 0644 "$PROJECT_ROOT/live/initramfs-modules-nida-live" \
     "$ROOTFS/etc/initramfs-tools/modules"
 # полная синхронизация installer (GUI/Cursive/libs) — cp, не частичный список
+[ -x "$PROJECT_ROOT/installer/bin/nida-gui" ] || {
+    echo "ОШИБКА: нет installer/bin/nida-gui — сначала scripts/build-rust.sh" >&2
+    exit 1
+}
 rm -rf "$ROOTFS/opt/nida/installer"
 cp -a "$PROJECT_ROOT/installer/." "$ROOTFS/opt/nida/installer/"
 rm -rf "$ROOTFS/opt/nida/installer/tui-cursive/target"
@@ -30,7 +34,6 @@ chown -R root:root "$ROOTFS/opt/nida/installer"
 chmod 0755 "$ROOTFS/opt/nida/installer/nida-installer"
 chmod 0755 "$ROOTFS/opt/nida/installer/bin/"* 2>/dev/null || true
 chmod 0755 "$ROOTFS/opt/nida/installer/gui/"*.sh 2>/dev/null || true
-chmod 0755 "$ROOTFS/opt/nida/installer/gui/server.py"
 
 log "сборка initramfs (chroot live rootfs)"
 chroot "$ROOTFS" sh -c "

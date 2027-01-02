@@ -19,8 +19,9 @@ fail=0
 ok()   { echo "PASS $1"; }
 bad()  { echo "FAIL $1"; fail=1; }
 
-# shellcheck source=../../rootfs/lib-checks.sh
-source "$ROOT/rootfs/lib-checks.sh"
+# shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-doctor.sh"
+doctor_adapter "$WORK" || exit 1
 
 # 1. Контракт: для каждой проверки в CHECK_GROUPS есть check_/desc_/hint_
 missing=0
@@ -65,7 +66,7 @@ hostname() { return 1; }
 check_hostname; rc=$?
 unset -f hostname
 [ "$rc" = "1" ] && ok "ошибка hostname -> FAIL" || bad "ошибка hostname: rc=$rc"
-if { desc_hostname; grep '^desc_en_hostname' "$ROOT/rootfs/lib-checks-en.sh"; } | grep -q nida; then
+if { desc_hostname; grep -A2 'id: "hostname"' "$ROOT/rust/nida-doctor/src/catalog.rs" | grep 'desc:'; } | grep -q nida; then
     bad "описание hostname упоминает nida"
 else
     ok "описание hostname не требует nida"
@@ -228,10 +229,9 @@ getent() { return 1; }
 check_apt-upgradable; rc=$?
 [ "$rc" = "2" ] && ok "apt-upgradable offline -> SKIP" || bad "apt-upgradable SKIP: rc=$rc"
 getent() { return 0; }
-apt-get() { return 0; }
 apt() { echo "libgpgme11t64/stable-security 1.24.2-3+deb13u1 amd64 [upgradable from: 1.24.2-3]"; }
 check_apt-upgradable; rc=$?
-unset -f getent apt-get apt
+unset -f getent apt
 [ "$rc" = "3" ] && ok "apt-upgradable pending -> WARN" || bad "apt-upgradable WARN: rc=$rc"
 
 # 13. ota-package-present: нет USB → SKIP
@@ -263,12 +263,9 @@ declare -F check_tpm-status >/dev/null && ok "check_tpm-status существу�
   || bad "нет check_tpm-status"
 
 # нет tpm2_getcap -> FAIL
-OLD_PATH="$PATH"
 mkdir -p "$WORK/emptybin"
-PATH="$WORK/emptybin"
-check_tpm2-tools; rc=$?
+PATH="$WORK/emptybin" "$NIDA_DOCTOR_BIN" lib check tpm2-tools; rc=$?
 [ "$rc" = "1" ] && ok "tpm2-tools missing -> FAIL" || bad "tpm2-tools missing rc=$rc"
-PATH="$OLD_PATH"
 
 # нет файла статуса -> WARN; usable=false -> не FAIL
 NIDA_TPM_JSON="$WORK/missing-tpm.json"
@@ -338,7 +335,7 @@ grep -q connect <<<"$usage" && ok "onboard-client noisy usage still has connect"
 # 18. atc-dns-configured (issue #94)
 echo "${CHECK_GROUPS[*]}" | grep -q atc-dns-configured \
   && ok "atc-dns-configured в CHECK_GROUPS" || bad "atc-dns-configured не в группах"
-[ "$(grep -c 'mikopbx:.*atc-dns-configured' "$ROOT/rootfs/lib-checks.sh")" = "2" ] \
+[ "$(grep -c 'mikopbx:.*atc-dns-configured' "$ROOT/rootfs/alpine/lib-checks.sh")" = "2" ] \
   && ok "atc-dns-configured в обеих mikopbx-группах (Debian/Alpine)" \
   || bad "atc-dns-configured не в обеих группах"
 for f in desc hint; do
