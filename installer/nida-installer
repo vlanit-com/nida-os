@@ -161,7 +161,8 @@ $warn"
             "$(nida_msg dlg.disk_prompt)" \
             18 78 10 "${menu_items[@]}" --stdout)" || exit 1
         TARGET_DISK="$(eval echo \$DISK_$choice)" MIRROR_DISK=""
-        dialog_check disk || continue
+        # vg0 проверяется ниже, когда известен выбор зеркала.
+        (vg0_pvs() { :; }; dialog_check disk) || continue
         size_bytes="$(disk_size_bytes "$TARGET_DISK")"
         warn_gb="$(yaml_get "$PAYLOAD/build.yaml" installer.warn_disk_gb 64)"
         warn_bytes=$((warn_gb * 1024 * 1024 * 1024))
@@ -171,42 +172,44 @@ $warn"
 $(nida_msg dlg.disk_small "gb=$warn_gb")"
         dialog --title "$(nida_msg dlg.disk_confirm_title)" --yesno "$msg
 
-$(nida_msg dlg.continue)" 12 70 && break
-    done
-    if [ "${#DISKS[@]}" -ge 2 ]; then
-        c="$(dialog --title "$(nida_msg dlg.mirror_mode_title)" --menu \
-            "$(nida_msg dlg.mirror_mode)" 11 70 4 \
-            1 "$(nida_msg dlg.mirror_single)" \
-            2 "$(nida_msg dlg.mirror_raid)" --stdout)" || exit 1
-        if [ "$c" = "2" ]; then
-            items=(); i=1
-            for d in "${DISKS[@]}"; do
-                dev="${d%%|*}"
-                [ "$dev" = "$TARGET_DISK" ] && continue
-                IFS='|' read -r _d size tran model <<< "$d"
-                items+=("$i" "$dev  $(human_gb "$size") GiB  ${model:-unknown}  [${tran:-sata}]")
-                eval "MDISK_$i='$dev'"
-                i=$((i+1))
-            done
-            c="$(dialog --title "$(nida_msg dlg.mirror_pick_title)" --menu \
-                "$(nida_msg dlg.mirror_pick)" \
-                14 70 8 "${items[@]}" --stdout)" || exit 1
-            MIRROR_DISK="$(eval echo \$MDISK_$c)"
-            dialog_check disk || exit 1
-            a_bytes="$(disk_size_bytes "$TARGET_DISK")"
-            b_bytes="$(disk_size_bytes "$MIRROR_DISK")"
-            min_disk_bytes=$(( a_bytes < b_bytes ? a_bytes : b_bytes ))
-            msg="$(nida_msg dlg.mirror_line "a=$TARGET_DISK" "b=$MIRROR_DISK")"
-            if [ "$a_bytes" != "$b_bytes" ]; then
-                msg="$msg
+$(nida_msg dlg.continue)" 12 70 || continue
+        if [ "${#DISKS[@]}" -ge 2 ]; then
+            c="$(dialog --title "$(nida_msg dlg.mirror_mode_title)" --menu \
+                "$(nida_msg dlg.mirror_mode)" 11 70 4 \
+                1 "$(nida_msg dlg.mirror_single)" \
+                2 "$(nida_msg dlg.mirror_raid)" --stdout)" || exit 1
+            if [ "$c" = "2" ]; then
+                items=(); i=1
+                for d in "${DISKS[@]}"; do
+                    dev="${d%%|*}"
+                    [ "$dev" = "$TARGET_DISK" ] && continue
+                    IFS='|' read -r _d size tran model <<< "$d"
+                    items+=("$i" "$dev  $(human_gb "$size") GiB  ${model:-unknown}  [${tran:-sata}]")
+                    eval "MDISK_$i='$dev'"
+                    i=$((i+1))
+                done
+                c="$(dialog --title "$(nida_msg dlg.mirror_pick_title)" --menu \
+                    "$(nida_msg dlg.mirror_pick)" \
+                    14 70 8 "${items[@]}" --stdout)" || exit 1
+                MIRROR_DISK="$(eval echo \$MDISK_$c)"
+                dialog_check disk || continue
+                a_bytes="$(disk_size_bytes "$TARGET_DISK")"
+                b_bytes="$(disk_size_bytes "$MIRROR_DISK")"
+                min_disk_bytes=$(( a_bytes < b_bytes ? a_bytes : b_bytes ))
+                msg="$(nida_msg dlg.mirror_line "a=$TARGET_DISK" "b=$MIRROR_DISK")"
+                if [ "$a_bytes" != "$b_bytes" ]; then
+                    msg="$msg
 
 $(nida_msg dlg.mirror_size "a=$(human_gb "$a_bytes")" "b=$(human_gb "$b_bytes")" "min=$(human_gb "$min_disk_bytes")")"
-            fi
-            dialog --title "$(nida_msg dlg.mirror_confirm_title)" --yesno "$msg
+                fi
+                dialog --title "$(nida_msg dlg.mirror_confirm_title)" --yesno "$msg
 
 $(nida_msg dlg.continue)" 13 70 || exit 1
+            fi
         fi
-    fi
+        [ -n "$MIRROR_DISK" ] || dialog_check disk || continue
+        break
+    done
 
     NET_IFACE="" NET_MODE="dhcp" NET_ADDR="" NET_GW="" NET_DNS="9.9.9.9"
     ifaces=(); i=1

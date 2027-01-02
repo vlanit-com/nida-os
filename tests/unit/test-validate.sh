@@ -305,6 +305,23 @@ run_installer
 ! [ -s "$FAKE_CALLS" ] && grep -q 'ERROR: /dev/vdb2' "$WORK/out" && ok "dialog preflight blocks start" || bad "dialog preflight: $(cat "$WORK/out")"
 cp "$WORK/disk.bak" "$I/lib/disk.sh"
 
+# dialog: vg0 прежнего зеркала проверяется после выбора режима.
+echo 'vg0_pvs() { echo /dev/vda2; echo /dev/vdb2; }' >> "$I/lib/disk.sh"
+back_to_disk() { grep -A1 -- '^--msgbox /dev/vd.2' "$WORK/dialog.log" | grep -q -- '18 78 10'; }
+# Режим одного диска отклонён, затем выбрано зеркало.
+answers 1 1 1 1 2 1 1 1 nida-pbx nida S3cretAdminPw 1 UTC Nida-OS "" 2 1 https://portal.nida.ae/
+run_installer
+back_to_disk && grep -qx 'stages /dev/vda /dev/vdb' "$FAKE_CALLS" && ok "dialog reinstalls over mirror" || bad "dialog over mirror: $(cat "$WORK/out" "$WORK/dialog.log")"
+echo 'vg0_pvs() { echo /dev/vda2; echo /dev/vdb2; echo /dev/vdc2; }' >> "$I/lib/disk.sh"
+answers 1 1 2 1
+run_installer
+! [ -s "$FAKE_CALLS" ] && back_to_disk && ok "dialog retries after bad mirror" || bad "dialog bad mirror: $(cat "$WORK/dialog.log")"
+echo 'list_candidate_disks() { echo "/dev/vda|$(disk_size_bytes /dev/vda)|virtio|Test"; }' >> "$I/lib/disk.sh"
+answers 1 1
+run_installer
+! [ -s "$FAKE_CALLS" ] && back_to_disk && grep -B1 -- '^--msgbox' "$WORK/dialog.log" | grep -q ' 12 70$' && ok "dialog checks vg0 with one disk" || bad "dialog one disk: $(cat "$WORK/dialog.log")"
+cp "$WORK/disk.bak" "$I/lib/disk.sh"
+
 grep -qE 'S3cret|Zq7xK' "$WORK/argv" && bad "secret in argv" || ok "no secrets in argv"
 
 # Сбой сбора сведений или отсутствие бинаря останавливают установку.
