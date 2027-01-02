@@ -119,7 +119,7 @@ s_healthy() {
     healthy
     run --fix-hints; json
     NIDA_DOCTOR_LANG=en run --fix-hints; NIDA_DOCTOR_LANG=en json
-    run --quiet; run --quiet --json | head -4
+    run --quiet; run --quiet --json | sed -n 1,4p
 }
 
 s_cli() {
