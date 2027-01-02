@@ -20,7 +20,7 @@ jobs:
       - name: Python deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-pil python3-yaml
+          sudo apt-get install -y --no-install-recommends python3-pil python3-yaml squashfs-tools
 
       - name: Rust 1.85
         run: |

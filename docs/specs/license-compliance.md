@@ -19,6 +19,7 @@ VLANIT FOR INFORMATION TECHNOLOGY (Nida), `support@nida.ae`.
 | Что | Значение | Файл | Проверка |
 |---|---|---|---|
 | Инвентарь | dpkg / apk / docker-save / Cargo.lock / boot; live и golden отдельно | `scripts/compliance/inventory.py` | `make compliance-inventory ISO=...` |
+| Распаковка live | `unsquashfs -no-xattrs -excludes ... dev`: без root и без каталога `/dev`; остальные ошибки распаковки останавливают шаг | `inventory.py` (`_extract_squash`) | unit `test-compliance-inventory.sh` |
 | Политика | unknown = BLOCK в отчёте; `enforce: report` пока не стопит релиз | `compliance/policy.yaml` | `make compliance-check` |
 | Slim | copyright → `/usr/share/licenses/nida/debian/` | `scripts/slim-rootfs.sh` | `tests/unit/test-slim-rootfs.sh` |
 | Отчёт CI | inventory + verify до публикации ISO и OTA; BLOCK пишется в `check.json`; на новый тег кладутся SBOM, notices, diff, `sources-urls.json` и kit (`licences.tar.gz`); Alpine и Debian kit собираются локально в workflow | `build-iso.yml`, `build-iso-alpine.yml`, `build-update-package.sh` | workflow на теге |
@@ -79,6 +80,7 @@ VLANIT FOR INFORMATION TECHNOLOGY (Nida), `support@nida.ae`.
 
 ## Отклонённые
 
+- Распаковка через `sudo` в CI: остаются файлы root, нужно менять владельца.
 - Syft как обязательный сканер: свой SPDX из фактических БД пакетов.
 - Пересборка 1.4.13 ради copyright в старом ISO.
 - Подставить GPL MikoPBX Core на всю ОС T2.

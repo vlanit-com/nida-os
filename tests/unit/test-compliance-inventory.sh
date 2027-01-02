@@ -156,4 +156,23 @@ assert new_sha!=old_sha
 print("digest change detected")
 PY
 
+# Распаковка live-образа без root: файлы устройств и xattr trusted.* пропускаются.
+if command -v mksquashfs >/dev/null && command -v unsquashfs >/dev/null; then
+  mksquashfs "$TMP/deb" "$TMP/live.sq" -quiet -noappend \
+    -p "dev d 755 0 0" -p "dev/null c 666 0 0 1 3" -p "var x trusted.nida=1" >/dev/null
+  python3 - "$ROOT/scripts/compliance" "$TMP/live.sq" "$TMP/live" <<'PY'
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from inventory import _extract_squash
+dest = Path(sys.argv[3])
+_extract_squash(Path(sys.argv[2]), dest)
+assert (dest / "var/lib/dpkg/status").is_file()
+assert not (dest / "dev").exists()
+print("squashfs extracted without dev and xattrs")
+PY
+else
+  echo "SKIP squashfs: нет mksquashfs/unsquashfs"
+fi
+
 echo "PASS test-compliance-inventory"

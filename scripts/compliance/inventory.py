@@ -261,7 +261,11 @@ def _extract_squash(squash: Path, dest: Path) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     unsquash = shutil.which("unsquashfs")
     if unsquash:
-        subprocess.check_call([unsquash, "-d", str(dest), str(squash)], stdout=subprocess.DEVNULL)
+        # Without root, device nodes and trusted.* xattrs make unsquashfs fail.
+        subprocess.check_call(
+            [unsquash, "-no-xattrs", "-excludes", "-d", str(dest), str(squash), "dev"],
+            stdout=subprocess.DEVNULL,
+        )
         return
     seven = shutil.which("7z")
     if not seven:
