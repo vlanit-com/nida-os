@@ -170,6 +170,8 @@ if atc_openrc; then
 else
     log "переключение quadlet на $IMG_REF"
     sed -i "s|^Image=.*|Image=$IMG_REF|" /etc/containers/systemd/mikopbx.container
+    # Новый пин для проверки mikopbx-image-pin; откат вернёт прежний вместе с @.
+    printf '%s\n' "$IMG_REF" > /etc/nida/mikopbx-image-pin
     systemctl daemon-reload
 fi
 

@@ -113,6 +113,13 @@ start() {
     eend $?
 }
 
+# MikoPBX при каждом старте снова открывает mikopbx.db (644). При загрузке
+# heal ещё не запущен, и OpenRC стартует его сам; --nodeps убирает ожидание
+# mikopbx, который сейчас стартует.
+start_post() {
+    rc-service --nodeps nida-atc-password-heal --ifstarted restart || true
+}
+
 stop() {
     ebegin "Stopping $CONTAINER_NAME"
     local t

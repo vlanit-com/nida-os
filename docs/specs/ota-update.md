@@ -71,7 +71,8 @@
    - `nida-snapshot create pre-update` (read-only, на всё);
    - импорт образа: `zstd -dc | podman load`, тег `localhost/nida/mikopbx:<new>`;
    - смена тега в quadlet (`/etc/containers/systemd/mikopbx.container`),
-     `systemctl daemon-reload`;
+     `systemctl daemon-reload`; на Debian новый образ записывается и в
+     `/etc/nida/mikopbx-image-pin` (см. `mikopbx-pin.md`);
    - остановка контейнера, старт с новым образом;
    - онлайн-режим дополнительно: `apt-get update && apt-get -y upgrade`
      (только security, sources — штатные Debian; при сбое apt — предупреждение,

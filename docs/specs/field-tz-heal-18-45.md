@@ -33,6 +33,8 @@ exit 1 → `degraded`.
 **Решение:** в `nida-atc-password-heal.sh` на каждом витке ожидания /
 ретраев — проверка `mikopbx_running` (юнит active или контейнер
 Running). Стоп → log + **exit 0** (без failed).
+На Debian `PartOf=mikopbx.service` останавливает heal раньше, сигналом
+SIGTERM; `SuccessExitStatus=SIGTERM` в юните считает это успехом.
 
 **Проверка:**
 - Во время ожидания heal: `systemctl stop mikopbx` → heal завершается

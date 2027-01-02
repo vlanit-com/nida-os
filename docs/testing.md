@@ -41,8 +41,9 @@ serial — проверка сразу падает. Нет serial-лога по
 ограничена 5 с; мёртвый mux не держит стенд.
 Debian `nida-test-agent.service`: `TimeoutStartSec=5400`, чтобы TCG-прогон
 не убивал агента на 900 с.
-Опубликованный ISO без `build/iso-staging`: скрипт кладёт `autoinstall.yaml`
-в копию образа.
+Если задан `NIDA_TEST_ISO` (так запускает `make test-alpine`) или нет
+`build/iso-staging`, скрипт кладёт `autoinstall.yaml` в копию этого ISO.
+Явно указанный образ всегда важнее staging, оставшегося от другой сборки.
 
 Сценарии используют профиль `tests/integration/autoinstall.yaml`
 (автоустановка на /dev/vda, 64 GiB, DHCP, тест-агент `NIDA_TEST=1`).
@@ -56,7 +57,11 @@ ISO прошлых версий. Текущая и проверенная вер
 (фаза 2, без ISO, общий NVRAM OVMF) — отдельные запуски QEMU. Тест-агент
 (`rootfs/nida-test-agent.sh`, активен только при `NIDA_TEST=1` в cmdline)
 выполняет 16 проверок на устройстве и публикует `NIDA_TEST: PASS/FAIL …`,
-`NIDA_TEST_PASS` / `NIDA_TEST_FAIL` на ttyS0. После успешных проверок
+`NIDA_TEST_PASS` / `NIDA_TEST_FAIL` на ttyS0. Перед `nida-doctor` агент до
+120 с ждёт завершения `nida-atc-password-heal` и DNS в контейнере. Если
+doctor нашёл FAIL, агент пишет каждую упавшую проверку в
+`/var/log/nida-test-agent.log` и на serial строкой
+`NIDA_TEST: DIAG nida-doctor: FAIL <id> …`. После успешных проверок
 агент перезагружает устройство и проверяет сохранение данных и автозапуск
 MikoPBX (REBOOT_TEST_PASS).
 

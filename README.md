@@ -172,6 +172,11 @@ Alpine: группа `wheel` и `/etc/sudoers.d/wheel`.
 передаёт `Environment=` в контейнер только оттуда; кавычкование значений
 с пробелами). Файл quadlet: 0600.
 
+**Пин образа АТС (Debian).** Ожидаемый образ хранится в
+`/etc/nida/mikopbx-image-pin`: при сборке берётся из `config/build.yaml`,
+`nida-update` заменяет его новым. Проверка: `nida-doctor`
+(`mikopbx-image-pin`). Спека: `docs/specs/mikopbx-pin.md`.
+
 **DNS контейнера АТС (issue #94).** Что: серверы имён АТС берутся из
 `network.dns` мастера (дефолт `9.9.9.9`), невалидный/инъекционный ввод
 заменяется дефолтом `9.9.9.9`. Из списка берутся не более 2 уникальных IPv4
@@ -199,7 +204,8 @@ MikoPBX при каждом старте пересоздаёт `/etc/resolv.con
 **Данные АТС.** Каталоги `/var/spool/mikopbx`, `cf`, `storage` — режим
 `0700`, владелец — `www` контейнера (uid/gid 1011:1011, он же в quadlet
 `ID_WWW_USER/GROUP`). База `mikopbx.db*` без битов group/other; владелец
-и права остальных файлов не меняются. stdout контейнера пишется драйвером
+и права остальных файлов не меняются. Права базы закрываются заново после
+каждого запуска контейнера, включая restart (`nida-atc-password-heal`). stdout контейнера пишется драйвером
 `k8s-file` в `ctr.log` внутри root-only хранилища Podman (лимит 10 МБ), а не
 в journald — баннер MikoPBX печатает `CloudInstanceId` открытым текстом.
 Проверки: `atc-db-not-public`, `atc-password-not-in-journal`.

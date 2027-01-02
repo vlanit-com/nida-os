@@ -309,7 +309,47 @@ check "pids-limit" lib
 if ! is_openrc; then
     check "handle-power-key" sh -c "busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager HandlePowerKey 2>/dev/null | grep -q ignore"
 fi
-if sh -c "nida-doctor --quiet" >>"$AGENT_LOG" 2>&1; then
+# heal синхронизирует DNS в контейнере уже после баннера готовности.
+# На Debian готовая служба остаётся active (RemainAfterExit), на Alpine —
+# started, поэтому смотрим activating и pid фонового процесса.
+_heal_running() {
+    local pid
+    if is_openrc; then
+        pid="$(cat /run/nida-atc-password-heal.pid 2>/dev/null)"
+        [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
+    else
+        [ "$(systemctl show nida-atc-password-heal.service -p ActiveState --value 2>/dev/null)" = activating ]
+    fi
+}
+# Ждём heal и DNS не дольше ~120 с; итог всё равно выносит doctor.
+_wait_heal_dns() {
+    local i rc
+    for i in $(seq 1 24); do
+        if ! _heal_running; then
+            rc=0
+            check_atc-dns-configured >/dev/null 2>&1 || rc=$?
+            [ "$rc" != 1 ] && return 0
+        fi
+        sleep 5
+    done
+    out "DIAG nida-doctor: heal или DNS не готовы за 120 с, запускаем doctor"
+}
+_wait_heal_dns
+unset -f _wait_heal_dns _heal_running
+
+# Полный отчёт того же прогона: при FAIL видно, какая проверка упала.
+doctor_rc=0
+doctor_out="$(nida-doctor 2>&1)" || doctor_rc=$?
+if [ "$doctor_rc" != 0 ]; then
+    doctor_out="$(printf '%s\n' "$doctor_out" | sed "s/$(printf '\033')\[[0-9;]*m//g")"
+    doctor_fail="$(printf '%s\n' "$doctor_out" | sed -n 's/^ *\(FAIL .*\)/\1/p')"
+    [ -n "$doctor_fail" ] || doctor_fail="rc=$doctor_rc $(printf '%s\n' "$doctor_out" | tail -5)"
+    printf '%s\n' "$doctor_fail" | while IFS= read -r line; do
+        echo "nida-doctor: $line" >>"$AGENT_LOG"
+        out "DIAG nida-doctor: $line"
+    done
+fi
+if [ "$doctor_rc" = 0 ]; then
     out "PASS nida-doctor"; pass=$((pass+1))
 elif [ "${npv_vg0:-2}" -lt 2 ]; then
     out "WARN-CHECK FAIL nida-doctor (деградация зеркала ожидаема, фаза degraded)"
@@ -327,11 +367,13 @@ _check_doctor_scheduled() {
         systemctl is-enabled --quiet nida-doctor-scheduled.timer || return 1
     fi
     /usr/local/sbin/nida-doctor-scheduled || return 1
-    for _ in 1 2 3 4 5; do
+    # Обёртка выходит с 0 без записи, если блокировку держит прогон по
+    # расписанию. Ждём его результат до 240 с (таймаут doctor — 180 с).
+    for _ in $(seq 1 48); do
         test -s /var/lib/nida/doctor-last.json && break
-        sleep 3
-        /usr/local/sbin/nida-doctor-scheduled || true
+        sleep 5
     done
+    test -s /var/lib/nida/doctor-last.json || /usr/local/sbin/nida-doctor-scheduled || true
     python3 - /var/lib/nida/doctor-last.json <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))

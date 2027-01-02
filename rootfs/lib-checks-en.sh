@@ -3,7 +3,7 @@
 # Loaded by nida-doctor when install language is en (or NIDA_DOCTOR_LANG=en).
 # Sourced after checks.sh; falls back to Russian desc_/hint_ for unknown ids.
 
-desc_en_hostname() { echo "hostname is set (nida)"; }
+desc_en_hostname() { echo "hostname is set"; }
 hint_en_hostname() { hint_hostname; }
 
 desc_en_timezone-set() { echo "time zone is set (/etc/timezone)"; }
@@ -189,7 +189,7 @@ hint_en_apt-upgradable() { hint_apt-upgradable; }
 desc_en_pre-update-snapshot() { echo "pre-update snapshot exists (rollback)"; }
 hint_en_pre-update-snapshot() { hint_pre-update-snapshot; }
 
-desc_en_mikopbx-image-pin() { echo "PBX image matches build.yaml pin"; }
+desc_en_mikopbx-image-pin() { echo "PBX image matches the pinned version"; }
 hint_en_mikopbx-image-pin() { echo "nida-update / check Image= in mikopbx.container"; }
 
 desc_en_ota-package-present() { echo "nida-update package on USB (signed)"; }

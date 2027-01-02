@@ -172,7 +172,9 @@ fi
 [ -f "$ISO" ] || { echo "Нет $ISO — выполните make iso"; exit 1; }
 [ -f "$OVMF_CODE" ] || { echo "Нет OVMF — скачайте пакет ovmf в tools/"; exit 1; }
 # Локальная сборка: staging + efi.img. Опубликованный ISO: graft autoinstall.
-if [ -d "$STAGING" ] && [ -f "$EFI_IMG" ]; then
+# Явный NIDA_TEST_ISO всегда идёт через graft: staging может остаться от
+# другой сборки (например, Debian при make test-alpine).
+if [ -z "${NIDA_TEST_ISO:-}" ] && [ -d "$STAGING" ] && [ -f "$EFI_IMG" ]; then
     TEST_ISO_MODE=staging
 elif [ -f "$ISO" ]; then
     TEST_ISO_MODE=graft
@@ -863,6 +865,7 @@ report_failures() {
     grep "NIDA_TEST: FAIL" "$log" 2>/dev/null | sort -u | while read -r l; do
         fail "$l"
     done || true
+    grep -o "NIDA_TEST: DIAG nida-doctor: .*" "$log" 2>/dev/null | tr -d '\r' | sort -u || true
     grep -E "NIDA_INSTALL_FAILED" "$log" 2>/dev/null | head -1 | while read -r l; do
         fail "$l"
     done || true
