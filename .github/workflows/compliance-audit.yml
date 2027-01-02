@@ -34,6 +34,7 @@ jobs:
           python3 scripts/compliance/issues.py --matrix /tmp/compliance-restore-matrix.json --out /tmp/compliance-issue-plan.json
           python3 scripts/compliance/audit.py --health --health-file /tmp/compliance-audit-health.json
       - name: Audit artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: compliance-audit

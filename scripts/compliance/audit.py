@@ -11,6 +11,8 @@ or source file listed on the release, required Debian kit/sources of the
 current supported release) fails the job. Missing Alpine licence kits and
 missing historical kits are recorded as FAIL gap rows in the audit JSON.
 Those gaps are expected and do not make the weekly job look like a crash.
+
+If the nida-os-sources API fails, source files are probed by direct URL.
 """
 from __future__ import annotations
 
@@ -46,6 +48,7 @@ DEFAULT_HEALTH = ROOT / "build/compliance-audit-health.json"
 MAX_AGE_DAYS = 8
 SAMPLE_LIMIT = 64 * 1024
 CURRENT_TAG = "v1.4.13"
+SRC_FALLBACK_NOTE = "sources-api-fallback"
 
 # Offline fixtures for unit tests. None means live HTTP.
 _HTTP_MAP: dict | None = None
@@ -230,20 +233,50 @@ def load_releases(
     releases_path: Path | None,
     sources_path: Path | None,
 ) -> tuple[list[dict], dict[str, dict], str]:
-    note = ""
     if releases_path is not None:
         releases = load_json_file(releases_path)
         sources_list = load_json_file(sources_path) if sources_path else []
-    else:
-        releases, remaining = fetch_json(OS_RELEASES_API)
-        if remaining == "0":
-            note = "rate-limited"
-        sources_list, src_remaining = fetch_json(SRC_RELEASES_API)
-        if src_remaining == "0":
-            note = "rate-limited"
-    sources = {r["tag_name"]: r for r in sources_list}
+        sources = {r["tag_name"]: r for r in sources_list}
+        return [r for r in releases if not r.get("draft")], sources, ""
+    releases, remaining = fetch_json(OS_RELEASES_API)
     published = [r for r in releases if not r.get("draft")]
+    sources, note = load_sources(published)
+    if remaining == "0" and "rate-limited" not in note:
+        note = f"rate-limited {note}".strip()
     return published, sources, note
+
+
+class SourcesProbeError(RuntimeError):
+    """Fallback probe could not tell whether a source file exists."""
+
+
+def probe_sources(releases: list[dict]) -> dict[str, dict]:
+    """Rebuild the sources API listing from direct download URLs."""
+    sources: dict[str, dict] = {}
+    for rel in releases:
+        if not any(is_debian_iso(n) for n in asset_names(rel)):
+            continue
+        tag = rel["tag_name"]
+        tar = f"Nida-OS-{tag.removeprefix('v')}-source.tar"
+        found = []
+        for name in (tar, f"{tar}.sha256"):
+            row = head(download_url(SRC_DOWNLOAD, tag, name))
+            if row["ok"] or row["status"] == "empty-checksum":
+                found.append({"name": name})
+            elif row["status"] != 404:
+                raise SourcesProbeError(f"sources probe {row['status']} {row['url']}")
+        if found:
+            sources[tag] = {"tag_name": tag, "assets": found}
+    return sources
+
+
+def load_sources(releases: list[dict]) -> tuple[dict[str, dict], str]:
+    try:
+        sources_list, remaining = fetch_json(SRC_RELEASES_API)
+        sources = {r["tag_name"]: r for r in sources_list}
+    except Exception:  # noqa: BLE001
+        return probe_sources(releases), SRC_FALLBACK_NOTE
+    return sources, "rate-limited" if remaining == "0" else ""
 
 
 def asset_names(release: dict | None) -> list[str]:
@@ -436,6 +469,14 @@ def main(argv: list[str] | None = None) -> int:
                 "ok": False,
                 "error": f"github-api {exc.code}",
             },
+        )
+        return 1
+    except SourcesProbeError as exc:
+        print("FAIL", exc)
+        print("NOTE", SRC_FALLBACK_NOTE)
+        write_json(
+            args.out,
+            {"results": [], "gaps": [], "ok": False, "error": str(exc), "note": SRC_FALLBACK_NOTE},
         )
         return 1
     except Exception as exc:  # noqa: BLE001

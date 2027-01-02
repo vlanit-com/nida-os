@@ -204,29 +204,119 @@ assert not any(g.get("job_fail") for g in data["gaps"]), data
 print("next tag with sources-urls does not fail weekly audit")
 PY
 
-# Sources API failure must fail the job as transport, not as missing 1.4.13 source tar.
-python3 - <<PY
-import importlib.util
+# Sources API failure falls back to direct download URLs in audit.py and restore.py.
+python3 - "$ROOT" "$TMP" <<'PY'
+import json
+import sys
+import urllib.error
 from pathlib import Path
-spec = importlib.util.spec_from_file_location("audit", "$AUDIT")
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
 
-def boom(url):
-    if "nida-os-sources" in url:
-        raise OSError("sources api down")
-    return ([{"tag_name": "v1.4.13", "draft": False, "assets": [
-        {"name": "Nida-OS-1.4.13-amd64.iso"},
-        {"name": "Nida-OS-1.4.13-licences.tar.gz"},
-    ]}], "1")
+root, tmp = Path(sys.argv[1]), Path(sys.argv[2])
+sys.path.insert(0, str(root / "scripts/compliance"))
+import audit
+import issues
+import restore
 
-mod.fetch_json = boom
-try:
-    mod.load_releases(None, None)
-except Exception as exc:
-    print("sources api failure raised", type(exc).__name__)
-else:
-    raise SystemExit("sources API failure was treated as empty sources")
+releases = json.loads((tmp / "releases.json").read_text())
+releases.append({"tag_name": "v1.4.11", "draft": False,
+                 "assets": [{"name": "Nida-OS-1.4.11-alpine-amd64.iso"},
+                            {"name": "Nida-OS-1.4.11-alpine-amd64.iso.sha256"}]})
+ok_http = json.loads((tmp / "http-ok.json").read_text())
+ok_http[f"{audit.OS_DOWNLOAD}/v1.4.11/Nida-OS-1.4.11-alpine-amd64.iso.sha256"] = {"status": 200, "body": "abc"}
+cur = f"{audit.SRC_DOWNLOAD}/v1.4.13/Nida-OS-1.4.13-source.tar"
+old = f"{audit.SRC_DOWNLOAD}/v1.4.12/Nida-OS-1.4.12-source.tar"
+
+
+def api_down(url):
+    raise urllib.error.HTTPError(url, 503, "down", None, None)
+
+
+def sources_down(url):
+    if url == audit.SRC_RELEASES_API:
+        api_down(url)
+    return releases, "100"
+
+
+probed = []
+real_request = audit.http_request
+
+
+def spy(url, method, limit=None):
+    probed.append(url)
+    return real_request(url, method, limit)
+
+
+audit.http_request = spy
+audit.fetch_json = sources_down
+restore.find_local = lambda name: None
+
+
+def run_audit(http):
+    audit._HTTP_MAP = http
+    out = tmp / "audit-fallback.json"
+    rc = audit.main(["--out", str(out), "--health-file", str(tmp / "health-fallback.json")])
+    return rc, json.loads(out.read_text())
+
+
+def run_restore(http):
+    audit._HTTP_MAP = http
+    out = tmp / "restore-fallback.json"
+    out.unlink(missing_ok=True)
+    try:
+        rc = restore.main(["--out", str(out)])
+    except Exception:
+        rc = 1
+    return rc, (json.loads(out.read_text()) if out.exists() else None)
+
+
+def source_gaps(data):
+    return {g["tag"]: g["job_fail"] for g in data["gaps"] if g["reason"] == "debian-sources-missing"}
+
+
+def planned_source_issues(matrix):
+    return {g["tag"] for g in issues.gaps_from_matrix(matrix) if g["reason"] == "missing-debian-sources"}
+
+
+# Reachable file is present; 404 on a historical release is a non-fatal gap.
+rc, data = run_audit(ok_http)
+assert rc == 0 and data["ok"] is True, data
+assert "fallback" in data["note"], data
+assert source_gaps(data) == {"v1.4.12": False}, data
+assert {cur, cur + ".sha256", old, old + ".sha256"} <= set(probed), probed
+assert not any(u.startswith(f"{audit.SRC_DOWNLOAD}/v1.4.11/") for u in probed), probed
+rc, matrix = run_restore(ok_http)
+assert rc == 0 and "fallback" in matrix["note"], matrix
+assert planned_source_issues(matrix) == {"v1.4.12"}, matrix
+
+# 404 on the current release follows the normal gap rules.
+missing = {u: v for u, v in ok_http.items() if not u.startswith(cur)}
+rc, data = run_audit(missing)
+assert rc == 1 and source_gaps(data)["v1.4.13"] is True, data
+assert "fallback" in data["note"], data
+rc, matrix = run_restore(missing)
+assert rc == 0 and planned_source_issues(matrix) == {"v1.4.13", "v1.4.12"}, matrix
+
+# Unknown probe state fails, even for a historical release.
+for url in (old, old + ".sha256"):
+    for status in (503, "timed out"):
+        broken = {**ok_http, url: {"status": status}}
+        rc, data = run_audit(broken)
+        assert rc == 1 and data["ok"] is False and url in data["error"], data
+        assert "fallback" in data["note"], data
+        rc, matrix = run_restore(broken)
+        assert rc != 0 and matrix is None, matrix
+
+# Main nida-os API failure stays fatal.
+audit.fetch_json = api_down
+probed.clear()
+rc, data = run_audit(ok_http)
+assert rc == 1 and data["error"] == "github-api 503" and not probed, data
+rc, matrix = run_restore(ok_http)
+assert rc != 0 and matrix is None, matrix
+print("sources API fallback ok")
 PY
+
+# A failed audit still uploads its report.
+grep -A1 -- '- name: Audit artifacts' "$ROOT/.github/workflows/compliance-audit.yml" | grep -q 'if: always()'
 
 echo "PASS test-compliance-audit"

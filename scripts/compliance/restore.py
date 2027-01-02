@@ -3,27 +3,18 @@
 from __future__ import annotations
 
 import argparse
-import json
-import urllib.request
 from pathlib import Path
 
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import ROOT, github_headers, sha256_file, write_json  # noqa: E402
+import audit  # noqa: E402
+from common import ROOT, sha256_file, write_json  # noqa: E402
 
-API = "https://api.github.com/repos/vlanit-com/nida-os/releases?per_page=100"
-SRC = "https://api.github.com/repos/vlanit-com/nida-os-sources/releases?per_page=100"
 LOCAL_ROOTS = (
     Path("/home/marvel/projects"),
     ROOT / "dist",
 )
-
-
-def fetch(url: str):
-    req = urllib.request.Request(url, headers=github_headers())
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.loads(resp.read().decode())
 
 
 def assets(release: dict) -> list[dict]:
@@ -98,11 +89,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, default=ROOT / "build/compliance-restore-matrix.json")
     args = parser.parse_args(argv)
-    releases = fetch(API)
+    releases, _ = audit.fetch_json(audit.OS_RELEASES_API)
     try:
-        sources = {r["tag_name"]: r for r in fetch(SRC)}
-    except Exception:
-        sources = {}
+        sources, note = audit.load_sources(releases)
+    except audit.SourcesProbeError as exc:
+        print("FAIL", exc)
+        return 1
     matrix = []
     blockers = []
     for rel in releases:
@@ -199,13 +191,15 @@ def main(argv: list[str] | None = None) -> int:
         matrix.append(row)
         for reason in row_blockers:
             blockers.append({"tag": tag, "reason": reason})
-    write_json(args.out, {"releases": matrix, "blockers": blockers})
+    write_json(args.out, {"releases": matrix, "blockers": blockers, "note": note})
     for row in matrix:
         print(
             f"{row['tag']}\tdebian={row['debian_iso']}\talpine={row['alpine_iso']}"
             f"\tota={row['ota']}\tlicenses={row['licenses']}\tsources={row['debian_sources']}"
             f"\t{row['status']}\t{row['restore']}"
         )
+    if note:
+        print("NOTE", note)
     return 0
 
 
