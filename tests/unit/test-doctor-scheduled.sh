@@ -3,7 +3,9 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-WRAPPER="$ROOT/rootfs/nida-doctor-scheduled.sh"
+# shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-probe.sh"
+WRAPPER="$ROOT/rust/bin/nida-doctor-scheduled"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -235,11 +237,11 @@ grep -q '^Type=oneshot$' "$S" && grep -q '^ExecStart=/usr/local/sbin/nida-doctor
 
 G="$ROOT/scripts/10-golden-rootfs.sh"
 python3 - "$G" <<'PY' \
-    && ok "Debian golden: копирует скрипт 0755 и юниты 0644, включает таймер" || bad "установка в Debian golden"
+    && ok "Debian golden: ставит бинарник 0755 и юниты 0644, включает таймер" || bad "установка в Debian golden"
 import sys
 t = open(sys.argv[1], encoding="utf-8").read()
-assert 'rootfs/nida-doctor-scheduled.sh" \\\n    "$ROOTFS/usr/local/sbin/nida-doctor-scheduled"' in t
-assert 'install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-doctor-scheduled.sh"' in t
+assert 'rust/bin/nida-doctor-scheduled" \\\n    "$ROOTFS/usr/local/sbin/nida-doctor-scheduled"' in t
+assert 'install -D -m 0755 "$PROJECT_ROOT/rust/bin/nida-doctor-scheduled"' in t
 assert 'rootfs/nida-doctor-scheduled.service"' in t and 'install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-doctor-scheduled.service"' in t
 assert 'install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-doctor-scheduled.timer"' in t
 assert 'nida-doctor-scheduled.timer; do' in t
@@ -256,7 +258,7 @@ fi
 
 grep -q '^*/5 \* \* \* \* /usr/local/sbin/nida-doctor-scheduled$' "$ROOT/rootfs/alpine/nida-crontab-root" \
     && grep -q 'nida-crontab-root' "$ROOT/scripts/alpine/10-golden-rootfs.sh" \
-    && grep -q 'nida-doctor-scheduled.sh' "$ROOT/scripts/alpine/10-golden-rootfs.sh" \
+    && grep -q 'rootfs/alpine/nida-doctor-scheduled.sh' "$ROOT/scripts/alpine/10-golden-rootfs.sh" \
     && grep -q '/runlevels/default/crond' "$ROOT/scripts/alpine/10-golden-rootfs.sh" \
     && ok "Alpine: crontab */5 и crond в default runlevel" || bad "Alpine cron/golden"
 grep -q 'rm -f /live/etc/crontabs/root' "$ROOT/scripts/alpine/20-live-rootfs.sh" \
@@ -267,7 +269,7 @@ AG="$ROOT/rootfs/nida-test-agent.sh"
 [ "$(grep -c 'check "doctor-scheduled"' "$AG")" = "1" ] \
     && ok "тест-агент: одна проверка id doctor-scheduled" || bad "число id doctor-scheduled != 1"
 
-for f in "$WRAPPER" "$AG" "$G" "$ROOT/scripts/alpine/10-golden-rootfs.sh" "$ROOT/scripts/alpine/20-live-rootfs.sh"; do
+for f in "$ROOT/rootfs/alpine/nida-doctor-scheduled.sh" "$AG" "$G" "$ROOT/scripts/alpine/10-golden-rootfs.sh" "$ROOT/scripts/alpine/20-live-rootfs.sh"; do
     bash -n "$f" || bad "bash -n $f"
 done
 

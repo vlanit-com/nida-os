@@ -292,7 +292,7 @@ codes="$(for _ in 1 2 3 4 5 6 7 8 9 10; do one lvm-mirror-health; done | sort -u
 [ "$codes" = 3 ] && ok "выпавший диск: стабильный WARN" || bad "зеркало: $codes"
 
 # Потребители: nida-doctor-scheduled и GUI.
-out="$(in_box env NIDA_DOCTOR_STATE_DIR="$WORK/state" bash "$ROOT/rootfs/nida-doctor-scheduled.sh")"
+out="$(in_box env NIDA_DOCTOR_STATE_DIR="$WORK/state" "$ROOT/rust/bin/nida-doctor-scheduled")"
 [[ "$out" == *"WARN lvm-mirror-health: LVM-зеркало деградировано"* ]] \
     && grep -q '"status": "WARN"' "$WORK/state/doctor-last.json" \
     && ok "nida-doctor-scheduled принимает JSON" || bad "scheduled: $out"
