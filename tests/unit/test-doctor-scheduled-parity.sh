@@ -144,15 +144,38 @@ mkdir -p "$WORK/r/doctor-last.json"
 rc=0; NIDA_DOCTOR_STATE_DIR="$WORK/r" run >/dev/null 2>&1 || rc=$?
 [ "$rc" = 1 ] && [ "$(ls -A "$WORK/r" | wc -l)" = 2 ] && ok "ошибка замены: код 1 без мусора" || bad "замена: rc=$rc"
 
+# SIGTERM обёртке: сигнал передаётся группе doctor, отчёт и журнал не меняются.
+# stop_case <название> <кому: wrapper|both> <подготовка потомка>
+stop_case() {
+    local bg child doc rc=0
+    rm -f "$WORK/child2" "$WORK/doc2"; : > "$WORK/log"
+    BODY="echo \$\$ > $WORK/doc2; ($3 sleep 60) & echo \$! > $WORK/child2; wait" \
+        PATH="$WORK/bin:$PATH" "$SCHED" > "$WORK/stdout" 2>/dev/null &
+    bg=$!
+    for _ in $(seq 50); do [ -s "$WORK/child2" ] && break; sleep 0.1; done
+    child="$(cat "$WORK/child2")"; doc="$(cat "$WORK/doc2")"
+    if [ "$2" = both ]; then
+        # Как в cgroup: doctor уже завершился, когда обёртка проверяет его состояние.
+        kill -STOP "$bg"; kill -TERM "$doc" "$bg"
+        for _ in $(seq 50); do alive "$doc" || break; sleep 0.1; done
+        kill -CONT "$bg"
+    else
+        kill -TERM "$bg"
+    fi
+    wait "$bg" 2>/dev/null || rc=$?
+    sleep 0.2
+    if alive "$child"; then bad "$1: потомок doctor жив"; kill -KILL "$child"
+    elif [ "$rc" != 143 ] || ! cmp -s "$LAST" "$WORK/before" || [ -s "$WORK/log" ] || [ -s "$WORK/stdout" ]; then
+        bad "$1: rc=$rc $(cat "$WORK/log")"; cp "$WORK/before" "$LAST"
+    else ok "$1"; fi
+}
+d OK "$(c a OK x)" > "$WORK/in"
+stop_case "SIGTERM обёртке прерывает прогон без записи" wrapper ""
+stop_case "SIGTERM обёртке и doctor прерывает прогон без записи" both ""
+stop_case "SIGTERM обёртке: потомок, игнорирующий сигнал, убит" wrapper "trap '' TERM;"
+stop_case "SIGTERM обёртке и doctor: потомок, игнорирующий сигнал, убит" both "trap '' TERM;"
+
 # Отличия от старой реализации.
-# SIGTERM обёртке передаётся группе doctor.
-BODY="sleep 60 & echo \$! > $WORK/child2; wait" PATH="$WORK/bin:$PATH" "$SCHED" >/dev/null &
-bg=$!
-for _ in $(seq 50); do [ -s "$WORK/child2" ] && break; sleep 0.1; done
-kill -TERM "$bg"; wait "$bg"; sleep 0.2
-child="$(cat "$WORK/child2")"
-if alive "$child"; then bad "SIGTERM не передан doctor"; kill "$child"
-else ok "SIGTERM передан группе doctor"; fi
 # Doctor игнорирует SIGTERM: через 5 с SIGKILL.
 BODY="trap '' TERM; while :; do sleep 0.1; done" NIDA_DOCTOR_TIMEOUT=0.2 timeout 20 env PATH="$WORK/bin:$PATH" "$SCHED" >/dev/null \
     && grep -q '"exit_code": 124' "$LAST" && ok "SIGKILL после игнорирования SIGTERM" || bad "нет SIGKILL"

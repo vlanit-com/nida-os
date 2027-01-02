@@ -27,6 +27,9 @@ const LOCK_NB: c_int = 4;
 const SIGKILL: c_int = 9;
 const SIGTERM: c_int = 15;
 const SIGCONT: c_int = 18;
+const SIG_DFL: usize = 0;
+/// SIGHUP, SIGINT, SIGQUIT, SIGALRM, SIGTERM.
+const SIGNALS: [c_int; 5] = [1, 2, 3, 14, SIGTERM];
 
 /// struct tm из glibc и musl.
 #[repr(C)]
@@ -47,7 +50,7 @@ struct Tm {
 extern "C" {
     fn flock(fd: c_int, op: c_int) -> c_int;
     fn kill(pid: c_int, sig: c_int) -> c_int;
-    fn signal(sig: c_int, handler: extern "C" fn(c_int)) -> usize;
+    fn signal(sig: c_int, handler: usize) -> usize;
     fn localtime_r(t: *const i64, tm: *mut Tm) -> *mut Tm;
 }
 
@@ -98,20 +101,37 @@ fn signal_group(child: &Child, sig: c_int) {
     }
 }
 
+/// Возвращает сигналам действие по умолчанию. Если сигнал уже пришёл,
+/// завершается им же, не записывая отчёт.
+fn exit_if_signalled() {
+    for sig in SIGNALS {
+        // SAFETY: SIG_DFL — допустимое значение обработчика.
+        unsafe { signal(sig, SIG_DFL) };
+    }
+    let sig = SIGNAL.load(Ordering::Relaxed);
+    if sig != 0 {
+        // SAFETY: kill не обращается к памяти, обработчик снят выше.
+        unsafe { kill(std::process::id() as c_int, sig) };
+        std::process::exit(128 + sig);
+    }
+}
+
 /// Ждёт doctor и возвращает его код; 124 — истёк таймаут.
 fn wait(child: &mut Child, limit: Option<Duration>) -> io::Result<i32> {
     let deadline = limit.and_then(|l| Instant::now().checked_add(l));
     let (mut result, mut kill_at) = (None, None);
     loop {
-        if let Some(s) = child.try_wait()? {
-            if result.is_some() {
+        let exited = child.try_wait()?;
+        // Читаем после try_wait: сигнал мог прийти doctor и обёртке сразу.
+        let sig = SIGNAL.load(Ordering::Relaxed);
+        if let Some(s) = exited {
+            if kill_at.is_some() || sig != 0 {
                 // Потомки, пережившие doctor, не должны остаться.
                 signal_group(child, SIGKILL);
             }
             return Ok(result.unwrap_or_else(|| code(s)));
         }
         let now = Instant::now();
-        let sig = SIGNAL.swap(0, Ordering::Relaxed);
         if kill_at.is_none() {
             if sig != 0 {
                 signal_group(child, sig);
@@ -161,9 +181,9 @@ fn run_doctor(
     // Безымянный файл: фоновый потомок не задерживает чтение, мусора не остаётся.
     let (mut out, name) = temp_file(dir, ".doctor-raw.")?;
     fs::remove_file(name)?;
-    for sig in [1, 2, 3, 14, SIGTERM] {
+    for sig in SIGNALS {
         // SAFETY: обработчик только пишет в атомарную переменную.
-        unsafe { signal(sig, on_signal) };
+        unsafe { signal(sig, on_signal as extern "C" fn(c_int) as usize) };
     }
     let spawned = Command::new(bin)
         .arg("--json")
@@ -420,6 +440,7 @@ fn run() -> io::Result<()> {
         .and_then(|b| object(&b))
         .unwrap_or_default();
     let (doc, lines) = report(&prev, &raw, rc, &at);
+    exit_if_signalled();
     store(&dir, &last, |f| f.write_all(doc.as_bytes()))?;
     notify(&lines, &path);
     Ok(())
