@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # nida-rollback — откат системы из read-only Btrfs-снапшота.
 #
-# nida-rollback [имя-снапшота]   (без аргумента — интерактивный выбор)
+# nida-rollback [имя-снапшота]   (без аргумента: список и выбор)
+#
+# Имя без суффикса части: 20261230-101500-pre-update, или одна метка
+# (pre-update): берётся последний полный снапшот с ней. До остановки АТС
+# проверяются все четыре части снапшота (@, @var_log, mikopbx-cf,
+# mikopbx-storage): неполный снапшот ничего не меняет.
+# Записи разговоров, сделанные после снапшота, остаются.
 set -Eeuo pipefail
 
 atc_openrc() {
@@ -10,41 +16,81 @@ atc_openrc() {
 
 SYS_LABEL="nida-system"
 DATA_LABEL="nida-data"
-SYS_MNT="/mnt/.nida-rollback-sys"
-DATA_MNT="/mnt/.nida-rollback-data"
+SYS_MNT="${NIDA_ROLLBACK_SYS_MNT:-/mnt/.nida-rollback-sys}"
+DATA_MNT="${NIDA_ROLLBACK_DATA_MNT:-/mnt/.nida-rollback-data}"
 SYS_CONTAINER="@snapshots"
 DATA_CONTAINER=".snapshots"
 
 die() { echo "nida-rollback: ОШИБКА: $*" >&2; exit 2; }
 [ "$(id -u)" -eq 0 ] || die "требуется root"
 
-SNAP="$1"
+umount_ctx() { umount "$DATA_MNT" 2>/dev/null || true; umount "$SYS_MNT" 2>/dev/null || true; }
+mount_ctx() {
+    mkdir -p "$SYS_MNT" "$DATA_MNT"
+    mountpoint -q "$SYS_MNT" || mount -o subvolid=5 LABEL="$SYS_LABEL" "$SYS_MNT" \
+        || die "не удалось смонтировать $SYS_LABEL"
+    mountpoint -q "$DATA_MNT" || mount -o subvolid=5 LABEL="$DATA_LABEL" "$DATA_MNT" \
+        || die "не удалось смонтировать $DATA_LABEL"
+}
+
+# Каких частей снапшота $1 нет (пустая строка: снапшот полный)
+missing_parts() {
+    local s
+    for s in @ @var_log; do
+        [ -d "$SYS_MNT/$SYS_CONTAINER/$1-$s" ] || printf '%s ' "$s"
+    done
+    for s in mikopbx-cf mikopbx-storage; do
+        [ -d "$DATA_MNT/$DATA_CONTAINER/$1-$s" ] || printf '%s ' "$s"
+    done
+}
+
+# Полные снапшоты, старые первыми
+list_snapshots() {
+    local p name
+    for p in "$SYS_MNT/$SYS_CONTAINER"/*-@; do
+        [ -d "$p" ] || continue
+        name="${p##*/}"; name="${name%-@}"
+        [ -n "$(missing_parts "$name")" ] || printf '%s\n' "$name"
+    done
+}
+
+trap umount_ctx EXIT
+mount_ctx
+SNAP="${1:-}"
 if [ -z "$SNAP" ]; then
-    mkdir -p "$SYS_MNT"
-    mountpoint -q "$SYS_MNT" || mount -o subvolid=5 LABEL="$SYS_LABEL" "$SYS_MNT"
-    echo "Доступные снапшоты (System):"
-    ls "$SYS_MNT/$SYS_CONTAINER/" 2>/dev/null || die "снапшоты не найдены"
-    echo
-    read -r -p "Введите имя снапшота (например $(ls "$SYS_MNT/$SYS_CONTAINER/" | grep pre-update | head -1)): " SNAP
-    umount "$SYS_MNT" 2>/dev/null || true
+    SNAPS="$(list_snapshots)"
+    [ -n "$SNAPS" ] || die "снапшотов для отката нет"
+    echo "Снапшоты для отката:"
+    printf '%s\n' "$SNAPS"
+    LAST="$(printf '%s\n' "$SNAPS" | tail -n 1)"
+    [ -t 0 ] || die "укажите имя: nida-rollback $LAST"
+    read -r -p "Имя снапшота [$LAST]: " SNAP
+    SNAP="${SNAP:-$LAST}"
 fi
-[ -n "$SNAP" ] || die "имя снапшота не задано"
+SNAP="${SNAP%-@}"
+[[ "$SNAP" =~ ^[a-zA-Z0-9._-]+$ ]] || die "недопустимое имя: $SNAP"
+WANT="$SNAP"
+if [ -n "$(missing_parts "$SNAP")" ]; then
+    # метка без времени, как в nida-snapshot create <имя>
+    while read -r name; do
+        [[ "$name" =~ ^[0-9]{8}-[0-9]{6}-(.+)$ ]] && [ "${BASH_REMATCH[1]}" = "$WANT" ] && SNAP="$name"
+    done < <(list_snapshots)
+fi
+MISSING="$(missing_parts "$SNAP")"
+[ -z "$MISSING" ] || die "в снапшоте $SNAP нет частей: ${MISSING% }. Ничего не изменено, АТС работает"
 
 cat <<EOF
 ВНИМАНИЕ: будет выполнен откат системы из снапшота '$SNAP'.
 - контейнер MikoPBX будет остановлен;
 - системные файлы и данные АТС вернутся к состоянию на момент снапшота;
-- изменения в /cf и /storage после снапшота будут потеряны;
+- настройки АТС и список вызовов после снапшота будут потеряны;
+- записи разговоров после снапшота останутся в хранилище;
 - устройство будет перезагружено.
 EOF
 if [ -t 0 ] && [ "${NIDA_ASSUME_YES:-0}" != "1" ]; then
     read -r -p "Продолжить? Введите YES: " confirm
     [ "$confirm" = "YES" ] || { echo "отменено"; exit 0; }
 fi
-
-mkdir -p "$SYS_MNT" "$DATA_MNT"
-mount -o subvolid=5 LABEL="$SYS_LABEL" "$SYS_MNT"
-mount -o subvolid=5 LABEL="$DATA_LABEL" "$DATA_MNT"
 
 # остановка телефонии
 if atc_openrc; then
@@ -53,13 +99,14 @@ else
     systemctl stop mikopbx.service 2>/dev/null || true
 fi
 podman stop mikopbx 2>/dev/null || true
+STAMP="$(date +%Y%m%d-%H%M%S)"
 restore() {  # $1 mount  $2 subvol  $3 container  $4 суффикс имени снапшота
     local mnt="$1" sub="$2" cont="$3" suffix="$4"
     local snap_path="$mnt/$cont/${SNAP}-${suffix}"
     [ -d "$snap_path" ] || die "снапшот не найден: $snap_path"
     echo "восстановление $sub из $snap_path"
     # subvolume может быть смонтирован — удалять нельзя, переименовываем
-    mv "$mnt/$sub" "$mnt/$sub.rolled-back-$(date +%Y%m%d-%H%M%S)"
+    mv "$mnt/$sub" "$mnt/$sub.rolled-back-$STAMP"
     btrfs subvolume snapshot "$snap_path" "$mnt/$sub" >/dev/null
 }
 
@@ -69,8 +116,22 @@ restore "$SYS_MNT" "@var_log" "$SYS_CONTAINER" "@var_log"
 restore "$DATA_MNT" "mikopbx-cf" "$DATA_CONTAINER" "mikopbx-cf"
 restore "$DATA_MNT" "mikopbx-storage" "$DATA_CONTAINER" "mikopbx-storage"
 
-umount "$DATA_MNT" "$SYS_MNT"
+# Записи разговоров после снапшота: копия в пределах той же Btrfs без
+# удвоения места (reflink). Busybox cp ключа --reflink не знает.
+REC="usbdisk1/mikopbx/astspool/monitor"
+OLD="$DATA_MNT/mikopbx-storage.rolled-back-$STAMP/$REC"
+NEW="$DATA_MNT/mikopbx-storage/$REC"
+if [ -d "$OLD" ]; then
+    mkdir -p "$NEW"
+    if cp -an --reflink=auto "$OLD/." "$NEW/" 2>/dev/null || cp -an "$OLD/." "$NEW/"; then
+        echo "записи разговоров после снапшота сохранены"
+    else
+        echo "ВНИМАНИЕ: не все записи скопированы, они лежат в mikopbx-storage.rolled-back-$STAMP" >&2
+    fi
+fi
+
 sync
+umount_ctx
 echo "Откат завершён. Перезагрузка через 2 секунды…"
 # фон: чтобы вызывающий тест успел увидеть exit 0 (Alpine busybox reboot)
 (sleep 2; reboot -f) &

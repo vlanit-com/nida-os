@@ -51,11 +51,25 @@ check_wireguard-active; rc=$?
 unset -f systemctl
 [ "$rc" = "2" ] && ok "wireguard не включён -> SKIP" || bad "wireguard SKIP: rc=$rc"
 
-# 4. hostname: совпадение nida
+# 4. hostname: подходит любое непустое имя (issue #115)
 hostname() { echo "nida-pbx-test"; }
 check_hostname; rc=$?
-unset -f hostname
 [ "$rc" = "0" ] && ok "hostname nida -> OK" || bad "hostname: rc=$rc"
+hostname() { echo "office-pbx"; }
+check_hostname; rc=$?
+[ "$rc" = "0" ] && ok "hostname без nida -> OK" || bad "hostname без nida: rc=$rc"
+hostname() { echo ""; }
+check_hostname; rc=$?
+[ "$rc" = "1" ] && ok "пустой hostname -> FAIL" || bad "пустой hostname: rc=$rc"
+hostname() { return 1; }
+check_hostname; rc=$?
+unset -f hostname
+[ "$rc" = "1" ] && ok "ошибка hostname -> FAIL" || bad "ошибка hostname: rc=$rc"
+if { desc_hostname; grep '^desc_en_hostname' "$ROOT/rootfs/lib-checks-en.sh"; } | grep -q nida; then
+    bad "описание hostname упоминает nida"
+else
+    ok "описание hostname не требует nida"
+fi
 
 # 5. nft-no-testnet: правила без тестовой подсети -> OK
 nft() { echo 'chain input { type filter hook input priority filter; policy drop; }'; }
@@ -264,6 +278,9 @@ echo '{"present":false,"version":null,"device":null,"usable":false,"reason":"TPM
 NIDA_TPM_JSON="$WORK/tpm.json"
 check_tpm-status; rc=$?
 [ "$rc" = "0" ] && ok "tpm-status usable=false -> OK" || bad "tpm-status no-tpm rc=$rc"
+echo '{"present":true,"version":"2","device":"/dev/tpmrm0","usable":false,"reason":"TPM 2.0 did not answer tpm2_getcap"}' > "$WORK/tpm.json"
+check_tpm-status; rc=$?
+[ "$rc" = "3" ] && ok "tpm-status TPM 2.0 usable=false -> WARN" || bad "tpm-status tpm2-unusable rc=$rc"
 
 # 17. onboard / portal
 echo "${CHECK_GROUPS[*]}" | grep -q onboard-client \

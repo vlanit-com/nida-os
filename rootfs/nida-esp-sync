@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# nida-esp-sync: один и тот же загрузчик на обоих дисках зеркала.
+#
+# Обновление GRUB пишет только в /boot/efi (первый диск), а модули в
+# /boot/grub у дисков общие. Старый загрузчик второго диска и запасной
+# EFI/BOOT/BOOTX64.EFI с новыми модулями могут не загрузиться.
+# Зовёт apt после каждой установки пакетов (90nida-esp-sync).
+# Код выхода всегда 0: apt из-за этой копии не останавливается.
+set -u
+
+ESP="${NIDA_ESP:-/boot/efi}"
+say() { echo "nida-esp-sync: $*"; }
+
+# $1 -> $2 через временный файл: обрыв питания не портит загрузчик
+put() {
+    cmp -s "$1" "$2" && return 0
+    mkdir -p "$(dirname "$2")" && cp "$1" "$2.new" && sync "$2.new" && mv -f "$2.new" "$2" \
+        && { say "обновлён $2"; return 0; }
+    say "ВНИМАНИЕ: не записан $2" >&2
+    return 1
+}
+
+# Первого диска нет (nofail): копировать нечего и неоткуда
+mountpoint -q "$ESP" || exit 0
+LOADER="$ESP/EFI/NIDA/grubx64.efi"
+[ -s "$LOADER" ] || exit 0
+put "$LOADER" "$ESP/EFI/BOOT/BOOTX64.EFI"
+
+SECOND="$(blkid -L NIDA-ESPB 2>/dev/null)"
+[ -n "$SECOND" ] || exit 0
+MNT="$(mktemp -d)"
+if mount "$SECOND" "$MNT" 2>/dev/null; then
+    for f in "$ESP"/EFI/NIDA/*; do
+        [ -f "$f" ] && put "$f" "$MNT/EFI/NIDA/${f##*/}"
+    done
+    put "$LOADER" "$MNT/EFI/BOOT/BOOTX64.EFI"
+    umount "$MNT" || say "ВНИМАНИЕ: $SECOND остался смонтирован в $MNT" >&2
+else
+    say "ВНИМАНИЕ: загрузчик второго диска не проверен, $SECOND не монтируется" >&2
+fi
+rmdir "$MNT" 2>/dev/null
+exit 0

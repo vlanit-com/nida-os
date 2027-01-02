@@ -20,7 +20,7 @@ grub-efi-amd64 grub-pc-bin grub-common
 podman crun golang-github-containers-common systemd-resolved
 btrfs-progs dosfstools e2fsprogs lvm2 gdisk efibootmgr
 openssh-server sudo login
-curl ca-certificates jq zstd
+curl ca-certificates jq zstd gpgv
 python3 python3-minimal python3-yaml
 netsurf-fb netsurf-common
 tzdata kbd
@@ -128,6 +128,12 @@ install -D -m 0644 "$BUILD_DIR/motd.ru" "$ROOTFS/etc/nida/motd.ru"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-nida-mikopbx-container.conf" \
     "$ROOTFS/etc/nida/mikopbx-container.conf"
 
+# Пин образа АТС для проверки mikopbx-image-pin (issue #115). Лежит в /etc,
+# чтобы откат и бэкап переносили его вместе с quadlet.
+MIKOPBX_PIN="$(sed -n 's/^  local_name: //p' "$PROJECT_ROOT/config/build.yaml" | head -1 | tr -d '"')"
+[ -n "$MIKOPBX_PIN" ] || { echo "[golden] ОШИБКА: local_name не найден в config/build.yaml" >&2; exit 1; }
+printf '%s\n' "$MIKOPBX_PIN" > "$ROOTFS/etc/nida/mikopbx-image-pin"
+
 # OTA: команды обновления/отката, ключ релиза, конфиг канала
 install -D -m 0755 "$PROJECT_ROOT/snapshots/nida-update" \
     "$ROOTFS/usr/local/sbin/nida-update"
@@ -151,6 +157,8 @@ install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-lock-atc-data.sh" \
     "$ROOTFS/opt/nida/nida-lock-atc-data.sh"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/lib-checks.sh" \
     "$ROOTFS/opt/nida/lib/checks.sh"
+install -D -m 0644 "$PROJECT_ROOT/installer/lib/hardware.sh" \
+    "$ROOTFS/opt/nida/lib/hardware.sh"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/lib-checks-en.sh" \
     "$ROOTFS/opt/nida/lib/checks-en.sh"
 # периодический doctor по таймеру (issue #87): каждые 5 минут, только установленная система
@@ -189,6 +197,10 @@ install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-nida-update.conf" \
 # безопасность: автообновления, sshd, fail2ban
 install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-apt-20nida-auto-upgrades" \
     "$ROOTFS/etc/apt/apt.conf.d/20nida-auto-upgrades"
+install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-esp-sync" \
+    "$ROOTFS/usr/local/sbin/nida-esp-sync"
+install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-apt-90nida-esp-sync" \
+    "$ROOTFS/etc/apt/apt.conf.d/90nida-esp-sync"
 # degraded-активация vg0 в initramfs (штатная автоактивация — только
 # когда VG полна; при умершем диске зеркала без хука корень не найден)
 install -D -m 0755 \
@@ -255,6 +267,9 @@ install -D -m 0644 "$PROJECT_ROOT/rootfs/nida-onboard-day2.service" \
     "$ROOTFS/etc/systemd/system/nida-onboard-day2.service"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/wg-quick@wg-box.service.d/10-nida.conf" \
     "$ROOTFS/etc/systemd/system/wg-quick@wg-box.service.d/10-nida.conf"
+# часы до старта туннеля (зовёт 10-nida.conf)
+install -D -m 0755 "$PROJECT_ROOT/rootfs/nida-clock" \
+    "$ROOTFS/usr/local/sbin/nida-clock"
 install -d -m 0700 "$ROOTFS/etc/nida/onboard"
 # публичный ключ подписи портала. Нет файла — привязка необязательна.
 # Вернуть жёсткую проверку: файл /etc/nida/onboard/portal-key-required

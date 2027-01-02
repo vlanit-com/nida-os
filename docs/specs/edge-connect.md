@@ -19,6 +19,7 @@ Edge сам делает ключ, спрашивает портал, показ
 | Ответ connected | имя и туннель на диске; токен сразу в TPM | `connect-answer.json` без токена; `box_token.sealed` | тест seal |
 | Код | 8 символов с портала, 15 минут | экран / stdout | тест waiting/expired |
 | Туннель | `wg-box`, allowed_ips только хаб `/32` | `/etc/wireguard/wg-box.conf` → `/run/nida/wireguard/` | тест default route отказ |
+| Часы до туннеля | сервер времени или заголовок `Date` портала по HTTPS; сервер времени молчит 20 с, а портал говорит «неверно»: время берётся у портала; ждёт до 40 с и туннель не закрывает | `nida-clock`, `ExecStartPre` в `10-nida.conf` (Debian) | unit `test-clock-before-tunnel.sh` |
 | Токен | после `connected`, в TPM | `box_token.sealed`, не в `state.json` | тест seal |
 | Служба | старт если `wanted` и нет `state.json`; повтор после сбоя | `nida-onboard-connect.service` (`connect --loop`, `Restart=on-failure`); Alpine `supervise-daemon` + wrapper `nida-onboard-connect-run` (после exit 0 остаётся живым, при ненулевом коде выходит для respawn; SIGTERM/INT передаёт дочернему connect, сирот нет) | тест-агент `onboard-client`; unit `test-onboard-install.sh`, `test-alpine-connect-service.sh` |
 | После ребута | конфиг WG на tmpfs пишется снова, туннель стартует | `restore_connect_wg` | cargo `after_a_restart_the_tunnel_is_started` |

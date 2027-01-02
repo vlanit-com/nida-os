@@ -45,6 +45,8 @@
 | Таймаут службы heal Debian | `TimeoutStartSec=900` (сек) в `[Service]` | `/etc/systemd/system/nida-atc-password-heal.service` | `systemctl show nida-atc-password-heal.service -p TimeoutStartUSec` |
 | `/etc/resolv.conf` контейнера после ребута | Содержит `nameserver <каждый выбранный DNS>`; дополнительно штатно присутствует `nameserver 127.0.0.1` локального dnsmasq MikoPBX, в `dnsmasq.conf` у которого `server=<выбранные DNS>`; встроенных fallback нет | `/etc/resolv.conf` внутри контейнера `mikopbx` и `/etc/dnsmasq.conf` | `podman exec mikopbx cat /etc/resolv.conf`; `nida-doctor` проверка `atc-dns-configured`; `nida-test-agent.sh` `PASS atc-dns-configured` после перезагрузки и баннера готовности |
 
+Тест-агент (`/opt/nida/nida-test-agent.sh`) перед запуском `nida-doctor` ждёт до 120 с, пока завершится `nida-atc-password-heal` и пройдёт `atc-dns-configured`. Иначе на первой загрузке doctor успевал проверить DNS раньше синхронизации и давал FAIL. На Debian heal считается работающим, пока `ActiveState=activating`; на Alpine — пока жив процесс из `/run/nida-atc-password-heal.pid`. Сама проверка в doctor не менялась. Unit-тест: `tests/unit/test-agent-doctor.sh`.
+
 ## Отклонённые альтернативы
 
 - **Только `DNS=` в Quadlet / `--dns` Podman:** MikoPBX `SystemLoader` перезаписывает файл своей генерацией `DnsConf` с встроенным списком — issue не закрывается.

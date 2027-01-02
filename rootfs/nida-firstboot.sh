@@ -66,7 +66,7 @@ else
 fi
 
 # идемпорт payload-образа MikoPBX (если установщик его не импортировал)
-IMAGE_REF="localhost/nida/mikopbx:2026.11.1-amd64"
+IMAGE_REF="localhost/nida/mikopbx:2026.12.32-amd64"
 if ! podman image exists "$IMAGE_REF" 2>/dev/null; then
     PAYLOAD="$(find /var/lib/nida/payload /opt/nida/payload -maxdepth 1 -name 'mikopbx-*.tar.zst' 2>/dev/null | head -1)"
     if [ -n "$PAYLOAD" ]; then
@@ -113,6 +113,15 @@ if [ -x /opt/nida/nida-onboard ]; then
             log "portal client installed. Code on screen: sudo nida-onboard connect. Legacy enrol: sudo nida-onboard enrol --box-name NAME --code CODE. Skip: sudo nida-onboard skip"
         fi
     fi
+fi
+
+# Live-зонд мог записать usable=false до готовности tpm2_getcap.
+if [ -f /opt/nida/lib/hardware.sh ]; then
+    # shellcheck disable=SC1091
+    . /opt/nida/lib/hardware.sh
+    install -d -m 0755 /etc/nida
+    tpm_status_json > /etc/nida/tpm.json || log "WARN: TPM status refresh failed"
+    chmod 644 /etc/nida/tpm.json 2>/dev/null || true
 fi
 
 mkdir -p /var/lib/nida

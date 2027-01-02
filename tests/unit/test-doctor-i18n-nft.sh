@@ -139,7 +139,7 @@ CHECK_GROUPS=(
     "firewall:nft-policy-drop"
 )
 check_hostname() { return 0; }
-desc_hostname() { echo "hostname задан (nida)"; }
+desc_hostname() { echo "hostname задан"; }
 hint_hostname() { echo "hostnamectl set-hostname nida-pbx-001"; }
 EOF
 
@@ -164,7 +164,7 @@ assert set(d) >= {"host", "result", "checks"}
 by = {c["check"]: c for c in d["checks"]}
 for c in d["checks"]:
     assert set(c.keys()) == {"group", "check", "status", "desc", "hint"}, c.keys()
-assert by["hostname"]["desc"] == "hostname is set (nida)", by["hostname"]
+assert by["hostname"]["desc"] == "hostname is set", by["hostname"]
 assert by["nft-policy-drop"]["status"] == "OK", by["nft-policy-drop"]
 assert not any("\u0400" <= ch <= "\u04ff" for c in d["checks"] for ch in c["desc"] + c["hint"])
 PY
@@ -180,7 +180,7 @@ if python3 - "$json_ru" <<'PY'
 import json, sys
 d = json.loads(sys.argv[1])
 by = {c["check"]: c for c in d["checks"]}
-assert by["hostname"]["desc"] == "hostname задан (nida)", by["hostname"]
+assert by["hostname"]["desc"] == "hostname задан", by["hostname"]
 assert by["nft-policy-drop"]["status"] == "OK", by["nft-policy-drop"]
 PY
 then
@@ -194,7 +194,7 @@ if python3 - "$plain_en" <<'PY'
 import sys
 s = sys.argv[1]
 assert not any("\u0400" <= ch <= "\u04ff" for ch in s), s
-assert "hostname is set (nida)" in s
+assert "hostname is set" in s
 assert "fix:" in s or "see:" in s or "SUMMARY: OK" in s
 PY
 then
@@ -210,7 +210,7 @@ CHECK_GROUPS=(
     "system:hostname timesyncd lvm-layout"
 )
 check_hostname() { return 1; }
-desc_hostname() { echo "hostname задан (nida)"; }
+desc_hostname() { echo "hostname задан"; }
 hint_hostname() { echo "hostnamectl set-hostname nida-pbx-001"; }
 check_timesyncd() { return 3; }
 desc_timesyncd() { echo "служба синхронизации времени активна"; }
@@ -238,17 +238,17 @@ fi
 cat > "$STUB" <<EOF
 CHECK_GROUPS=("system:hostname")
 check_hostname() { return 0; }
-desc_hostname() { echo "hostname задан (nida)"; }
+desc_hostname() { echo "hostname задан"; }
 hint_hostname() { echo "hostnamectl set-hostname nida-pbx-001"; }
 EOF
 printf 'en\n' > "$LANG_FILE"
 auto_en="$(env -u NIDA_DOCTOR_LANG NIDA_DOCTOR_CHECKS_LIB="$STUB" NIDA_DOCTOR_CHECKS_EN="$EN_LIB" NIDA_DOCTOR_LANG_FILE="$LANG_FILE" bash "$ROOT/rootfs/nida-doctor" --json)"
-echo "$auto_en" | grep -q '"desc":"hostname is set (nida)"' \
+echo "$auto_en" | grep -q '"desc":"hostname is set"' \
     && ok "doctor lang auto-detected from /etc/nida/lang=en" \
     || bad "doctor lang auto-detect en failed: $auto_en"
 printf 'ru\n' > "$LANG_FILE"
 ov_en="$(NIDA_DOCTOR_LANG=en NIDA_DOCTOR_CHECKS_LIB="$STUB" NIDA_DOCTOR_CHECKS_EN="$EN_LIB" NIDA_DOCTOR_LANG_FILE="$LANG_FILE" bash "$ROOT/rootfs/nida-doctor" --json)"
-echo "$ov_en" | grep -q '"desc":"hostname is set (nida)"' \
+echo "$ov_en" | grep -q '"desc":"hostname is set"' \
     && ok "NIDA_DOCTOR_LANG=en overrides lang file ru" \
     || bad "NIDA_DOCTOR_LANG override failed: $ov_en"
 printf 'en\n' > "$LANG_FILE"

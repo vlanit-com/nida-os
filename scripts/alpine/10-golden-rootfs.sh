@@ -40,7 +40,7 @@ apk add --no-cache \
     linux-lts linux-firmware-none mkinitfs \
     grub grub-efi efibootmgr \
     lvm2 btrfs-progs e2fsprogs dosfstools sgdisk util-linux blkid \
-    wireguard-tools nftables iptables tpm2-tools libqrencode-tools \
+    wireguard-tools nftables iptables tpm2-tools tpm2-tss-tcti-device libqrencode-tools \
     podman crun conmon fuse-overlayfs iptables ip6tables \
     openssh-server openssh-client sudo shadow \
     bash curl ca-certificates jq zstd gpgv \
@@ -103,6 +103,14 @@ R=/rootfs
 cp /project/rootfs/alpine/etc-os-release "$R/etc/os-release"
 cp /project/rootfs/alpine/etc-os-release "$R/usr/lib/os-release"
 sed -i "s/1\\.4\\.4/${DISTRO_VERSION}/g" "$R/etc/os-release" "$R/usr/lib/os-release"
+# Установленная система: serial getty на ttyS0, как на live.
+if [ -f "$R/etc/inittab" ]; then
+  if grep -q '^#ttyS0::' "$R/etc/inittab"; then
+    sed -i 's|^#ttyS0::|ttyS0::|' "$R/etc/inittab"
+  elif ! grep -q 'ttyS0::' "$R/etc/inittab"; then
+    echo "ttyS0::respawn:/sbin/getty -L 115200 ttyS0 vt100" >>"$R/etc/inittab"
+  fi
+fi
 install -D -m 0644 "$P/rootfs/alpine/etc-issue" "$R/etc/issue"
 install -D -m 0644 "$P/rootfs/alpine/etc-issue.net" "$R/etc/issue.net"
 install -D -m 0644 /motd "$R/etc/motd"
@@ -161,7 +169,7 @@ printf '%s\n' 'consolefont="UniCyr_8x16.psf.gz"' >"$R/etc/conf.d/consolefont"
 [ -f "$R/etc/init.d/consolefont" ] && ln -sf /etc/init.d/consolefont "$R/etc/runlevels/boot/consolefont"
 install -D -m 0440 "$P/rootfs/alpine/etc-sudoers-wheel" "$R/etc/sudoers.d/wheel"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' \
-  'IMAGE_REF=localhost/nida/mikopbx:2026.11.1-amd64' >"$R/etc/conf.d/mikopbx"
+  'IMAGE_REF=localhost/nida/mikopbx:2026.12.32-amd64' >"$R/etc/conf.d/mikopbx"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' >"$R/etc/conf.d/nida-atc-secret"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' >"$R/etc/conf.d/nida-firstboot"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' >"$R/etc/conf.d/nida-test-agent"
@@ -185,6 +193,7 @@ install -D -m 0755 "$P/rootfs/nida-doctor-gui" "$R/usr/local/sbin/nida-doctor-gu
 install -D -m 0755 "$P/rootfs/nida-debug" "$R/usr/local/sbin/nida-debug"
 install -D -m 0755 "$P/rootfs/nida-lock-atc-data.sh" "$R/opt/nida/nida-lock-atc-data.sh"
 install -D -m 0644 "$P/rootfs/lib-checks.sh" "$R/opt/nida/lib/checks.sh"
+install -D -m 0644 "$P/installer/lib/hardware.sh" "$R/opt/nida/lib/hardware.sh"
 install -D -m 0644 "$P/rootfs/lib-checks-en.sh" "$R/opt/nida/lib/checks-en.sh"
 # doctor GUI (#56) + OTA GUI (#58): ассеты как на Debian; runtime netsurf-fb — follow-up
 install -d -m 0755 "$R/opt/nida/doctor/static" "$R/opt/nida/doctor/templates"
@@ -232,6 +241,8 @@ events_logger = "file"
 EOF
 # sanity
 test -f "$R/opt/nida/lib/checks.sh"
+test -f "$R/opt/nida/lib/hardware.sh"
+grep -q '^ttyS0::' "$R/etc/inittab"
 test -x "$R/usr/local/sbin/nida-doctor"
 test -x "$R/usr/local/sbin/nida-doctor-scheduled"
 test -f "$R/etc/crontabs/root" && grep -q nida-doctor-scheduled "$R/etc/crontabs/root"

@@ -9,7 +9,7 @@ Type=oneshot
 ExecStart=/opt/nida/nida-test-agent.sh
 StandardOutput=journal+console
 StandardError=journal+console
-TimeoutStartSec=900
+TimeoutStartSec=5400
 
 [Install]
 WantedBy=multi-user.target

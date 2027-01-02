@@ -21,6 +21,15 @@ atc_restart() {
     fi
 }
 
+# Точки монтирования USB-носителей. TRAN у раздела бывает пустым, поэтому
+# сначала диск, потом всё, что на нём смонтировано.
+usb_mounts() {
+    local d
+    for d in $(lsblk -dnr -o NAME,TRAN | awk '$2=="usb"{print $1}'); do
+        lsblk -nl -o MOUNTPOINT "/dev/$d" | sed 's/^ *//; s/ *$//' | grep . || true
+    done
+}
+
 PKG=""
 ONLINE="no"
 WANT_GUI="no"
@@ -76,13 +85,13 @@ PYEOF
 elif [ -z "$PKG" ]; then
     # сканирование USB-носителей
     CAND_FILES=()
-    mapfile -t CANDS < <(lsblk -n -o TRAN,MOUNTPOINT | awk '$1=="usb" && $2!=""{print $2}')
+    mapfile -t CANDS < <(usb_mounts)
     for m in "${CANDS[@]}"; do
         while read -r f; do
             [ -f "$f" ] && [ -f "$f.asc" ] && CAND_FILES+=("$f")
         done < <(find "$m" -maxdepth 2 -name 'nida-update-*.tar' 2>/dev/null || true)
     done
-    [ "${#CAND_FILES[@]:-0}" -ge 1 ] || die "пакет не найден: подключите USB с nida-update-*.tar (+ .asc) или укажите путь"
+    [ "${#CAND_FILES[@]}" -ge 1 ] || die "пакет не найден: подключите USB с nida-update-*.tar (+ .asc) или укажите путь"
     if [ "${#CAND_FILES[@]}" -gt 1 ]; then
         PS3="Выберите пакет: "
         select PKG in "${CAND_FILES[@]}"; do [ -n "$PKG" ] && break; done
@@ -94,6 +103,7 @@ fi
 log "пакет: $PKG"
 
 # --- 2. доверие: подпись ---
+command -v gpgv >/dev/null || die "нет программы gpgv, подпись проверить нечем: apt-get install gpgv"
 gpgv --keyring "$PUBKEY" "$PKG.asc" "$PKG" 2>/dev/null || die "GPG-подпись пакета НЕВЕРНА — пакет отклонён"
 log "подпись пакета верна"
 
@@ -106,7 +116,7 @@ MANIFEST="$WORK/manifest.json"
 IMG_NAME="$(python3 -c "import json;print(json.load(open('$MANIFEST'))['mikopbx_image'])")"
 IMG_SHA="$(python3 -c "import json;print(json.load(open('$MANIFEST'))['mikopbx_image_sha256'])")"
 MIN_VER="$(python3 -c "import json;print(json.load(open('$MANIFEST'))['target_min_version'])")"
-# mikopbx-2026.11.1-test1-amd64.tar.zst → 2026.11.1-test1-amd64
+# mikopbx-2026.12.32-test1-amd64.tar.zst → 2026.12.32-test1-amd64
 NEW_VER="$(python3 -c "import json,re; n=json.load(open('$MANIFEST'))['mikopbx_image']; m=re.match(r'^mikopbx-(.+)\.tar\.zst\$', n); print(m.group(1) if m else n.split('-')[1])")"
 [ -f "$WORK/$IMG_NAME" ] || die "в пакете нет образа $IMG_NAME"
 
@@ -160,6 +170,8 @@ if atc_openrc; then
 else
     log "переключение quadlet на $IMG_REF"
     sed -i "s|^Image=.*|Image=$IMG_REF|" /etc/containers/systemd/mikopbx.container
+    # Новый пин для проверки mikopbx-image-pin; откат вернёт прежний вместе с @.
+    printf '%s\n' "$IMG_REF" > /etc/nida/mikopbx-image-pin
     systemctl daemon-reload
 fi
 
@@ -169,8 +181,14 @@ if [ "$ONLINE" = "yes" ]; then
     else
         log "обновление системных пакетов (apt, security)"
         apt-get update -qq || log "WARN: apt-get update не выполнен (сеть?)"
-        unattended-upgrades --dry-run -d >/dev/null 2>&1 && log "security-обновления применены" \
-            || log "WARN: unattended-upgrades завершился с ошибкой"
+        if unattended-upgrades >/dev/null 2>&1; then
+            log "security-обновления применены"
+        else
+            log "WARN: unattended-upgrades завершился с ошибкой, журнал: /var/log/unattended-upgrades/"
+        fi
+        if [ -e /run/reboot-required ]; then
+            log "обновление системы вступит в силу после перезагрузки"
+        fi
     fi
 fi
 

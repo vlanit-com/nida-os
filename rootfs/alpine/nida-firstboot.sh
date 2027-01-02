@@ -60,7 +60,7 @@ else
     chmod 700 /var/spool/mikopbx /var/spool/mikopbx/cf /var/spool/mikopbx/storage
 fi
 
-IMAGE_REF="localhost/nida/mikopbx:2026.11.1-amd64"
+IMAGE_REF="localhost/nida/mikopbx:2026.12.32-amd64"
 mkdir -p /etc/conf.d
 if grep -q '^IMAGE_REF=' /etc/conf.d/mikopbx 2>/dev/null; then
     sed -i "s|^IMAGE_REF=.*|IMAGE_REF=$IMAGE_REF|" /etc/conf.d/mikopbx
@@ -102,6 +102,15 @@ if [ -x /opt/nida/nida-onboard ]; then
             log "portal client installed. Code on screen: sudo nida-onboard connect. Legacy enrol: sudo nida-onboard enrol --box-name NAME --code CODE. Skip: sudo nida-onboard skip"
         fi
     fi
+fi
+
+# Live-зонд мог записать usable=false до готовности tpm2_getcap.
+if [ -f /opt/nida/lib/hardware.sh ]; then
+    # shellcheck disable=SC1091
+    . /opt/nida/lib/hardware.sh
+    mkdir -p /etc/nida
+    tpm_status_json > /etc/nida/tpm.json || log "WARN: TPM status refresh failed"
+    chmod 644 /etc/nida/tpm.json 2>/dev/null || true
 fi
 
 mkdir -p /var/lib/nida

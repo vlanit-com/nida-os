@@ -71,7 +71,8 @@
    - `nida-snapshot create pre-update` (read-only, на всё);
    - импорт образа: `zstd -dc | podman load`, тег `localhost/nida/mikopbx:<new>`;
    - смена тега в quadlet (`/etc/containers/systemd/mikopbx.container`),
-     `systemctl daemon-reload`;
+     `systemctl daemon-reload`; на Debian новый образ записывается и в
+     `/etc/nida/mikopbx-image-pin` (см. `mikopbx-pin.md`);
    - остановка контейнера, старт с новым образом;
    - онлайн-режим дополнительно: `apt-get update && apt-get -y upgrade`
      (только security, sources — штатные Debian; при сбое apt — предупреждение,
@@ -85,9 +86,13 @@
 
 ### `nida-rollback [имя-снапшота]`
 
-1. Без аргумента: список снапшотов с пометкой `pre-update*`, выбор.
-2. Предупреждение: контейнер будет остановлен, данные в `/cf` и `/storage`,
-   изменённые после снапшота, будут потеряны; подтверждение `YES`.
+1. Без аргумента: список полных снапшотов, по Enter берётся последний.
+   Метка без времени (`pre-update`): последний снапшот с ней.
+   До остановки АТС проверяются все четыре части снапшота; неполный
+   (например `post-install`) ничего не меняет.
+2. Предупреждение: контейнер будет остановлен, настройки АТС и список
+   вызовов после снапшота будут потеряны, записи разговоров останутся;
+   подтверждение `YES`.
 3. `systemctl stop mikopbx`; удаление текущих subvolumes `@`, `@var_log`,
    `mikopbx-cf`, `mikopbx-storage`; `btrfs subvolume snapshot` из
    read-only снапшота в рабочие (rw); `reboot`.

@@ -84,4 +84,10 @@ for s in scripts/10-golden-rootfs.sh scripts/alpine/10-golden-rootfs.sh; do
     grep -q 'day-2 не проверяет подпись' "$ROOT/$s"
     grep -q 'qrencode' "$ROOT/$s"
 done
+# публичный ключ портала: плоский JSON {id: base64 от 32 байт}, иначе day-2 отклонит каждый документ
+python3 - "$ROOT/config/portal-signing-keys.json" <<'PY'
+import base64, json, sys
+keys = json.load(open(sys.argv[1], encoding="utf-8"))
+assert keys and all(k and len(base64.b64decode(v, validate=True)) == 32 for k, v in keys.items()), "portal-signing-keys.json"
+PY
 echo "PASS test-onboard-install"

@@ -3,7 +3,7 @@
 # Loaded by nida-doctor when install language is en (or NIDA_DOCTOR_LANG=en).
 # Sourced after checks.sh; falls back to Russian desc_/hint_ for unknown ids.
 
-desc_en_hostname() { echo "hostname is set (nida)"; }
+desc_en_hostname() { echo "hostname is set"; }
 hint_en_hostname() { hint_hostname; }
 
 desc_en_timezone-set() { echo "time zone is set (/etc/timezone)"; }
@@ -56,6 +56,12 @@ hint_en_lvm-mirror-health() { echo "lvs -a -o +health_status; Mirror-Disk-Replac
 
 desc_en_btrfs-device-stats() { echo "Btrfs device stats report no I/O errors"; }
 hint_en_btrfs-device-stats() { echo "btrfs device stats /; check disks/cables"; }
+
+desc_en_disk-smart() { echo "no disk reports a failure (SMART)"; }
+hint_en_disk-smart() { echo "smartctl -a /dev/<disk>; replace the disk: runbook Mirror-Disk-Replace (wiki)"; }
+
+desc_en_reboot-required() { echo "updates are in effect (no restart is due)"; }
+hint_en_reboot-required() { echo "restart outside working hours; reason: cat /run/reboot-required.pkgs"; }
 
 desc_en_efi-esp() { echo "ESP mounted, EFI bootloader present"; }
 hint_en_efi-esp() { hint_efi-esp; }
@@ -183,7 +189,7 @@ hint_en_apt-upgradable() { hint_apt-upgradable; }
 desc_en_pre-update-snapshot() { echo "pre-update snapshot exists (rollback)"; }
 hint_en_pre-update-snapshot() { hint_pre-update-snapshot; }
 
-desc_en_mikopbx-image-pin() { echo "PBX image matches build.yaml pin"; }
+desc_en_mikopbx-image-pin() { echo "PBX image matches the pinned version"; }
 hint_en_mikopbx-image-pin() { echo "nida-update / check Image= in mikopbx.container"; }
 
 desc_en_ota-package-present() { echo "nida-update package on USB (signed)"; }

@@ -45,4 +45,16 @@ grep -q 'atc-db-not-public' "$ROOT/rootfs/lib-checks.sh"
 grep -q 'atc-password-not-in-journal' "$ROOT/rootfs/lib-checks.sh"
 grep -q 'atc-db-not-public' "$ROOT/rootfs/nida-test-agent.sh"
 
+# После restart mikopbx heal должен пройти заново и снова закрыть базу.
+grep -q '^PartOf=mikopbx.service$' "$ROOT/rootfs/nida-atc-password-heal.service" \
+    || { echo "FAIL: heal не перезапускается вместе с mikopbx (Debian)"; exit 1; }
+grep -q '^SuccessExitStatus=SIGTERM$' "$ROOT/rootfs/nida-atc-password-heal.service" \
+    || { echo "FAIL: stop mikopbx во время heal оставляет heal в failed"; exit 1; }
+# Alpine: need не поднимает heal после stop + start (nida-backup), поэтому
+# heal перезапускает сам mikopbx.
+! grep -Eq '^[[:space:]]*need .*mikopbx' "$ROOT/rootfs/alpine/nida-atc-password-heal.openrc" \
+    || { echo "FAIL: need mikopbx оставляет heal остановленным после stop/start"; exit 1; }
+grep -q 'rc-service --nodeps nida-atc-password-heal --ifstarted restart' "$ROOT/rootfs/alpine/mikopbx.openrc" \
+    || { echo "FAIL: heal не перезапускается вместе с mikopbx (Alpine)"; exit 1; }
+
 echo "PASS test-atc-db-lock"

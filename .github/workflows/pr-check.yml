@@ -37,3 +37,8 @@ jobs:
 
       - name: Unit + cargo test
         run: bash scripts/run-unit.sh
+
+      - name: License pin/lock scan
+        run: |
+          python3 scripts/compliance/pr_scan.py | tee /tmp/pr-scan.log
+          grep -q '^duration_ms=' /tmp/pr-scan.log

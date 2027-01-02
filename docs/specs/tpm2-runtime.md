@@ -12,12 +12,12 @@
 
 | Что | Значение | Файл на устройстве | Проверка |
 |---|---|---|---|
-| Зонд | sysfs `tpm_version_major`, `/dev/tpmrm0` иначе `/dev/tpm0`, optional `tpm2_getcap properties-fixed` | live installer | `nida-probe hardware` |
+| Зонд | sysfs `tpm_version_major`, `/dev/tpmrm0` иначе `/dev/tpm0`, optional `tpm2_getcap properties-fixed` с TCTI `device:` и повтором | live installer, firstboot | `nida-probe hardware` |
 | Статус | `present`, `version`, `device`, `usable`, `reason` | `/etc/nida/tpm.json` | `cat /etc/nida/tpm.json` |
 | Нет TPM / TPM 1.2 | `usable=false`, установка не стоп | тот же файл | экран оборудования и сводка confirm, Далее при UEFI |
 | Debian пакеты | `tpm2-tools`, `tpm-udev` | golden и live | `tpm2_getcap` |
-| Alpine пакеты | `tpm2-tools` | golden (live копирует) | `tpm2_getcap` |
-| Doctor / агент | `tpm2-tools` FAIL без бинаря; `tpm-status` нет TPM не FAIL | `/opt/nida/lib/checks.sh` | `nida-doctor` |
+| Alpine пакеты | `tpm2-tools`, `tpm2-tss-tcti-device` | golden (live копирует) | `tpm2_getcap` |
+| Doctor / агент | `tpm2-tools` FAIL без бинаря; `tpm-status` нет TPM не FAIL; TPM 2.0 с `usable=false` даёт WARN | `/opt/nida/lib/checks.sh` | `nida-doctor` |
 
 `tpm2-abrmd` не ставится: достаточно `/dev/tpmrm0`.
 

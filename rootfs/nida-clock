@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# nida-clock: часы до старта туннеля wg-box (ExecStartPre, 10-nida.conf).
+#
+# WireGuard не принимает рукопожатие старше последнего виденного с этого
+# ключа. Устройство, у которого часы ушли вперёд, после их исправления
+# теряет туннель на столько же часов. Так стартует мини-ПК после Windows:
+# она хранит в часах платы местное время, Linux читает его как UTC, и в
+# Дубае часы спешат на 4 часа, пока не ответит сервер времени.
+#
+# Верны часы, если так говорит сервер времени или заголовок Date портала
+# (HTTPS, расхождение до минуты). Сервер времени молчит, а портал говорит
+# «неверно»: время берётся у портала, в офисе может быть закрыт UDP 123.
+# Никто не ответил за WAIT секунд: туннель стартует как раньше.
+# Код выхода всегда 0: проверка не должна держать туннель закрытым.
+set -u
+
+WAIT="${NIDA_CLOCK_WAIT:-40}"    # меньше TimeoutStartSec в 10-nida.conf
+NTP_FIRST="${NIDA_CLOCK_NTP:-20}"
+OFF=60
+URL_FILE="${NIDA_PORTAL_URL_FILE:-/etc/nida/onboard/portal-url}"
+
+say() { echo "nida-clock: $*"; }
+# секунды от загрузки: date после правки часов прыгает
+up() { cut -d. -f1 /proc/uptime; }
+
+by_ntp() { [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ]; }
+
+# Время портала (секунды UTC) или пусто
+by_portal() {
+    local url said
+    url="$( { tr -d '[:space:]' < "$URL_FILE"; } 2>/dev/null)"
+    [ -n "$url" ] || url="https://portal.nida.ae/"
+    said="$(curl -sI --proto '=https' --max-time 5 "$url" 2>/dev/null \
+        | tr -d '\r' | sed -n 's/^[Dd]ate: *//p' | head -n 1)"
+    [ -n "$said" ] || return 0
+    date -u -d "$said" +%s 2>/dev/null || true
+}
+
+start="$(up)"
+while :; do
+    if by_ntp; then say "часы верны (сервер времени)"; exit 0; fi
+    there="$(by_portal)"
+    waited=$(( $(up) - start ))
+    if [ -n "$there" ]; then
+        off=$(( $(date +%s) - there ))
+        if [ "${off#-}" -le "$OFF" ]; then say "часы верны (портал)"; exit 0; fi
+        if [ "$waited" -ge "$NTP_FIRST" ]; then
+            if date -u -s "@$there" >/dev/null 2>&1; then
+                hwclock --systohc --utc 2>/dev/null || true
+                say "сервер времени молчит, часы исправлены на $(( -off )) с по ответу портала"
+            else
+                say "часы неверны на $off с, исправить их не удалось"
+            fi
+            exit 0
+        fi
+    fi
+    if [ "$waited" -ge "$WAIT" ]; then
+        say "ни сервер времени, ни портал не ответили за $WAIT с, туннель стартует"
+        exit 0
+    fi
+    sleep 2
+done
