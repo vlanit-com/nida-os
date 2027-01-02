@@ -3,7 +3,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SHA = "c013a713ad3f8c51dbe5103d07b8620e658b1abb73effb295ca656362c30e32a"
+SHA = "b678e97d28c1328a474bfa911f5b1a1af2345c48ce1f86e20bf863c51e6aa244"
 SCRIPT = "https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh"
 CACHE = "9"
 
@@ -96,7 +96,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
   <p>Все субкоманды пишут в один каталог. По умолчанию это <code>./prod-readiness</code>. Для приёмки указывайте один и тот же путь во всех запусках.</p>
   <p>Для короткой базовой проверки без перезагрузок достаточно каталога на боксе:</p>
   {cmd("--out /tmp/prod-check", c, d)}
-  <p>Если дальше будут <code>powercut</code>, <code>mirror</code>, <code>portal</code> или <code>rollback</code>, сразу пишите <code>--out</code> на смонтированную USB. <code>nida-rollback</code> откатывает корневой subvolume: файлы в <code>/tmp</code> и <code>/home</code>, появившиеся после снапшота, пропадут.</p>
+  <p>Если дальше будут <code>powercut</code>, <code>mirror</code>, <code>portal</code> или <code>rollback</code>, сразу пишите <code>--out</code> на смонтированную USB. <code>nida-rollback</code> откатывает корневой subvolume: файлы в <code>/tmp</code> и <code>/home</code>, появившиеся после снапшота, пропадут. <code>rollback</code> не запустится, если <code>--out</code> лежит на корневой ФС, в <code>/var/log</code>, внутри <code>/var/spool/mikopbx</code> или на tmpfs.</p>
   <p>Раздел сверьте по <code>lsblk</code>.</p>
   {cmd("sudo mkdir -p /mnt/usb-bak\nsudo mount /dev/sdX1 /mnt/usb-bak", c, d)}
   {cmd("--out /mnt/usb-bak/prod-check", c, d)}
@@ -111,7 +111,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
   {cmd("ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --out /tmp/prod-check'", c, d)}
   <p>Для бокса с зеркалом добавьте <code>--expect-mirror</code>. Без raid1 тогда будет <code>FAIL</code> строки <code>mirror.layout</code>. Деградированное зеркало, например без одного диска, даёт <code>FAIL</code> и без флага. На однодисковом боксе без этого флага и без файла <code>mirror.expected</code> строка получает <code>SKIP</code>.</p>
   {cmd("ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --expect-mirror --out /tmp/prod-check'", c, d)}
-  <p><code>auto</code> конфигурацию ОС не меняет. Три ручных теста остаются <code>PENDING</code>, пока вы их не отметите. Код <code>1</code> ставится только при <code>FAIL</code>.</p>
+  <p><code>auto</code> конфигурацию ОС не меняет. Три ручных теста остаются <code>PENDING</code>, пока вы их не отметите. Код <code>1</code> ставится только при <code>FAIL</code>. Без TPM 2.0 строка <code>portal.tpm</code> получает <code>SKIP</code>. <code>FAIL</code> ставится, если TPM 2.0 есть, но непригоден, или <code>/etc/nida/tpm.json</code> не читается.</p>
   {shot(f"{img}/02-auto-run.png", "Прогон auto", "Пример вывода. Это не снимок живого бокса. Нужны статусы и строка Вердикт.")}
   <p>Если удобнее ответить в терминале сразу после <code>auto</code>, добавьте <code>--interactive</code>.</p>
   {cmd("ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru auto --interactive --out /tmp/prod-check'", c, d)}
@@ -144,7 +144,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
 
 <section class="step" id="s6">
   <h2><span class="num">6</span>Дополнительные сценарии</h2>
-  <p>Во всех командах указывайте тот же <code>--out</code>. Кроме <code>mark</code>, <code>soak-eval</code> и <code>report</code>, субкоманды требуют root.</p>
+  <p>Во всех командах указывайте тот же <code>--out</code>. Кроме <code>mark</code>, <code>soak-eval</code> и <code>report</code>, субкоманды требуют root. Перед запуском <code>nida-doctor</code> субкоманды <code>powercut</code>, <code>ota</code>, <code>post-rollback</code> и <code>restore-data</code> до 5 минут ждут, пока ответит веб-АТС и закончит работу <code>nida-atc-password-heal</code>. На 1.4.13 heal не перезапускается вслед за АТС, и права на базу АТС остаются открытыми. Тогда <code>ota</code>, <code>backup</code> и <code>restore-data</code> сами перезапускают heal и пишут <code>WARN</code> в <code>svc.heal-rerun</code>.</p>
   <details class="block">
     <summary>Звонки через оператора</summary>
     <div class="inner">
@@ -172,7 +172,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
     <div class="inner">
       <p>Между циклами выдёргивайте питание. Скрипт питание не снимает. Повторный запуск без перезагрузки цикл не засчитывает. Если цикл дал FAIL, остановите серию.</p>
       {cmd("sudo bash /tmp/prod-readiness-check.sh --lang ru powercut --out /mnt/usb-bak/prod-check", c, d)}
-      <p>По умолчанию 10 циклов. На цикле 1, на середине и в конце скрипт спрашивает вход в веб прежним паролем.</p>
+      <p>По умолчанию 10 циклов. <code>--cycles</code> достаточно указать один раз: дальше скрипт берёт сохранённое число. На цикле 1, на середине и в конце скрипт спрашивает вход в веб прежним паролем. Отвечайте <code>ок</code> или <code>нет</code>. На непонятный ответ скрипт спрашивает снова. Без терминала цикл остаётся неподтверждённым. Такой цикл можно подтвердить позже командой <code>mark powercut.c001 ок</code>: скрипт пересчитает <code>powercut.summary</code>. Для цикла <code>mark</code> принимает только <code>ок</code> или <code>нет</code> и только пока в нём <code>web_ok=PENDING</code>. Уже проваленный цикл остаётся <code>FAIL</code>.</p>
     </div>
   </details>
   <details class="block">
@@ -180,10 +180,10 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
     <div class="inner">
       <p>Нужен подписанный пакет и файл <code>.asc</code>. Не запускайте <code>ota</code> на боевой площадке без согласованного простоя.</p>
       {cmd("sudo bash /tmp/prod-readiness-check.sh --lang ru ota /mnt/ota-usb/nida-update-ПАКЕТ.tar --out /mnt/usb-bak/prod-check", c, d)}
-      <p>Сначала проверяется отказ битой подписи со строкой <code>GPG-подпись пакета НЕВЕРНА</code>, затем штатный <code>nida-update</code>.</p>
+      <p>Сначала проверяется отказ битой подписи со строкой <code>GPG-подпись пакета НЕВЕРНА</code>, затем штатный <code>nida-update</code>. После сводки пакета введите <code>YES</code> и нажмите Enter: приглашение <code>nida-update</code> не показывает. Любой другой ответ отменяет обновление с кодом <code>3</code>, строка <code>ota.apply</code> не записывается. Без терминала добавьте <code>--yes</code>. Эта проверка идёт из временной копии <code>nida-update</code> и не пишет в <code>/var/log/nida-update.log</code>. Новое обновление удаляет результаты прошлого отката.</p>
       {cmd('sudo bash /tmp/prod-readiness-check.sh --lang ru mark ota.post-update-call ок "голос в обе стороны, образ новый" --out /mnt/usb-bak/prod-check', c, d)}
       {cmd("sudo bash /tmp/prod-readiness-check.sh --lang ru rollback pre-update --out /mnt/usb-bak/prod-check", c, d)}
-      <p>Скрипт берёт последний снапшот <code>pre-update</code> и проверяет все четыре его части. Если чего-то нет, откат не начинается.</p>
+      <p>Скрипт берёт последний снапшот <code>pre-update</code> и проверяет все четыре его части. Если чего-то нет, откат не начинается. <code>rollback</code> не запустится, если <code>--out</code> лежит на корневой ФС, в <code>/var/log</code>, внутри <code>/var/spool/mikopbx</code> или на tmpfs. <code>post-rollback</code> работает только после <code>rollback</code> с тем же <code>--out</code> и перезагрузки. Иначе он выходит с кодом <code>1</code> и ничего не записывает. Если новый подтом <code>@.rolled-back-*</code> не появился, откат не состоялся и <code>ota.rollback-auto</code> получает <code>FAIL</code>.</p>
       {cmd("sudo bash /tmp/prod-readiness-check.sh --lang ru post-rollback --out /mnt/usb-bak/prod-check", c, d)}
       {cmd('sudo bash /tmp/prod-readiness-check.sh --lang ru mark ota.rollback ок "голос есть, прежняя конфигурация на месте" --out /mnt/usb-bak/prod-check', c, d)}
       <p>После отката закрывайте именно <code>mark ota.rollback</code>. Отметка <code>ota.rollback-call</code> эту строку не закрывает.</p>
@@ -193,15 +193,16 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
     <summary>Бэкап и восстановление данных</summary>
     <div class="inner">
       {cmd("sudo bash /tmp/prod-readiness-check.sh --lang ru backup /mnt/usb-bak --out /mnt/usb-bak/prod-check", c, d)}
+      <p>В <code>SHA256SUMS</code> должны быть суммы и <code>data.tar.zst</code>, и <code>system-etc.tar.zst</code>. Пути временного каталога, которые пишет туда <code>nida-backup</code>, скрипт отбрасывает.</p>
       <p><code>restore-data</code> принимает каталог бэкапа. Имя выглядит как <code>nida-backup-HOST-ДАТА.tar.zst</code>: это папка, внутри лежит <code>data.tar.zst</code>. Команда распаковывает только данные АТС. Текущие номера, история и настройки, которых нет в бэкапе, пропадут. Для продолжения введите <code>RESTORE</code>.</p>
       {cmd("sudo bash /tmp/prod-readiness-check.sh --lang ru restore-data /mnt/usb-bak/nida-backup-HOST-ДАТА.tar.zst --out /mnt/usb-bak/prod-check", c, d)}
-      <p>Имя каталога возьмите из вывода <code>backup</code> или из <code>last-backup-dir.txt</code> в <code>--out</code>.</p>
+      <p>Имя каталога возьмите из вывода <code>backup</code> или из <code>last-backup-dir.txt</code> в <code>--out</code>. Если после восстановления <code>nida-doctor</code> находит ошибку, <code>backup.restore</code> получает <code>FAIL</code>.</p>
     </div>
   </details>
   <details class="block">
     <summary>Длительный прогон soak</summary>
     <div class="inner">
-      <p>По умолчанию 72 часа с интервалом 600 секунд. Нагрузку звонками создаёте вы.</p>
+      <p>По умолчанию 72 часа с интервалом 600 секунд. Нагрузку звонками создаёте вы. <code>soak</code> сразу при старте ставит <code>soak.run</code> в <code>PENDING</code>. Рестарты учитываются и после сброса счётчика, например при перезагрузке.</p>
       {cmd("sudo nohup bash /tmp/prod-readiness-check.sh --lang ru soak --hours 72 --interval 600 --out /mnt/usb-bak/prod-check > /mnt/usb-bak/prod-check/soak-run.log 2>&1 &", c, d)}
       {cmd("sudo bash /tmp/prod-readiness-check.sh --lang ru soak-eval --out /mnt/usb-bak/prod-check", c, d)}
     </div>
@@ -219,6 +220,8 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
       <tr><td>mark: статус должен быть ok, no, skip, ок, нет или пропуск</td><td>Передайте один из этих статусов.</td></tr>
       <tr><td>ota: нет файла подписи</td><td>Положите <code>.asc</code> рядом с пакетом.</td></tr>
       <tr><td>нужен терминал</td><td>Запустите <code>ssh -t</code> или добавьте <code>--yes</code>.</td></tr>
+      <tr><td>rollback: каталог пропадёт при откате</td><td>Скопируйте <code>--out</code> на смонтированную USB и повторите команду.</td></tr>
+      <tr><td>post-rollback: нет записанного отката</td><td>Укажите тот же <code>--out</code>, что и для <code>rollback</code>.</td></tr>
       <tr><td>restore-data: каталог бэкапа невалиден</td><td>Укажите каталог после успешного <code>backup</code>, не отдельный файл.</td></tr>
       <tr><td>Отменено</td><td>Введите <code>RESTORE</code> целиком или передайте <code>--yes</code>.</td></tr>
       <tr><td>Вердикт ТРЕБУЕТСЯ ПОДТВЕРЖДЕНИЕ</td><td>Выполните звонки и вход по SSH, затем <code>mark</code>.</td></tr>
@@ -267,7 +270,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
   <p>Every subcommand writes to one directory. The default is <code>./prod-readiness</code>. Use the same path on every run.</p>
   <p>For a short baseline check with no reboots, a directory on the box is enough:</p>
   {cmd("--out /tmp/prod-check", c, d)}
-  <p>If you will run <code>powercut</code>, <code>mirror</code>, <code>portal</code>, or <code>rollback</code>, put <code>--out</code> on a mounted USB. <code>nida-rollback</code> rolls back the root subvolume. Files that appeared in <code>/tmp</code> and <code>/home</code> after the snapshot disappear.</p>
+  <p>If you will run <code>powercut</code>, <code>mirror</code>, <code>portal</code>, or <code>rollback</code>, put <code>--out</code> on a mounted USB. <code>nida-rollback</code> rolls back the root subvolume. Files that appeared in <code>/tmp</code> and <code>/home</code> after the snapshot disappear. <code>rollback</code> refuses to start if <code>--out</code> is on the root filesystem, in <code>/var/log</code>, under <code>/var/spool/mikopbx</code>, or on tmpfs.</p>
   <p>Check the partition with <code>lsblk</code>.</p>
   {cmd("sudo mkdir -p /mnt/usb-bak\nsudo mount /dev/sdX1 /mnt/usb-bak", c, d)}
   {cmd("--out /mnt/usb-bak/prod-check", c, d)}
@@ -282,7 +285,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
   {cmd("ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --out /tmp/prod-check'", c, d)}
   <p>On a mirrored box, add <code>--expect-mirror</code>. Missing raid1 then gives <code>FAIL</code> on <code>mirror.layout</code>. A degraded mirror, for example with one disk missing, gives <code>FAIL</code> even without the flag. On a single-disk box without that flag and without <code>mirror.expected</code>, the row gets <code>SKIP</code>.</p>
   {cmd("ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --expect-mirror --out /tmp/prod-check'", c, d)}
-  <p><code>auto</code> does not change OS configuration. The three manual tests stay <code>PENDING</code> until you mark them. Exit code <code>1</code> is set only on <code>FAIL</code>.</p>
+  <p><code>auto</code> does not change OS configuration. The three manual tests stay <code>PENDING</code> until you mark them. Exit code <code>1</code> is set only on <code>FAIL</code>. Without TPM 2.0, <code>portal.tpm</code> gets <code>SKIP</code>. It gets <code>FAIL</code> if TPM 2.0 is present but unusable or <code>/etc/nida/tpm.json</code> cannot be read.</p>
   {shot(f"{img}/02-auto-run.png", "auto run", "Sample output. This is not a live-box capture. Statuses and the Verdict line.")}
   <p>To answer in the terminal right after <code>auto</code>, add <code>--interactive</code>.</p>
   {cmd("ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh auto --interactive --out /tmp/prod-check'", c, d)}
@@ -315,7 +318,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
 
 <section class="step" id="s6">
   <h2><span class="num">6</span>Extra scenarios</h2>
-  <p>Pass the same <code>--out</code> in every command. Except for <code>mark</code>, <code>soak-eval</code>, and <code>report</code>, these subcommands require root.</p>
+  <p>Pass the same <code>--out</code> in every command. Except for <code>mark</code>, <code>soak-eval</code>, and <code>report</code>, these subcommands require root. Before running <code>nida-doctor</code>, the <code>powercut</code>, <code>ota</code>, <code>post-rollback</code>, and <code>restore-data</code> subcommands wait up to 5 minutes for the PBX web UI and for <code>nida-atc-password-heal</code> to finish. On 1.4.13, heal does not rerun after a PBX restart, and PBX database permissions stay open. In that case <code>ota</code>, <code>backup</code>, and <code>restore-data</code> restart heal themselves and record <code>WARN</code> in <code>svc.heal-rerun</code>.</p>
   <details class="block">
     <summary>Calls through the carrier</summary>
     <div class="inner">
@@ -343,7 +346,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
     <div class="inner">
       <p>Unplug power between cycles. The script does not cut power itself. A repeated run without a reboot does not count as a cycle. If a cycle gives FAIL, stop the series.</p>
       {cmd("sudo bash /tmp/prod-readiness-check.sh powercut --out /mnt/usb-bak/prod-check", c, d)}
-      <p>The default series is 10 cycles. On cycle 1, the middle cycle, and the last cycle the script asks about web login with the previous password.</p>
+      <p>The default series is 10 cycles. Pass <code>--cycles</code> once: later runs reuse the saved number. On cycle 1, the middle cycle, and the last cycle the script asks about web login with the previous password. Answer <code>ok</code> or <code>no</code>. After any other answer the script asks again. Without a terminal the cycle stays unconfirmed. Confirm such a cycle later with <code>mark powercut.c001 ok</code>, and the script recalculates <code>powercut.summary</code>. <code>mark</code> accepts only <code>ok</code> or <code>no</code> for a cycle, and only while it has <code>web_ok=PENDING</code>. A cycle that already failed stays <code>FAIL</code>.</p>
     </div>
   </details>
   <details class="block">
@@ -351,10 +354,10 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
     <div class="inner">
       <p>You need a signed package and a <code>.asc</code> file. Do not run <code>ota</code> on a production site without an agreed outage window.</p>
       {cmd("sudo bash /tmp/prod-readiness-check.sh ota /mnt/ota-usb/nida-update-PACKAGE.tar --out /mnt/usb-bak/prod-check", c, d)}
-      <p>The script first checks that a bad signature is rejected with <code>GPG-подпись пакета НЕВЕРНА</code>, then runs stock <code>nida-update</code>.</p>
+      <p>The script first checks that a bad signature is rejected with <code>GPG-подпись пакета НЕВЕРНА</code>, then runs stock <code>nida-update</code>. After the package summary, type <code>YES</code> and press Enter. <code>nida-update</code> does not show the prompt. Any other answer cancels the update with exit code <code>3</code> and does not record <code>ota.apply</code>. Without a terminal, add <code>--yes</code>. This check runs from a temporary copy of <code>nida-update</code> and leaves <code>/var/log/nida-update.log</code> untouched. A new update clears the results of an earlier rollback.</p>
       {cmd('sudo bash /tmp/prod-readiness-check.sh mark ota.post-update-call ok "two-way audio, image is new" --out /mnt/usb-bak/prod-check', c, d)}
       {cmd("sudo bash /tmp/prod-readiness-check.sh rollback pre-update --out /mnt/usb-bak/prod-check", c, d)}
-      <p>The script picks the latest <code>pre-update</code> snapshot and checks all four of its parts. If anything is missing, rollback does not start.</p>
+      <p>The script picks the latest <code>pre-update</code> snapshot and checks all four of its parts. If anything is missing, rollback does not start. <code>rollback</code> refuses to start if <code>--out</code> is on the root filesystem, in <code>/var/log</code>, under <code>/var/spool/mikopbx</code>, or on tmpfs. <code>post-rollback</code> works only after <code>rollback</code> with the same <code>--out</code> and a reboot. Otherwise it exits with code <code>1</code> and records nothing. If no new <code>@.rolled-back-*</code> subvolume appeared, the rollback did not happen and <code>ota.rollback-auto</code> gets <code>FAIL</code>.</p>
       {cmd("sudo bash /tmp/prod-readiness-check.sh post-rollback --out /mnt/usb-bak/prod-check", c, d)}
       {cmd('sudo bash /tmp/prod-readiness-check.sh mark ota.rollback ok "audio present, previous configuration is in place" --out /mnt/usb-bak/prod-check', c, d)}
       <p>After rollback, close <code>mark ota.rollback</code>. The <code>ota.rollback-call</code> mark does not close that row.</p>
@@ -364,15 +367,16 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
     <summary>Backup and data restore</summary>
     <div class="inner">
       {cmd("sudo bash /tmp/prod-readiness-check.sh backup /mnt/usb-bak --out /mnt/usb-bak/prod-check", c, d)}
+      <p><code>SHA256SUMS</code> must contain entries for both <code>data.tar.zst</code> and <code>system-etc.tar.zst</code>. The script ignores the temporary directory paths that <code>nida-backup</code> writes there.</p>
       <p><code>restore-data</code> takes the backup directory. The name looks like <code>nida-backup-HOST-DATE.tar.zst</code>: it is a folder, and <code>data.tar.zst</code> sits inside it. The command unpacks only PBX data. Numbers, history, and settings that are not in the backup disappear. Type <code>RESTORE</code> to continue.</p>
       {cmd("sudo bash /tmp/prod-readiness-check.sh restore-data /mnt/usb-bak/nida-backup-HOST-DATE.tar.zst --out /mnt/usb-bak/prod-check", c, d)}
-      <p>Take the directory name from the <code>backup</code> output or from <code>last-backup-dir.txt</code> in <code>--out</code>.</p>
+      <p>Take the directory name from the <code>backup</code> output or from <code>last-backup-dir.txt</code> in <code>--out</code>. If <code>nida-doctor</code> reports a failure after restore, <code>backup.restore</code> gets <code>FAIL</code>.</p>
     </div>
   </details>
   <details class="block">
     <summary>Long soak run</summary>
     <div class="inner">
-      <p>The default is 72 hours with a 600-second interval. You create the call load.</p>
+      <p>The default is 72 hours with a 600-second interval. You create the call load. <code>soak</code> sets <code>soak.run</code> to <code>PENDING</code> as soon as it starts. Restarts are counted even if the counter was reset, for example by a reboot.</p>
       {cmd("sudo nohup bash /tmp/prod-readiness-check.sh soak --hours 72 --interval 600 --out /mnt/usb-bak/prod-check > /mnt/usb-bak/prod-check/soak-run.log 2>&1 &", c, d)}
       {cmd("sudo bash /tmp/prod-readiness-check.sh soak-eval --out /mnt/usb-bak/prod-check", c, d)}
     </div>
@@ -390,6 +394,8 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
       <tr><td>mark: status must be ok, no, or skip</td><td>Pass <code>ok</code>, <code>no</code>, or <code>skip</code>. Russian <code>ок</code>, <code>нет</code>, and <code>пропуск</code> are also accepted.</td></tr>
       <tr><td>ota: signature file is missing</td><td>Put <code>.asc</code> next to the package.</td></tr>
       <tr><td>a terminal is required</td><td>Use <code>ssh -t</code> or add <code>--yes</code>.</td></tr>
+      <tr><td>rollback: directory would be lost in the rollback</td><td>Copy <code>--out</code> to a mounted USB and repeat the command.</td></tr>
+      <tr><td>post-rollback: no recorded rollback</td><td>Use the same <code>--out</code> as for <code>rollback</code>.</td></tr>
       <tr><td>restore-data: backup directory is invalid</td><td>Pass the directory from a successful <code>backup</code>, not a single file.</td></tr>
       <tr><td>Cancelled</td><td>Type <code>RESTORE</code> in full, or pass <code>--yes</code>.</td></tr>
       <tr><td>Verdict MANUAL TESTS NEED CONFIRMATION</td><td>Place the calls and the SSH login, then <code>mark</code>.</td></tr>

@@ -12,7 +12,7 @@ INTERACTIVE=0
 EXPECT_MIRROR=0
 HOURS=72
 INTERVAL=600
-CYCLES=10
+CYCLES=""
 ASSUME_YES=0
 POS1=""
 POS2=""
@@ -198,8 +198,12 @@ t() {
         ru:srtp_warn) fmt='найдено %s строк за всё время; решает тестовый звонок voice.aes-gcm-call' ;;
         en:tpm_title) fmt='TPM 2.0 is usable' ;;
         ru:tpm_title) fmt='TPM 2.0 пригоден' ;;
-        en:tpm_fail) fmt='tpm.json exists, but usable != true' ;;
-        ru:tpm_fail) fmt='tpm.json есть, но usable != true' ;;
+        en:tpm_fail) fmt='TPM 2.0 is present, but usable != true' ;;
+        ru:tpm_fail) fmt='TPM 2.0 есть, но usable != true' ;;
+        en:tpm_bad) fmt='cannot read tpm.json' ;;
+        ru:tpm_bad) fmt='не удалось прочитать tpm.json' ;;
+        en:tpm_none) fmt='no TPM 2.0 on this box' ;;
+        ru:tpm_none) fmt='на этом боксе нет TPM 2.0' ;;
         en:tpm_skip) fmt='tpm.json was not created' ;;
         ru:tpm_skip) fmt='tpm.json не создан' ;;
         en:sign_title) fmt='Portal signing key is in the image' ;;
@@ -248,6 +252,12 @@ t() {
         ru:no_boot_id) fmt='%s: не удалось прочитать boot_id' ;;
         en:no_reboot) fmt='%s: the box has not rebooted since the previous step; nothing recorded' ;;
         ru:no_reboot) fmt='%s: после предыдущего шага бокс не перезагружался; ничего не записано' ;;
+        en:wait_atc) fmt='Waiting up to 5 min for the PBX web and nida-atc-password-heal...' ;;
+        ru:wait_atc) fmt='Жду до 5 мин веб-АТС и nida-atc-password-heal...' ;;
+        en:heal_title) fmt='heal reruns after a PBX restart' ;;
+        ru:heal_title) fmt='heal перезапускается вслед за АТС' ;;
+        en:heal_rerun) fmt='this build leaves PBX database permissions open after a PBX restart; the script restarted nida-atc-password-heal' ;;
+        ru:heal_rerun) fmt='эта сборка оставляет права на базу АТС открытыми после перезапуска АТС; скрипт перезапустил nida-atc-password-heal' ;;
         en:manual_pending) fmt='%s; confirm: mark %s ok' ;;
         ru:manual_pending) fmt='%s; подтвердить: mark %s ok' ;;
         en:mir_no_raid) fmt='mirror: raid1 not found' ;;
@@ -304,6 +314,10 @@ Login works? [ok/no]: ' ;;
 Вход работает? [ok/no/ок/нет]: ' ;;
         en:pc_note) fmt='cycle #%s, doctor_rc=%s, btrfs_err=%s, service=%s, mirror=%s, web_ok=%s' ;;
         ru:pc_note) fmt='цикл #%s, doctor_rc=%s, btrfs_err=%s, service=%s, mirror=%s, web_ok=%s' ;;
+        en:pc_retry) fmt='Enter ok or no' ;;
+        ru:pc_retry) fmt='Введите ok, no, ок или нет' ;;
+        en:pc_mark_bad) fmt='mark: %s accepts only ok or no, and only for a recorded cycle with web_ok=PENDING' ;;
+        ru:pc_mark_bad) fmt='mark: %s принимает только ok или no и только для записанного цикла с web_ok=PENDING' ;;
         en:pc_cycle_title) fmt='Power-cut cycle %s of %s' ;;
         ru:pc_cycle_title) fmt='Power-cut цикл %s из %s' ;;
         en:pc_sum_title) fmt='Hard power-cut series' ;;
@@ -332,6 +346,10 @@ Login works? [ok/no]: ' ;;
         ru:ota_need_tty) fmt='ota: пакет не применён; нужен терминал для ввода YES либо флаг --yes' ;;
         en:ota_running) fmt='Starting stock nida-update: %s' ;;
         ru:ota_running) fmt='Запускаю штатный nida-update: %s' ;;
+        en:ota_yes_hint) fmt='After the package summary, type YES and press Enter (the prompt is hidden); any other answer cancels' ;;
+        ru:ota_yes_hint) fmt='После сводки пакета введите YES и нажмите Enter (приглашение скрыто); любой другой ответ отменяет' ;;
+        en:ota_declined) fmt='ota: cancelled by the operator; the package was not applied' ;;
+        ru:ota_declined) fmt='ota: отменено оператором; пакет не применён' ;;
         en:ota_apply_title) fmt='nida-update applied normally' ;;
         ru:ota_apply_title) fmt='nida-update применён штатно' ;;
         en:ota_apply_ok) fmt='rc=0, pre-update snapshot created, time %s s' ;;
@@ -354,6 +372,14 @@ Login works? [ok/no]: ' ;;
         ru:rb_warn) fmt='ВНИМАНИЕ: nida-rollback выполнит откат и перезагрузит бокс. После загрузки выполните post-rollback с тем же --out' ;;
         en:rb_need_tty) fmt='rollback: a terminal (or --yes) is required' ;;
         ru:rb_need_tty) fmt='rollback: требуется терминал (или --yes)' ;;
+        en:rb_out_lost) fmt='rollback: %s (%s, %s) would be lost in the rollback; nothing changed. Use --out on a mounted USB' ;;
+        ru:rb_out_lost) fmt='rollback: %s (%s, %s) пропадёт при откате; ничего не изменено. Укажите --out на смонтированной USB' ;;
+        en:rb_no_subvols) fmt='rollback: cannot list Btrfs subvolumes; nothing changed' ;;
+        ru:rb_no_subvols) fmt='rollback: не удалось получить список подтомов Btrfs; ничего не изменено' ;;
+        en:rb_not_run) fmt='post-rollback: no recorded rollback in %s; run rollback first; nothing recorded' ;;
+        ru:rb_not_run) fmt='post-rollback: в %s нет записанного отката; сначала выполните rollback; ничего не записано' ;;
+        en:rb_not_done) fmt='no new @.rolled-back-* subvolume, rollback did not happen' ;;
+        ru:rb_not_done) fmt='нет нового подтома @.rolled-back-*, откат не выполнен' ;;
         en:rb_auto_title) fmt='Rollback restored the original PBX image (auto)' ;;
         ru:rb_auto_title) fmt='Откат вернул исходный образ АТС (авто)' ;;
         en:rb_auto_detail) fmt='target=%s, now=%s, before update=%s, doctor_rc=%s' ;;
@@ -394,8 +420,8 @@ Login works? [ok/no]: ' ;;
         ru:rst_title) fmt='Восстановление данных бэкапа на установленной ОС' ;;
         en:rst_ok) fmt='data extracted, PBX passed health-check, doctor_rc=0; time %s s' ;;
         ru:rst_ok) fmt='данные распакованы, АТС прошла health-check, doctor_rc=0; время %s с' ;;
-        en:rst_warn) fmt='PBX came up, but doctor_rc=%s (check WARN)' ;;
-        ru:rst_warn) fmt='АТС поднялась, но doctor_rc=%s (проверить WARN)' ;;
+        en:rst_doctor) fmt='PBX came up, but doctor_rc=%s (check nida-doctor)' ;;
+        ru:rst_doctor) fmt='АТС поднялась, но doctor_rc=%s (проверьте nida-doctor)' ;;
         en:rst_fail) fmt='rc=%s, PBX was not ready within 5 min (see restore-extract.log)' ;;
         ru:rst_fail) fmt='rc=%s, АТС не стала готовой за 5 мин (см. restore-extract.log)' ;;
         en:soak_start) fmt='soak: writing %s every %s s (%s h)' ;;
@@ -699,6 +725,53 @@ web_code() {
     WEB_CODE=$(curl -sk -m 15 -o /dev/null -w '%{http_code}' https://127.0.0.1/ 2>/dev/null || true)
     case "$WEB_CODE" in 200|301|302|401|403) return 0 ;; esac
     return 1
+}
+
+# Как _heal_running в nida-test-agent: на Debian готовый heal остаётся active.
+heal_running() {
+    local pid
+    if is_openrc; then
+        pid="$(cat "$FS_ROOT/run/nida-atc-password-heal.pid" 2>/dev/null)"
+        [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
+    else
+        [ "$(systemctl show nida-atc-password-heal.service -p ActiveState --value 2>/dev/null)" = activating ]
+    fi
+}
+
+# Ждёт веб-АТС и heal не дольше ~5 минут; итог всё равно выносит doctor.
+wait_atc_settled() {
+    local i end=$(( $(date +%s) + 300 ))
+    for i in $(seq 1 61); do
+        if web_code && ! heal_running; then return 0; fi
+        [ "$i" -lt 61 ] && [ "$(date +%s)" -lt "$end" ] || break
+        if [ "$i" -eq 1 ]; then t wait_atc; echo; fi
+        sleep 5
+    done
+}
+
+# В 1.4.13 heal не идёт за перезапуском АТС, и mikopbx.db остаётся 644.
+rerun_heal() {
+    local u=nida-atc-password-heal i
+    atc_active || return 0
+    if is_openrc; then
+        [ -f "$FS_ROOT/etc/init.d/$u" ] || return 0
+        ! grep -q "$u" "$FS_ROOT/etc/init.d/mikopbx" 2>/dev/null || return 0
+        t wait_atc; echo
+        rc-service "$u" restart >/dev/null 2>&1 || true
+        # OpenRC запускает heal в фоне.
+        for i in $(seq 1 120); do
+            heal_running || break
+            sleep 5
+        done
+    else
+        [ "$(systemctl show "$u.service" -p LoadState --value 2>/dev/null)" = loaded ] || return 0
+        case " $(systemctl show "$u.service" -p PartOf --value 2>/dev/null) " in
+            *" mikopbx.service "*) return 0 ;;
+        esac
+        t wait_atc; echo
+        systemctl restart "$u.service" >/dev/null 2>&1 || true
+    fi
+    record "svc.heal-rerun" WARN "$(t heal_title)" "$(t heal_rerun)"
 }
 
 # Ждёт свежий handshake wg-box до 5 минут, итог в WG_DETAIL.
@@ -1210,11 +1283,19 @@ sys.exit(0 if not bad else 1)'; then
     fi
 
     if [ -f "$FS_ROOT/etc/nida/tpm.json" ]; then
-        if python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("usable") is True else 1)' "$FS_ROOT/etc/nida/tpm.json" 2>/dev/null; then
-            record "portal.tpm" OK "$(t tpm_title)" "usable=true"
-        else
-            record "portal.tpm" FAIL "$(t tpm_title)" "$(t tpm_fail)"
-        fi
+        # tpm.json пишется всегда; без TPM 2.0 проверка не применима.
+        local tpm
+        tpm=$(python3 -c '
+import json, sys
+d = json.load(open(sys.argv[1]))
+if not d.get("present") or str(d.get("version")) != "2": print("none")
+else: print("ok" if d.get("usable") is True else "fail")' "$FS_ROOT/etc/nida/tpm.json" 2>/dev/null || true)
+        case "$tpm" in
+            ok) record "portal.tpm" OK "$(t tpm_title)" "usable=true" ;;
+            none) record "portal.tpm" SKIP "$(t tpm_title)" "$(t tpm_none)" ;;
+            fail) record "portal.tpm" FAIL "$(t tpm_title)" "$(t tpm_fail)" ;;
+            *) record "portal.tpm" FAIL "$(t tpm_title)" "$(t tpm_bad)" ;;
+        esac
     else
         record "portal.tpm" SKIP "$(t tpm_title)" "$(t tpm_skip)"
     fi
@@ -1292,13 +1373,36 @@ cmd_mark() {
         ota.post-update-call) title="$(t ota_call_title)" ;;
         ota.rollback-call) title="$(t rb_call_title)" ;;
     esac
+    case "$id" in
+        powercut.c*)
+            # Вручную закрывается только неподтверждённый веб-вход.
+            local detail web=ok
+            detail=$(awk -F '\t' -v id="$id" '$1 == id {print $4; exit}' "$TSV" 2>/dev/null || true)
+            if [ "$st" = SKIP ] || [[ "$detail" != *web_ok=PENDING* ]]; then
+                echo "$(t pc_mark_bad "$id")" >&2; exit 2
+            fi
+            [ "$st" = OK ] || web=fail
+            [ "$(row_status "$id")" != FAIL ] || st=FAIL
+            note="${detail/web_ok=PENDING/web_ok=$web}${note:+; $note}"
+            ;;
+    esac
     record "$id" "$st" "$title" "${note:-$(t marked_by_op)}"
+    case "$id" in
+        powercut.c*) load_cycles; powercut_summary ;;
+    esac
     cmd_report
+}
+
+# Без --cycles берём длину серии из прошлого запуска.
+load_cycles() {
+    [ -n "$CYCLES" ] || CYCLES=$(cat "$OUT/powercut.target" 2>/dev/null || true)
+    [ -n "$CYCLES" ] || CYCLES=10
+    case "$CYCLES" in (*[!0-9]*|""|0) echo "$(t cycles_invalid)" >&2; exit 2 ;; esac
 }
 
 cmd_powercut() {
     need_root
-    case "$CYCLES" in (*[!0-9]*|""|0) echo "$(t cycles_invalid)" >&2; exit 2 ;; esac
+    load_cycles
     local cf="$OUT/powercut.count" prev=0 n
     [ -f "$cf" ] && prev=$(cat "$cf" 2>/dev/null || echo 0)
     case "$prev" in (*[!0-9]*|"") prev=0 ;; esac
@@ -1313,6 +1417,7 @@ cmd_powercut() {
     echo "$CYCLES" > "$OUT/powercut.target"
 
     local d_rc b_err svc mirror_info cyc_ok=1
+    wait_atc_settled
     d_rc=$(doctor_quiet_rc)
     b_err=$(btrfs_err_count)
     if atc_active; then svc=active; else svc=inactive; cyc_ok=0; fi
@@ -1330,12 +1435,15 @@ cmd_powercut() {
         web_state="PENDING"
         if has_tty; then
             local a
-            t pc_prompt "$n" "$CYCLES" >/dev/tty
-            IFS= read -r a </dev/tty || a="no"
-            case "$a" in
-                ok|OK|yes|Yes|ок|o|O|y|Y) web_state="ok" ;;
-                *) web_state="fail"; cyc_ok=0 ;;
-            esac
+            while true; do
+                t pc_prompt "$n" "$CYCLES" >/dev/tty
+                IFS= read -r a </dev/tty || break
+                case "$a" in
+                    ok|OK|yes|Yes|YES|ок|o|O|y|Y) web_state="ok"; break ;;
+                    no|No|NO|fail|Fail|FAIL|нет|н|n|N) web_state="fail"; cyc_ok=0; break ;;
+                    *) t pc_retry >/dev/tty; printf '\n' >/dev/tty ;;
+                esac
+            done
         fi
     fi
 
@@ -1346,6 +1454,11 @@ cmd_powercut() {
     if [ "$web_state" = "PENDING" ] && [ "$cyc_ok" -eq 1 ]; then st="WARN"; fi
     record "powercut.c$(printf '%03d' "$n")" "$st" "$(t pc_cycle_title "$n" "$CYCLES")" "$note"
 
+    powercut_summary
+    cmd_report
+}
+
+powercut_summary() {
     local cid s title detail count=0 failc=0 webpend=0
     if [ -f "$TSV" ]; then
         while IFS=$'\t' read -r cid s title detail; do
@@ -1362,7 +1475,6 @@ cmd_powercut() {
     else
         record "powercut.summary" PENDING "$(t pc_sum_title)" "$(t pc_sum_pend "$count" "$CYCLES" "$webpend")"
     fi
-    cmd_report
 }
 
 # Фаза определяется по состоянию зеркала: без диска — загрузка и звонок,
@@ -1479,6 +1591,10 @@ cmd_portal() {
 
 cmd_ota() {
     need_root
+    if [ "$ASSUME_YES" -ne 1 ] && ! has_tty; then
+        echo "$(t ota_need_tty)" >&2
+        exit 3
+    fi
     local pkg="$POS1"
     if [ -z "$pkg" ] || [ ! -f "$pkg" ]; then
         echo "$(t ota_need_pkg)" >&2; exit 2
@@ -1498,7 +1614,9 @@ cmd_ota() {
     tmpd="$(mktemp -d)"
     ln -s "$(readlink -f "$pkg")" "$tmpd/pkg.tar"
     printf 'corrupted-signature-for-negative-test\n' > "$tmpd/pkg.tar.asc"
-    out_txt=$(bash "$ub" "$tmpd/pkg.tar" </dev/null 2>&1) || rc=$?
+    # Копия без лога: иначе doctor (ota-last-result) увидит ошибку подписи.
+    sed 's|^LOG=.*|LOG=/dev/null|' "$ub" > "$tmpd/nida-update"
+    out_txt=$(bash "$tmpd/nida-update" "$tmpd/pkg.tar" </dev/null 2>&1) || rc=$?
     printf '%s\n' "$out_txt" > "$OUT/ota-bad-sig.log"
     rm -rf "$tmpd"
     pre_cnt_after=$(bash "$nsnap" list 2>/dev/null | grep -c pre-update || true)
@@ -1508,21 +1626,30 @@ cmd_ota() {
         record "ota.bad-sig" FAIL "$(t ota_bad_title)" "$(t ota_bad_fail "$rc" "$pre_cnt_before" "$pre_cnt_after")"
     fi
 
-    if [ "$ASSUME_YES" -ne 1 ] && ! has_tty; then
-        echo "$(t ota_need_tty)" >&2
-        exit 3
-    fi
     t ota_running "$pkg"; echo
     local t0 t1 dur urc=0
     t0=$(date +%s)
     if [ "$ASSUME_YES" -eq 1 ]; then
-        NIDA_ASSUME_YES=1 bash "$ub" "$pkg" 2>&1 | tee "$OUT/ota-update.log" || urc=${PIPESTATUS[0]}
+        # setsid отвязывает от терминала: nida-update читает ответ из /dev/tty.
+        NIDA_ASSUME_YES=1 setsid -w bash "$ub" "$pkg" </dev/null 2>&1 | tee "$OUT/ota-update.log" || urc=${PIPESTATUS[0]}
     else
+        t ota_yes_hint; echo
         bash "$ub" "$pkg" </dev/tty 2>&1 | tee "$OUT/ota-update.log" || urc=${PIPESTATUS[0]}
     fi
     t1=$(date +%s)
     dur=$(( t1 - t0 ))
+    if [ "$urc" -eq 0 ] && grep -qx 'отменено' "$OUT/ota-update.log"; then
+        echo "$(t ota_declined)" >&2
+        exit 3
+    fi
+    # Результаты прошлого отката к новому обновлению не относятся.
+    rm -f "$OUT/ota-rollback-target.txt" "$OUT/ota-rollback-state.txt"
+    if [ -f "$TSV" ]; then
+        awk -F '\t' 'index($1, "ota.rollback") != 1' "$TSV" > "$OUT/.results.$$"
+        mv "$OUT/.results.$$" "$TSV"
+    fi
 
+    rerun_heal
     local has_pre=0
     bash "$nsnap" list 2>/dev/null | grep -q pre-update && has_pre=1 || true
     if [ "$urc" -eq 0 ] && grep -q 'OK: обновление АТС завершено' "$OUT/ota-update.log" && [ "$has_pre" -eq 1 ]; then
@@ -1532,6 +1659,7 @@ cmd_ota() {
     fi
 
     local drc cur_img
+    wait_atc_settled
     drc=$(doctor_quiet_rc)
     cur_img=$(current_atc_image); cur_img=${cur_img:-?}
     if [ "$drc" -eq 0 ] && atc_active; then
@@ -1543,8 +1671,22 @@ cmd_ota() {
     cmd_report
 }
 
+# Подтома, в которые nida-rollback переименовывает прежний корень.
+rolled_back_subvols() {
+    local list
+    list=$(btrfs subvolume list / 2>/dev/null) || return 1
+    awk '{sub(/.*\//, "", $NF)} $NF ~ /^@\.rolled-back-/ {print $NF}' <<< "$list"
+}
+
 cmd_rollback() {
     need_root
+    local mnt fstype old
+    mnt=$(findmnt -n -o TARGET -T "$OUT" 2>/dev/null || true)
+    fstype=$(findmnt -n -o FSTYPE -T "$OUT" 2>/dev/null || true)
+    case "$fstype:$mnt" in
+        *:/|*:"/var/log"|*:/var/spool/mikopbx|*:/var/spool/mikopbx/*|tmpfs:*|*:)
+            echo "$(t rb_out_lost "$OUT" "${mnt:-?}" "${fstype:-?}")" >&2; exit 3 ;;
+    esac
     local rb snap want nsnap parts part name names="" missing=""
     rb="$(find_bin nida-rollback || true)"
     [ -x "$rb" ] || { echo "$(t rb_missing)" >&2; exit 1; }
@@ -1572,27 +1714,39 @@ cmd_rollback() {
         grep -Fxq -- "$part" <<< "$parts" || missing="${missing:+$missing, }${part#*/"$snap"-}"
     done
     [ -z "$missing" ] || { echo "$(t rb_no_snap "$snap" "$missing")" >&2; exit 1; }
+    if [ "$ASSUME_YES" -ne 1 ] && ! has_tty; then
+        echo "$(t rb_need_tty)" >&2; exit 3
+    fi
+    read_boot_id
+    old=$(rolled_back_subvols) || { echo "$(t rb_no_subvols)" >&2; exit 1; }
     t rb_warn; echo
     echo "$snap" > "$OUT/ota-rollback-target.txt"
+    # Первая строка — boot_id, дальше подтома прошлых откатов.
+    printf '%s\n%s\n' "$BOOT_ID" "$old" > "$OUT/ota-rollback-state.txt"
     sync
     if [ "$ASSUME_YES" -eq 1 ]; then
-        bash "$rb" "$snap"
-    elif has_tty; then
-        bash "$rb" "$snap" </dev/tty
+        NIDA_ASSUME_YES=1 bash "$rb" "$snap" </dev/null
     else
-        echo "$(t rb_need_tty)" >&2; exit 3
+        bash "$rb" "$snap" </dev/tty
     fi
 }
 
 cmd_post_rollback() {
     need_root
-    local drc cur_img pre_img target st
+    local drc cur_img pre_img target st detail fresh sf="$OUT/ota-rollback-state.txt"
+    [ -s "$sf" ] || { echo "$(t rb_not_run "$OUT")" >&2; exit 1; }
+    read_boot_id
+    need_reboot "$(head -n 1 "$sf")"
+    fresh=$(rolled_back_subvols | grep -vxFf <(tail -n +2 "$sf") || true)
+    wait_atc_settled
     drc=$(doctor_quiet_rc)
     cur_img=$(current_atc_image); cur_img=${cur_img:-?}
     pre_img=$(cat "$OUT/ota-pre-image.txt" 2>/dev/null || echo "?")
     target=$(cat "$OUT/ota-rollback-target.txt" 2>/dev/null || echo "?")
-    if [ "$drc" -eq 0 ] && atc_active && [ "$cur_img" = "$pre_img" ]; then st="OK"; else st="FAIL"; fi
-    record "ota.rollback-auto" "$st" "$(t rb_auto_title)" "$(t rb_auto_detail "$target" "$cur_img" "$pre_img" "$drc")"
+    if [ -n "$fresh" ] && [ "$drc" -eq 0 ] && atc_active && [ "$cur_img" = "$pre_img" ]; then st="OK"; else st="FAIL"; fi
+    detail="$(t rb_auto_detail "$target" "$cur_img" "$pre_img" "$drc")"
+    [ -n "$fresh" ] || detail="$(t rb_not_done); $detail"
+    record "ota.rollback-auto" "$st" "$(t rb_auto_title)" "$detail"
     record "ota.rollback" PENDING "$(t rb_manual_title)" "$(t rb_manual_detail "$st")"
     cmd_report
 }
@@ -1607,6 +1761,7 @@ cmd_backup() {
     bb="$(find_bin nida-backup || true)"
     [ -x "$bb" ] || { echo "$(t bak_missing)" >&2; exit 1; }
     bash "$bb" "$mnt" 2>&1 | tee "$OUT/nida-backup-run.log" || rc=${PIPESTATUS[0]}
+    rerun_heal
     local bdir
     bdir=$(ls -dt "$mnt"/nida-backup-*.tar.zst 2>/dev/null | head -1 || true)
     if [ "$rc" -eq 0 ] && [ -n "$bdir" ] && [ -d "$bdir" ] && atc_active; then
@@ -1624,9 +1779,17 @@ cmd_backup() {
 }
 
 verify_backup_dir() {
-    local bdir="$1"
+    local bdir="$1" sums f
     [ -d "$bdir" ] && [ -f "$bdir/SHA256SUMS" ] && [ -f "$bdir/data.tar.zst" ] && [ -f "$bdir/backup-manifest.json" ] || return 1
-    (cd "$bdir" && sha256sum -c SHA256SUMS) > "$OUT/backup-sha256.log" 2>&1
+    # nida-backup 1.4.13 пишет в SHA256SUMS пути временного каталога.
+    sums=$(sed 's#^\([0-9a-fA-F]\{64\} [ *]\).*/#\1#' "$bdir/SHA256SUMS")
+    (
+        cd "$bdir" || exit 1
+        for f in data.tar.zst system-etc.tar.zst; do
+            grep -Eq "^[0-9a-fA-F]{64} [ *]${f//./\\.}$" <<< "$sums" || { echo "SHA256SUMS: no entry for $f"; exit 1; }
+        done
+        sha256sum -c - <<< "$sums"
+    ) > "$OUT/backup-sha256.log" 2>&1
 }
 
 wait_atc_ready() {
@@ -1667,14 +1830,16 @@ cmd_restore_data() {
         tar -C "${FS_ROOT:-/}" --zstd -xf "$bdir/data.tar.zst" > "$OUT/restore-extract.log" 2>&1 || rrc=$?
     fi
     atc_ctl start || true
+    rerun_heal
     if [ "$rrc" -eq 0 ] && wait_atc_ready; then
         t1=$(date +%s)
         local drc
+        wait_atc_settled
         drc=$(doctor_quiet_rc)
         if [ "$drc" -eq 0 ]; then
             record "backup.restore" OK "$(t rst_title)" "$(t rst_ok "$(( t1 - t0 ))")"
         else
-            record "backup.restore" WARN "$(t rst_title)" "$(t rst_warn "$drc")"
+            record "backup.restore" FAIL "$(t rst_title)" "$(t rst_doctor "$drc")"
         fi
     else
         t1=$(date +%s)
@@ -1695,6 +1860,8 @@ cmd_soak() {
     fi
     end_t=$(( $(date +%s) + HOURS * 3600 ))
     t soak_start "$csv" "$INTERVAL" "$HOURS"; echo
+    record "soak.run" PENDING "$(t soak_pend_title)" "$(t soak_start "$csv" "$INTERVAL" "$HOURS")"
+    cmd_report >/dev/null || true
     while [ "$(date +%s)" -lt "$end_t" ]; do
         local ts_ep ts doctor_rc ma vp pc rc
         ts_ep=$(date +%s)
@@ -1757,7 +1924,8 @@ span_s = last - first + interval
 gaps = sum(1 for a, b in zip(rows, rows[1:]) if b["epoch"] - a["epoch"] > 2 * interval)
 bad_doc = sum(1 for r in rows if r["doctor_rc"] != 0)
 restarts = [r["restarts"] for r in rows if r["restarts"] is not None]
-r_delta = (max(restarts) - restarts[0]) if restarts else None
+# После сброса счётчика (перезагрузка) новое значение целиком идёт в прирост.
+r_delta = sum(b - a if b >= a else b for a, b in zip(restarts, restarts[1:])) if restarts else None
 
 warm = [r["mem"] for r in rows if r["epoch"] - first >= 4 * 3600]
 if len(warm) >= 12:

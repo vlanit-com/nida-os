@@ -422,7 +422,7 @@ WARN, не FAIL. Спека: `docs/specs/t11-performance-baseline.md`.
   скачать с wiki: [prod-readiness-check.sh](https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh).
   Инструкция: [`docs/prod-check-guide.md`](prod-check-guide.md) и
   [`docs/prod-check-guide-en.md`](prod-check-guide-en.md).
-  HTML: [открыть страницы](https://htmlpreview.github.io/?https://github.com/vlanit-com/nida-os/blob/docs/prod-readiness-checklist/docs/prod-check-html/index.html). Файлы: [`docs/prod-check-html/index.html`](prod-check-html/index.html).
+  HTML: [открыть страницы](https://htmlpreview.github.io/?https://github.com/vlanit-com/nida-os/blob/master/docs/prod-check-html/index.html). Файлы: [`docs/prod-check-html/index.html`](prod-check-html/index.html).
 
 ## Воспроизводимость сборки
 

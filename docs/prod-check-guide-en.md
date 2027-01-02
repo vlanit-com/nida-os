@@ -3,7 +3,7 @@
 > Current for version **1.4.13** (Debian 13 and Alpine 3.25) · Updated: 2026-12-30
 
 Russian how-to: [prod-check-guide.md](prod-check-guide.md).
-HTML: [English page](https://htmlpreview.github.io/?https://github.com/vlanit-com/nida-os/blob/docs/prod-readiness-checklist/docs/prod-check-html/en.html). Repository files: [prod-check-html/en.html](prod-check-html/en.html).
+HTML: [English page](https://htmlpreview.github.io/?https://github.com/vlanit-com/nida-os/blob/master/docs/prod-check-html/en.html). Repository files: [prod-check-html/en.html](prod-check-html/en.html).
 
 Script: [prod-readiness-check.sh](https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh). Repository copy: [`scripts/prod-readiness-check.sh`](../scripts/prod-readiness-check.sh).
 
@@ -25,7 +25,7 @@ On a laptop with network access:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh -o prod-readiness-check.sh
-echo "c013a713ad3f8c51dbe5103d07b8620e658b1abb73effb295ca656362c30e32a  prod-readiness-check.sh" | sha256sum -c
+echo "b678e97d28c1328a474bfa911f5b1a1af2345c48ce1f86e20bf863c51e6aa244  prod-readiness-check.sh" | sha256sum -c
 ```
 
 The second command must print `prod-readiness-check.sh: OK`. If the hash does not match, do not copy the file to the box. Download it again.
@@ -50,7 +50,7 @@ For a short baseline check with no reboots, a directory on the box is enough:
 --out /tmp/prod-check
 ```
 
-If you will run `powercut`, `mirror`, `portal`, or `rollback`, put `--out` on a mounted USB from the start and keep a copy of the report on the laptop. `nida-rollback` rolls back the root subvolume. Files that appeared in `/tmp` and `/home` after the snapshot disappear.
+If you will run `powercut`, `mirror`, `portal`, or `rollback`, put `--out` on a mounted USB from the start and keep a copy of the report on the laptop. `nida-rollback` rolls back the root subvolume. Files that appeared in `/tmp` and `/home` after the snapshot disappear. `rollback` refuses to start if `--out` is on the root filesystem, in `/var/log`, under `/var/spool/mikopbx`, or on tmpfs.
 
 Mount the USB first. Check the partition with `lsblk`. Example:
 
@@ -162,7 +162,7 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh report --out /tmp/prod-ch
 
 ## 6. Extra scenarios on the same box
 
-Run these when the decision for the box needs more than the baseline check. Pass the same `--out` in every command. Every subcommand below except `mark`, `soak-eval`, and `report` requires root.
+Run these when the decision for the box needs more than the baseline check. Pass the same `--out` in every command. Every subcommand below except `mark`, `soak-eval`, and `report` requires root. Before running `nida-doctor`, the `powercut`, `ota`, `post-rollback`, and `restore-data` subcommands wait up to 5 minutes for the PBX web UI and for `nida-atc-password-heal` to finish. On 1.4.13, heal does not rerun after a PBX restart, and PBX database permissions stay open. In that case `ota`, `backup`, and `restore-data` restart heal themselves and record `WARN` in `svc.heal-rerun`.
 
 ### Calls through the carrier (`voice.trunk-in`, `voice.trunk-out`)
 
@@ -216,9 +216,9 @@ After power-on, wait for the PBX. If `--out` is on USB, mount the USB at the sam
 sudo bash /tmp/prod-readiness-check.sh powercut --out /mnt/usb-bak/prod-check
 ```
 
-The default series is 10 cycles (`--cycles 10`). The script checks `nida-doctor`, Btrfs error counters, PBX activity, and raid1 if a mirror was expected. On cycle 1, the middle cycle, and the last cycle it asks whether you logged into the web UI with the previous password. If login fails at first, wait up to 5 minutes for password heal, then answer again.
+The default series is 10 cycles (`--cycles 10`). Pass `--cycles` once: later runs reuse the saved number. The script checks `nida-doctor`, Btrfs error counters, PBX activity, and raid1 if a mirror was expected. On cycle 1, the middle cycle, and the last cycle it asks whether you logged into the web UI with the previous password. Answer `ok` or `no`. After any other answer the script asks again. If login fails at first, wait up to 5 minutes for password heal, then answer again.
 
-Without a terminal the web question is not asked. The control cycle gets `WARN` with `web_ok=PENDING`, and the series stays `PENDING`. The summary is written to `powercut.summary`. The counter lives in `powercut.count` inside `--out`. The script also stores the boot ID in `powercut.boot_id`. A second run in the same boot exits with code `1` and does not count a cycle.
+Without a terminal the web question is not asked. The control cycle gets `WARN` with `web_ok=PENDING`, and the series stays `PENDING`. The same happens if input ends at the question (Ctrl+D). Confirm such a cycle later with `mark powercut.c001 ok`, and the script recalculates `powercut.summary`. `mark` accepts only `ok` or `no` for a cycle, and only while it has `web_ok=PENDING`. A cycle that already failed stays `FAIL`. The summary is written to `powercut.summary`. The counter lives in `powercut.count` inside `--out`. The script also stores the boot ID in `powercut.boot_id`. A second run in the same boot exits with code `1` and does not count a cycle.
 
 `--expect-mirror` also applies to `powercut`: missing raid1 then fails the cycle. A degraded mirror fails the cycle with `mirror=DEGRADED_RAID`.
 
@@ -232,7 +232,7 @@ Before you start, check the web UI and place a control call.
 sudo bash /tmp/prod-readiness-check.sh ota /mnt/ota-usb/nida-update-PACKAGE.tar --out /mnt/usb-bak/prod-check
 ```
 
-The script first substitutes the signature and checks that a bad package is rejected with `GPG-подпись пакета НЕВЕРНА` and that snapshot `pre-update` is not created. Then it runs the stock `nida-update`. Typing `YES` needs a terminal. Without a terminal, pass `--yes` (or `-y`). Without a terminal and without `--yes`, the package is not applied and the exit code is `3`.
+The script first substitutes the signature and checks that a bad package is rejected with `GPG-подпись пакета НЕВЕРНА` and that snapshot `pre-update` is not created. This check runs from a temporary copy of `nida-update` and leaves `/var/log/nida-update.log` untouched. Then it runs the stock `nida-update`. After the package summary, type `YES` and press Enter. `nida-update` does not show the prompt. Any other answer cancels the update with exit code `3` and does not record `ota.apply`. Typing `YES` needs a terminal. Without a terminal, pass `--yes` (or `-y`). Without a terminal and without `--yes`, the script stops right away with exit code `3`. A new update clears the results of an earlier rollback.
 
 After a successful update, place a call and mark it:
 
@@ -242,7 +242,7 @@ sudo bash /tmp/prod-readiness-check.sh mark ota.post-update-call ok "two-way aud
 
 Until the call is marked, `ota.post-update-call` stays `PENDING`.
 
-Rollback reboots the box. Before the command, download the report directory to the laptop or confirm that `--out` is on USB:
+Rollback reboots the box. `--out` must be on USB. `rollback` refuses to start if `--out` is on the root filesystem, in `/var/log`, under `/var/spool/mikopbx`, or on tmpfs. In that case it exits with code `3` and changes nothing.
 
 ```bash
 sudo bash /tmp/prod-readiness-check.sh rollback pre-update --out /mnt/usb-bak/prod-check
@@ -253,6 +253,8 @@ For a label such as `pre-update`, the script picks the latest snapshot with that
 ```bash
 sudo bash /tmp/prod-readiness-check.sh post-rollback --out /mnt/usb-bak/prod-check
 ```
+
+`post-rollback` works only after `rollback` with the same `--out` and a reboot. Otherwise it exits with code `1` and records nothing. If no new `@.rolled-back-*` subvolume appeared, the rollback did not happen and `ota.rollback-auto` gets `FAIL`.
 
 `post-rollback` compares the current PBX image with the image saved before `ota` and writes `ota.rollback-auto`. The manual check row stays `ota.rollback`. Then check the call and the configuration and mark that ID:
 
@@ -272,7 +274,7 @@ Mount the USB for writing, check the partition with `lsblk`, then:
 sudo bash /tmp/prod-readiness-check.sh backup /mnt/usb-bak --out /mnt/usb-bak/prod-check
 ```
 
-The command takes an already mounted directory, not a disk name. The subcommand calls `nida-backup`, checks for `data.tar.zst`, `backup-manifest.json`, and `SHA256SUMS`, and verifies the hashes. The PBX must stay active after the backup. If the destination is not a mount point, the script prints a warning: confirm that it is USB. The script writes the backup directory path to `last-backup-dir.txt`.
+The command takes an already mounted directory, not a disk name. The subcommand calls `nida-backup`, checks for `data.tar.zst`, `backup-manifest.json`, and `SHA256SUMS`, and verifies the hashes. `SHA256SUMS` must contain entries for both `data.tar.zst` and `system-etc.tar.zst`. The script ignores the temporary directory paths that `nida-backup` writes there. The PBX must stay active after the backup. If the destination is not a mount point, the script prints a warning: confirm that it is USB. The script writes the backup directory path to `last-backup-dir.txt`.
 
 `nida-backup` stops the PBX while it writes. If the container did not come back, start the service yourself: on Debian `sudo systemctl start mikopbx`, on Alpine `sudo rc-service mikopbx start`.
 
@@ -288,7 +290,7 @@ sudo bash /tmp/prod-readiness-check.sh restore-data /mnt/usb-bak/nida-backup-HOS
 
 The path in the command is the backup directory, not an archive: the name looks like `nida-backup-….tar.zst`, and `data.tar.zst` sits inside it. Take the name from the `backup` output or from `last-backup-dir.txt` in `--out`. Before unpacking, the script checks `SHA256SUMS` again. On mismatch it stops with code `1` and does not touch the PBX. To continue you must type `RESTORE`. Without a terminal, pass `--yes`. Any other input prints `Cancelled` and exits with code `3`.
 
-After restore, open the PBX web UI: numbers, settings, and call history must match the backup. Check the web admin password against `/etc/nida/atc-admin-password` on the box.
+If `nida-doctor` reports a failure after restore, `backup.restore` gets `FAIL`. After restore, open the PBX web UI: numbers, settings, and call history must match the backup. Check the web admin password against `/etc/nida/atc-admin-password` on the box.
 
 ### Long run (`soak`, `soak-eval`)
 
@@ -300,7 +302,7 @@ Background run:
 sudo nohup bash /tmp/prod-readiness-check.sh soak --hours 72 --interval 600 --out /mnt/usb-bak/prod-check > /mnt/usb-bak/prod-check/soak-run.log 2>&1 &
 ```
 
-While the sample is incomplete, `soak-eval` sets `soak.run` to `PENDING`. A full run gets `FAIL` if there were nonzero `nida-doctor` codes, interval gaps, growth of service restart counts, available-memory drop of 10% or more, or `/var` fill of 90% or more. On Alpine the restart counter is written as `NA`, and the restart condition does not fire. Log size after the soak is a separate `soak.logs` row with `OK` or `WARN`: more than 300 MiB of journald on Debian, more than 500 MiB of `/var/log` otherwise.
+`soak` sets `soak.run` to `PENDING` as soon as it starts. While the sample is incomplete, `soak-eval` keeps it `PENDING`. A full run gets `FAIL` if there were nonzero `nida-doctor` codes, interval gaps, growth of service restart counts, available-memory drop of 10% or more, or `/var` fill of 90% or more. Restarts are counted even if the counter was reset, for example by a reboot. On Alpine the restart counter is written as `NA`, and the restart condition does not fire. Log size after the soak is a separate `soak.logs` row with `OK` or `WARN`: more than 300 MiB of journald on Debian, more than 500 MiB of `/var/log` otherwise.
 
 You can run `soak-eval` separately, including on an unfinished sample:
 
@@ -320,11 +322,14 @@ If `soak.csv` has fewer than two valid samples, the command exits with code `2`.
 | `mark: status must be ok, no, or skip` | Pass `ok`, `no`, or `skip`. Russian `ок`, `нет`, and `пропуск` are also accepted. |
 | `ota: signature file … is missing` | Put `.asc` next to the `.tar` package. The signature file name is `PACKAGE.tar.asc`. |
 | `ota: package not applied; a terminal for YES or --yes is required` | Use `ssh -t` or add `--yes`. |
-| `mirror: …` or `portal: the box has not rebooted since the previous step` | Do the step the script named last time and reboot the box. |
+| `mirror: …`, `post-rollback: …`, or `portal: the box has not rebooted since the previous step` | Do the step the script named last time and reboot the box. |
 | `mirror: the same disk was removed again` | Put the disk back and remove the other one. |
 | `mirror: start with a healthy, fully synced mirror` | Return both disks and wait for `100.00` in `sudo lvs -o lv_name,sync_percent`. |
 | `powercut: the box has not rebooted since cycle …` | The cycle was not counted. Cut power, boot the box, and run `powercut` again. |
 | `rollback: snapshot … is missing parts` | Nothing was changed. Check the list with `sudo /opt/nida/nida-snapshot list`. |
+| `ota: cancelled by the operator` | The package was not applied. Run `ota` again and type `YES` after the package summary. |
+| `rollback: … would be lost in the rollback` | Copy the `--out` directory to a mounted USB and repeat `rollback` with the new path. |
+| `post-rollback: no recorded rollback` | Use the same `--out` as for `rollback`. A rollback started directly with `nida-rollback` is not recorded. |
 | `rollback: a terminal (or --yes) is required` | Same: a terminal or `--yes`. Before you retry, check that `--out` is on USB. |
 | `restore-data: backup directory is invalid…` | Pass the directory from a successful `backup`, not a single file. Read `backup-sha256.log`. |
 | `Cancelled` | Type `RESTORE` in full, or pass `--yes`. Data was not changed in that case. |
@@ -344,8 +349,8 @@ On-box help: `bash prod-readiness-check.sh --help`. With no subcommand the scrip
 | `portal` | Tunnel after connection and after reboot | yes | Confirm the code on the portal, reboot the box |
 | `powercut [--cycles 10]` | One cycle after power-on | yes | Unplug power between cycles, answer the web question |
 | `ota PACKAGE.tar [--yes]` | Reject a bad signature, then `nida-update` | yes | Call after the update |
-| `rollback [snapshot]` | `nida-rollback`, reboot | yes | Wait for boot, keep `--out` |
-| `post-rollback` | Compare PBX image and doctor after rollback | yes | Call and configuration, then `mark ota.rollback` |
+| `rollback [snapshot] [--yes]` | `nida-rollback`, reboot | yes | Keep `--out` on USB, wait for boot |
+| `post-rollback` | Confirm the rollback happened, compare PBX image, run doctor | yes | Call and configuration, then `mark ota.rollback` |
 | `backup USB_DIR` | `nida-backup` and hash check | yes | Mount the USB |
 | `restore-data BACKUP_DIR [--yes]` | Restore `data.tar.zst` onto this same box | yes | Check the web UI after restore |
 | `soak [--hours 72] [--interval 600]` | Collect metrics, then `soak-eval` | yes | Call load |
@@ -360,7 +365,7 @@ Baseline manual test IDs: `voice.test-call`, `voice.aes-gcm-call`, `sec.ssh-logi
 | `--lang en\|ru` | every subcommand | UI and report language. Default `en`. Also `PROD_CHECK_LANG` |
 | `--interactive`, `-i` | `auto`, `mirror` | Ask the manual tests in the terminal |
 | `--expect-mirror` | any subcommand; read by `auto` and `powercut` | Require raid1 |
-| `--cycles NUMBER` | `powercut` | Series length, integer greater than 0 |
+| `--cycles NUMBER` | `powercut` | Series length, integer greater than 0. Saved for later runs |
 | `--yes`, `-y` | `ota`, `rollback`, `restore-data` | Do not ask for confirmation |
 | `--hours NUMBER` | `soak`, `soak-eval` | Run length in hours |
 | `--interval SECONDS` | `soak`, `soak-eval` | Sample interval |
@@ -379,10 +384,10 @@ An unknown flag and an unknown subcommand exit with code `2`.
 | Code | When |
 |---|---|
 | `0` | No `FAIL` among executed checks. `PENDING` rows do not change the code |
-| `1` | There is a `FAIL`, or a subcommand that needs root was run without `sudo`; or `powercut` was repeated without a reboot; or `rollback` found no complete snapshot; or a `mirror` or `portal` step was run out of order |
+| `1` | There is a `FAIL`, or a subcommand that needs root was run without `sudo`; or `powercut` was repeated without a reboot; or `rollback` found no complete snapshot; or `post-rollback` was run without `rollback` or a reboot; or a `mirror` or `portal` step was run out of order |
 | `2` | Invalid arguments |
-| `3` | `--out` points at an unmounted `/mnt` or `/media` path; or `ota` / `rollback` / `restore-data` was cancelled with no terminal and no `--yes` |
+| `3` | `--out` points at an unmounted `/mnt` or `/media` path; or `ota` / `rollback` / `restore-data` was cancelled with no terminal and no `--yes`; or you declined the `ota` confirmation; or `rollback` refused an `--out` that would be lost |
 
 What `auto` writes to the report: OS and PBX image facts (`sys.os-info`), the `nida-doctor` result (`svc.doctor`) and selected doctor checks: image pin, timezone, NTP, free space, root SSH denial, nftables DROP policy, DNS. Separately it checks PBX activity and local HTTPS, loopback API for root only, the rule that closes ports 80/443 on `lo`, no database or Podman API ports open to the outside (3306, 5432, 6379, 27017, 2375, 2376), PBX database permissions, absence of the PBX password in the journal, the periodic doctor schedule, `nida-debug` contents without secrets, Btrfs error counters, raid1, SRTP log lines, TPM, the portal signing key, onboarding checks, and the `wg-box` handshake.
 
-On a single-disk box without `--expect-mirror`, `mirror.layout` gets `SKIP`. If the portal is not connected, some portal rows are also `SKIP`, and the `portal` scenario stays in the list of scenarios not run.
+On a single-disk box without `--expect-mirror`, `mirror.layout` gets `SKIP`. If the portal is not connected, some portal rows are also `SKIP`, and the `portal` scenario stays in the list of scenarios not run. Without TPM 2.0, `portal.tpm` gets `SKIP`. It gets `FAIL` if TPM 2.0 is present but unusable or `/etc/nida/tpm.json` cannot be read.

@@ -200,11 +200,37 @@ esac
 EOF
 cat > "$BIN/btrfs" <<'EOF'
 #!/usr/bin/env bash
+if [ "$*" = "subvolume list /" ]; then cat "$STUB_DIR/subvols.txt" 2>/dev/null || true; exit 0; fi
 cat "$STUB_DIR/btrfs.txt"
 EOF
 cat > "$BIN/systemctl" <<'EOF'
 #!/usr/bin/env bash
+case "$*" in
+    *is-active*mikopbx*) [ -z "${STUB_ATC_DOWN:-}" ] || exit 3 ;;
+    *nida-atc-password-heal*LoadState*) [ -f "$STUB_DIR/partof" ] && echo loaded || echo not-found ;;
+    *nida-atc-password-heal*PartOf*) cat "$STUB_DIR/partof" 2>/dev/null || true ;;
+    restart*nida-atc-password-heal*) echo systemd >> "$STUB_DIR/heal-restarts"; exit 1 ;;
+    *nida-atc-password-heal*) cat "$STUB_DIR/heal.txt" 2>/dev/null || echo active ;;
+esac
 exit 0
+EOF
+# sleep не ждёт; по маркеру wait-heal «доводит» веб-АТС и heal до готовности.
+cat > "$BIN/sleep" <<'EOF'
+#!/usr/bin/env bash
+echo "$1" >> "$STUB_DIR/sleeps"
+if [ -f "$STUB_DIR/wait-heal" ]; then
+    if [ "$(cat "$STUB_DIR/curl-root.txt")" != 200 ]; then printf 200 > "$STUB_DIR/curl-root.txt"
+    else echo active > "$STUB_DIR/heal.txt"; rm -f "$NIDA_CHECK_ROOT/run/nida-atc-password-heal.pid"; fi
+fi
+[ -z "${STUB_SOAK_OUT:-}" ] || { cp "$STUB_SOAK_OUT/results.tsv" "$STUB_DIR/soak-seen" 2>/dev/null; kill "$PPID"; }
+exit 0
+EOF
+cat > "$BIN/findmnt" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+    *FSTYPE*) echo "${STUB_FSTYPE:-vfat}" ;;
+    *) echo "${STUB_TARGET:-/mnt/usb}" ;;
+esac
 EOF
 cat > "$BIN/journalctl" <<'EOF'
 #!/usr/bin/env bash
@@ -242,6 +268,12 @@ cat > "$BIN/nida-doctor" <<'EOF'
 for a in "$@"; do
     if [ "$a" = "--json" ]; then cat "$STUB_DIR/doctor.json"; exit 0; fi
 done
+[ -z "${STUB_NEED_HEAL:-}" ] || [ -s "$STUB_DIR/heal-restarts" ] || exit 1
+# doctor падает, если его вызвали до готовности веб-АТС или heal.
+if [ -f "$STUB_DIR/wait-heal" ]; then
+    [ "$(cat "$STUB_DIR/curl-root.txt")" = 200 ] && [ "$(cat "$STUB_DIR/heal.txt")" = active ] \
+        && [ ! -f "$NIDA_CHECK_ROOT/run/nida-atc-password-heal.pid" ] || exit 1
+fi
 exit "${STUB_DOCTOR_RC:-0}"
 EOF
 cat > "$BIN/nida-debug" <<'EOF'
@@ -356,15 +388,18 @@ EOF
 cat > "$BIN/nida-update" <<'EOF'
 #!/usr/bin/env bash
 pkg="$1"
+LOG=${STUB_DIR}/nida-update.log
 if grep -q corrupted "${pkg}.asc" 2>/dev/null; then
     if [ "${STUB_ACCEPT_BAD_SIG:-0}" = "1" ]; then
         touch "$STUB_DIR/snap-created"
         echo "OK: обновление АТС завершено"
         exit 0
     fi
-    echo "nida-update: GPG-подпись пакета НЕВЕРНА — пакет отклонён"
+    echo "nida-update: GPG-подпись пакета НЕВЕРНА — пакет отклонён" | tee -a "$LOG"
     exit 2
 fi
+echo "yes=${NIDA_ASSUME_YES:-0} stdin=$(readlink /proc/$$/fd/0)" > "$STUB_DIR/update-env"
+[ -z "${STUB_DECLINE:-}" ] || { echo "отменено"; exit 0; }
 touch "$STUB_DIR/snap-created"
 echo "OK: обновление АТС завершено"
 exit 0
@@ -388,6 +423,7 @@ STUB_ACCEPT_BAD_SIG=1 PATH="$BIN:$PATH" bash "$SCRIPT" ota "$PKG" --yes --out "$
 cat > "$BIN/nida-rollback" <<'EOF'
 #!/usr/bin/env bash
 echo "$1" > "$STUB_DIR/rollback-arg"
+echo "yes=${NIDA_ASSUME_YES:-0} stdin=$(readlink /proc/$$/fd/0)" > "$STUB_DIR/rollback-env"
 EOF
 chmod +x "$BIN/nida-rollback"
 snap_list() {  # snap_list <имя> [часть для пропуска]
@@ -470,13 +506,12 @@ bash "$SCRIPT" mark voice.trunk-out ok --out "$R1" >/dev/null
 ! not_run_has "$R1" voice.trunk || fail "отмеченные звонки остались в незапущенных"
 grep -q 'Incoming call' "$R1/results.tsv" || fail "нет названия для voice.trunk-in"
 
-printf '#!/bin/sh\nexit 0\n' > "$BIN/sleep"
 cat > "$BIN/pvs" <<'EOF2'
 #!/usr/bin/env bash
 cat "$STUB_DIR/pvs.txt"
 EOF2
 sed -i 's|    \*lv_health_status\*)|    *sync_percent*) cat "$STUB_DIR/lvs-sync.txt" ;;\n&|' "$BIN/lvs"
-chmod +x "$BIN/sleep" "$BIN/pvs"
+chmod +x "$BIN/pvs"
 run() { PATH="$BIN:$PATH" bash "$SCRIPT" "$@" </dev/null >/dev/null 2>&1; }
 expect() { [ "$(item_status "$1" "$2")" = "$3" ] || fail "$2 != $3: $(cat "$1/results.tsv")"; }
 both() { printf '  \n  \n' > "$STUB/lvs-health.txt"; printf '  /dev/sda2 uuid-a\n  /dev/sdb2 uuid-b\n' > "$STUB/pvs.txt"; }
@@ -564,5 +599,227 @@ printf 'key\t%s\n' "$(date +%s)" > "$STUB/wg.txt"
 run portal --out "$POR" || fail "portal после ребута"
 expect "$POR" portal.after-reboot OK
 ! not_run_has "$POR" 'subcommand portal' || fail "пройденный портал остался в незапущенных"
+
+# Запуск в псевдотерминале: tty_run "<ввод>" <аргументы>; после ввода идёт EOF.
+tty_run() {
+    PATH="$BIN:$PATH" python3 -c '
+import os, pty, sys
+data = sys.argv[1].encode().decode("unicode_escape").encode()
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp("bash", ["bash"] + sys.argv[2:])
+os.write(fd, data + b"\x04")
+while True:
+    try:
+        chunk = os.read(fd, 4096)
+    except OSError:
+        break
+    if not chunk:
+        break
+    sys.stdout.buffer.write(chunk)
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))' "$1" "$SCRIPT" "${@:2}"
+}
+notty_run() { PATH="$BIN:$PATH" setsid -w bash "$SCRIPT" "$@" </dev/null >/dev/null 2>&1; }
+rc_of() { RC=0; "$@" || RC=$?; }
+
+# 10. SHA256SUMS как у nida-backup: пути во временном каталоге, пробелы в пути.
+B2="$TMP/usb dir/nida-backup-2.tar.zst"
+mkdir -p "$B2"
+cp "$BD"/* "$B2/"
+tar -C "$TMP/bak-data" --zstd -cf "$B2/data.tar.zst" var
+sums() { sha256sum "$B2/$1" | sed "s|$B2|$TMP/usb dir/.nida-backup-1.tmp|"; }
+{ sums data.tar.zst; sums system-etc.tar.zst; } > "$B2/SHA256SUMS"
+run restore-data "$B2" --yes --out "$TMP/b2" || fail "SHA256SUMS с путями временного каталога не принят"
+expect "$TMP/b2" backup.restore OK
+sums data.tar.zst > "$B2/SHA256SUMS"
+! run restore-data "$B2" --yes --out "$TMP/b2" || fail "принят SHA256SUMS без system-etc.tar.zst"
+sums system-etc.tar.zst > "$B2/SHA256SUMS"
+! run restore-data "$B2" --yes --out "$TMP/b2" || fail "принят SHA256SUMS без data.tar.zst"
+{ sums data.tar.zst; sums system-etc.tar.zst; } > "$B2/SHA256SUMS"
+# Ручная команда из пункта 8.3 чек-листа.
+manual=$(grep 'SHA256SUMS' "$ROOT/docs/prod-readiness-checklist.md" | grep 'sha256sum -c' | grep 'BAKDIR' | sed 's/sudo //g')
+(BAKDIR="$B2"; eval "$manual") >/dev/null 2>&1 || fail "ручная проверка SHA256SUMS из чек-листа не работает"
+
+# 11. TPM: нет TPM 2.0 — SKIP; непригодный TPM 2.0 и битый JSON — FAIL.
+tpm() { echo "$1" > "$FAKE/etc/nida/tpm.json"; run auto --out "$TMP/tpm" || true; expect "$TMP/tpm" portal.tpm "$2"; }
+tpm '{"present": false, "version": null, "usable": false}' SKIP
+tpm '{"present": true, "version": "1", "usable": false}' SKIP
+tpm '{"present": true, "version": "2", "usable": false}' FAIL
+tpm '{"present": true, "version": "2", "usable": true}' OK
+tpm 'not json' FAIL
+rm "$FAKE/etc/nida/tpm.json"
+
+# 12. Ошибка doctor после restore-data — FAIL.
+(cd "$B2" && sha256sum data.tar.zst system-etc.tar.zst > SHA256SUMS)
+STUB_DOCTOR_RC=1 rc_of run restore-data "$B2" --yes --out "$TMP/b3"
+[ "$RC" -eq 1 ] || fail "restore-data с doctor_rc!=0 не дал rc=1"
+expect "$TMP/b3" backup.restore FAIL
+
+# 13. Перед doctor ждём веб-АТС и heal, но не дольше ~5 минут.
+cold() { : > "$STUB/wait-heal"; printf 503 > "$STUB/curl-root.txt"; echo activating > "$STUB/heal.txt"; }
+subvol() { echo "ID 300 gen 50 top level 5 path $1" >> "$STUB/subvols.txt"; }
+cold; echo w1 > "$BOOT_ID"
+run powercut --out "$TMP/w-pc" || fail "powercut не дождался АТС и heal"
+cold
+run restore-data "$B2" --yes --out "$TMP/w-rs" || fail "restore-data не дождался АТС и heal"
+rm -f "$STUB/snap-list.txt"
+cold
+run ota "$PKG" --yes --out "$TMP/w-ota" || fail "ota не дождался АТС и heal"
+snap_list "$NEW" > "$STUB/snap-list.txt"
+run rollback --yes --out "$TMP/w-ota" || fail "rollback"
+subvol @.rolled-back-1; echo w2 > "$BOOT_ID"
+cold
+run post-rollback --out "$TMP/w-ota" || fail "post-rollback не дождался АТС и heal"
+# Alpine: heal виден по pid фонового процесса.
+mkdir -p "$FAKE/etc/runlevels" "$FAKE/run"
+printf '#!/bin/sh\nexit 0\n' > "$BIN/rc-service"; chmod +x "$BIN/rc-service"
+echo active > "$STUB/heal.txt"; echo $$ > "$FAKE/run/nida-atc-password-heal.pid"
+run restore-data "$B2" --yes --out "$TMP/w-alp" || fail "restore-data на Alpine не дождался heal"
+rm -r "$FAKE/etc/runlevels" "$STUB/wait-heal"
+echo activating > "$STUB/heal.txt"; : > "$STUB/sleeps"; echo w3 > "$BOOT_ID"
+run powercut --out "$TMP/w-lim" || fail "powercut после предела ожидания"
+[ "$(awk '{s+=$1} END{print s+0}' "$STUB/sleeps")" -eq 300 ] || fail "ожидание должно быть ограничено 5 минутами"
+rm "$STUB/heal.txt"
+
+# 14. post-rollback требует записанный rollback, перезагрузку и новый @.rolled-back-*.
+P="$TMP/prb"; mkdir -p "$P"
+echo localhost/nida/mikopbx:unit > "$P/ota-pre-image.txt"
+rc_of run post-rollback --out "$P"
+[ "$RC" -eq 1 ] && [ ! -e "$P/results.tsv" ] || fail "post-rollback без rollback должен отказать"
+run rollback --yes --out "$P" || fail "rollback"
+rc_of run post-rollback --out "$P"
+[ "$RC" -eq 1 ] && [ ! -e "$P/results.tsv" ] || fail "post-rollback без перезагрузки должен отказать"
+echo r2 > "$BOOT_ID"; subvol @var_log.rolled-back-2
+rc_of run post-rollback --out "$P"
+[ "$RC" -eq 1 ] || fail "post-rollback без нового @.rolled-back-* не дал rc=1"
+expect "$P" ota.rollback-auto FAIL
+subvol @.rolled-back-2
+run post-rollback --out "$P" || fail "post-rollback после отката"
+expect "$P" ota.rollback-auto OK
+run ota "$PKG" --yes --out "$P" || fail "повторный ota"
+! grep -q '^ota.rollback' "$P/results.tsv" || fail "ota не убрал старые строки ota.rollback*"
+[ -z "$(find "$P" -name 'ota-rollback*')" ] || fail "ota не убрал состояние rollback"
+
+# 15. ota: терминал проверяется сразу, негатив не пишет в лог, отказ — код 3.
+rc_of notty_run ota "$PKG" --out "$TMP/o-notty"
+[ "$RC" -eq 3 ] && [ -z "$(ls -A "$TMP/o-notty")" ] || fail "ota без терминала должен сразу выйти с кодом 3"
+[ ! -e "$STUB/nida-update.log" ] || fail "негативный тест подписи пишет в лог nida-update"
+grep -q 'nida-update.log' "$BIN/nida-update" || fail "изменён сам nida-update"
+printf 'ota.rollback\tOK\tt\td\n' > "$TMP/o-notty/results.tsv"
+STUB_DECLINE=1 rc_of tty_run 'no\n' ota "$PKG" --out "$TMP/o-notty" >/dev/null
+[ "$RC" -eq 3 ] || fail "отказ оператора в ota: rc=$RC вместо 3"
+! grep -q '^ota.apply' "$TMP/o-notty/results.tsv" || fail "после отказа записан ota.apply"
+grep -q '^ota.rollback' "$TMP/o-notty/results.tsv" || fail "отказ в ota стёр прошлый rollback"
+tty_run 'YES\n' ota "$PKG" --out "$TMP/o-tty" > "$TMP/o-tty.log" || fail "интерактивный ota"
+grep -q 'YES' <(sed -n '/Starting stock nida-update/,/OK: /p' "$TMP/o-tty.log") || fail "нет подсказки ввести YES"
+
+# 16. --yes: подтверждение без терминала.
+printf '#!/bin/sh\necho "$1" > "$STUB_DIR/setsid-arg"\nexec %s "$@"\n' "$(command -v setsid)" > "$BIN/setsid"
+chmod +x "$BIN/setsid"
+echo x | PATH="$BIN:$PATH" bash "$SCRIPT" ota "$PKG" --yes --out "$TMP/o-yes" >/dev/null 2>&1 || fail "ota --yes"
+[ "$(cat "$STUB/setsid-arg" 2>/dev/null)" = "-w" ] || fail "ota --yes запущен без setsid -w"
+[ "$(cat "$STUB/update-env")" = "yes=1 stdin=/dev/null" ] || fail "ota --yes: $(cat "$STUB/update-env")"
+rm "$BIN/setsid"
+echo x | PATH="$BIN:$PATH" bash "$SCRIPT" rollback --yes --out "$TMP/o-yes" >/dev/null 2>&1 || fail "rollback --yes"
+[ "$(cat "$STUB/rollback-env")" = "yes=1 stdin=/dev/null" ] || fail "rollback --yes: $(cat "$STUB/rollback-env")"
+
+# 17. rollback не стартует, если --out пропадёт при откате.
+rm -f "$STUB/rollback-arg"
+for m in /:btrfs /var/log:btrfs /var/spool/mikopbx/cf:btrfs /tmp:tmpfs; do
+    ! STUB_TARGET="${m%:*}" STUB_FSTYPE="${m#*:}" PATH="$BIN:$PATH" bash "$SCRIPT" rollback --yes --out "$TMP/lost" \
+        </dev/null > "$TMP/lost.log" 2>&1 || fail "rollback принял --out на $m"
+    grep -q USB "$TMP/lost.log" || fail "rollback не попросил --out на USB"
+done
+[ ! -e "$STUB/rollback-arg" ] && [ -z "$(ls -A "$TMP/lost")" ] || fail "отклонённый rollback что-то изменил"
+
+# 18. powercut: сохранённое число циклов, переспрос, EOF, пересчёт сводки после mark.
+C="$TMP/pc2"
+echo c1 > "$BOOT_ID"
+tty_run 'maybe\nok\n' powercut --cycles 2 --out "$C" >/dev/null || fail "powercut не переспросил после непонятного ответа"
+expect "$C" powercut.c001 OK
+echo c2 > "$BOOT_ID"
+tty_run '' powercut --out "$C" >/dev/null || fail "EOF на вопросе powercut"
+[ "$(cat "$C/powercut.target")" = 2 ] || fail "powercut без --cycles забыл сохранённое число циклов"
+grep -q '^powercut.c002.*web_ok=PENDING' "$C/results.tsv" || fail "EOF должен оставить web_ok=PENDING"
+expect "$C" powercut.summary PENDING
+cp "$C/results.tsv" "$TMP/pc2.tsv"
+# mark принимает только неподтверждённый веб-вход и только ok/no.
+for m in "powercut.c001 no" "powercut.c009 ok" "powercut.cx ok" "powercut.c002 skip"; do
+    # shellcheck disable=SC2086
+    rc_of run mark $m --out "$C"
+    [ "$RC" -eq 2 ] || fail "mark $m: rc=$RC вместо 2"
+done
+cmp -s "$C/results.tsv" "$TMP/pc2.tsv" || fail "отклонённый mark изменил results.tsv"
+run mark powercut.c002 ok "login fine" --out "$C" || fail "mark powercut.c002"
+grep -q '^powercut.c002	OK	.*doctor_rc=0.*web_ok=ok.*login fine' "$C/results.tsv" || fail "mark не сохранил детали цикла"
+expect "$C" powercut.summary OK
+cp "$TMP/pc2.tsv" "$C/results.tsv"
+rc_of run mark powercut.c002 no --out "$C"
+[ "$RC" -eq 1 ] && grep -q '^powercut.c002	FAIL	.*web_ok=fail' "$C/results.tsv" || fail "mark powercut.c002 no"
+expect "$C" powercut.summary FAIL
+sed 's/^\(powercut.c002	\)WARN/\1FAIL/' "$TMP/pc2.tsv" > "$C/results.tsv"
+rc_of run mark powercut.c002 ok --out "$C"
+[ "$RC" -eq 1 ] || fail "mark ok снял FAIL цикла"
+grep -q '^powercut.c002	FAIL	.*web_ok=ok' "$C/results.tsv" || fail "FAIL цикла после mark ok"
+echo c3 > "$BOOT_ID"
+! tty_run 'no\n' powercut --out "$TMP/pc3" >/dev/null || fail "ответ no в powercut"
+expect "$TMP/pc3" powercut.c001 FAIL
+
+# 19. soak: PENDING с самого старта; рестарты после сброса счётчика учитываются.
+{ STUB_SOAK_OUT="$TMP/sk" run soak --out "$TMP/sk" || true; } 2>/dev/null
+grep -q '^soak.run	PENDING' "$STUB/soak-seen" 2>/dev/null || fail "soak не записал PENDING на старте"
+mkdir "$TMP/sk2"; echo 1 > "$TMP/sk2/soak.hours"; echo 600 > "$TMP/sk2/soak.interval"
+{ echo "epoch,time,doctor_rc,mem_avail_mb,var_used_pct,pids,restarts"
+  i=0; for r in 5 6 0 1 3 2; do echo "$((1700000000 + i * 600)),t,0,4000,30,500,$r"; i=$((i + 1)); done
+} > "$TMP/sk2/soak.csv"
+PATH="$STUB_J:$PATH" bash "$SCRIPT" soak-eval --out "$TMP/sk2" >/dev/null || true
+grep -q 'NRestarts delta=6,' "$TMP/sk2/results.tsv" || fail "неверный прирост NRestarts: $(cat "$TMP/sk2/results.tsv")"
+
+# 20. На 1.4.13 heal не перезапускается вслед за АТС: скрипт делает это сам.
+cat > "$BIN/nida-backup" <<'EOF2'
+#!/usr/bin/env bash
+cp -r "$STUB_B2" "$1/"
+EOF2
+chmod +x "$BIN/nida-backup"
+export STUB_B2="$B2"
+mkdir "$TMP/usb3"
+heal_case() {  # heal_case <имя> <ожидаемое число рестартов> <команда...>
+    local o="$TMP/heal-$1" want="$2"; shift 2
+    rm -f "$STUB/heal-restarts"
+    if [ "$want" = 1 ]; then
+        STUB_NEED_HEAL=1 run "$@" --out "$o" || fail "$*: heal не перезапущен до doctor"
+        [ "$(wc -l < "$STUB/heal-restarts")" = 1 ] || fail "$*: число рестартов heal"
+        expect "$o" svc.heal-rerun WARN
+    else
+        run "$@" --out "$o" || fail "$*"
+        [ ! -e "$STUB/heal-restarts" ] && ! grep -q heal-rerun "$o/results.tsv" || fail "$*: лишний рестарт heal"
+    fi
+}
+echo > "$STUB/partof"
+heal_case rs 1 restore-data "$B2" --yes
+heal_case ota 1 ota "$PKG" --yes
+heal_case bak 1 backup "$TMP/usb3"
+rm "$STUB/heal-restarts"
+STUB_ATC_DOWN=1 run backup "$TMP/usb3" --out "$TMP/heal-down" || true
+[ ! -e "$STUB/heal-restarts" ] || fail "рестарт heal при неактивной АТС"
+echo mikopbx.service > "$STUB/partof"
+heal_case new 0 restore-data "$B2" --yes
+rm "$STUB/partof"
+heal_case none 0 restore-data "$B2" --yes
+mkdir -p "$FAKE/etc/runlevels" "$FAKE/etc/init.d"
+cat > "$BIN/rc-service" <<'EOF2'
+#!/usr/bin/env bash
+[ "$*" = "nida-atc-password-heal restart" ] || exit 0
+echo openrc >> "$STUB_DIR/heal-restarts"
+echo "$STUB_PID" > "$NIDA_CHECK_ROOT/run/nida-atc-password-heal.pid"
+exit 1
+EOF2
+: > "$FAKE/etc/init.d/nida-atc-password-heal"; echo '# mikopbx' > "$FAKE/etc/init.d/mikopbx"
+: > "$STUB/wait-heal"; echo active > "$STUB/heal.txt"
+export STUB_PID=$$
+heal_case alp 1 backup "$TMP/usb3"
+[ ! -e "$FAKE/run/nida-atc-password-heal.pid" ] || fail "на Alpine скрипт не дождался heal"
+echo 'rc-service nida-atc-password-heal restart' > "$FAKE/etc/init.d/mikopbx"
+heal_case alp-new 0 backup "$TMP/usb3"
 
 echo "PASS prod-readiness-check"
