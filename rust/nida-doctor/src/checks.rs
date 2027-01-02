@@ -56,7 +56,10 @@ fn enabled(unit: &str) -> i32 {
 
 /// `cmd | grep` под pipefail: без совпадения 1, иначе код команды.
 fn piped(cmd: &str, args: &[&str], pred: impl Fn(&str) -> bool) -> i32 {
-    let (c, o) = run(cmd, args);
+    matched(run(cmd, args), pred)
+}
+
+fn matched((c, o): (i32, String), pred: impl Fn(&str) -> bool) -> i32 {
     if o.split('\n').any(pred) {
         c
     } else {
@@ -705,7 +708,8 @@ pub fn mikopbx_api_login() -> i32 {
     }
     // Известный upstream-баг #10: после перезагрузки хэш может сброситься.
     let body = serde_json::json!({"login": "admin", "password": pw}).to_string();
-    piped(
+    // Тело идёт через stdin, чтобы пароль не был виден в списке процессов.
+    let res = run_stdin(
         "curl",
         &[
             "-sk",
@@ -717,10 +721,11 @@ pub fn mikopbx_api_login() -> i32 {
             "-H",
             "Content-Type: application/json",
             "-d",
-            &body,
+            "@-",
         ],
-        |l| l.contains("accessToken"),
-    )
+        &body,
+    );
+    matched(res, |l| l.contains("accessToken"))
 }
 
 // --- logs ---
@@ -790,24 +795,31 @@ pub fn mikopbx_image_pin() -> i32 {
 /// Подписанные пакеты nida-update на смонтированных USB.
 pub fn ota_packages() -> Vec<String> {
     let mut found = Vec::new();
-    for l in out("lsblk", &["-n", "-o", "TRAN,MOUNTPOINT"]).lines() {
-        let mnt = field(l, 1);
-        if field(l, 0) != "usb" || mnt.is_empty() {
+    // TRAN у раздела бывает пустым: сначала USB-диск, потом его точки монтирования.
+    for l in out("lsblk", &["-dnr", "-o", "NAME,TRAN"]).lines() {
+        if field(l, 1) != "usb" {
             continue;
         }
-        walk(Path::new(mnt), 2, &mut |p, _| {
-            let n = name_of(p);
-            let f = p.to_string_lossy();
-            if n.starts_with("nida-update-")
-                && n.ends_with(".tar")
-                && n.len() >= "nida-update-.tar".len()
-                && is_file(p)
-                && is_file(format!("{f}.asc"))
-            {
-                found.push(f.into_owned());
+        let dev = format!("/dev/{}", field(l, 0));
+        for m in out("lsblk", &["-nl", "-o", "MOUNTPOINT", &dev]).lines() {
+            let mnt = m.trim_matches(' ');
+            if mnt.is_empty() {
+                continue;
             }
-            false
-        });
+            walk(Path::new(mnt), 2, &mut |p, _| {
+                let n = name_of(p);
+                let f = p.to_string_lossy();
+                if n.starts_with("nida-update-")
+                    && n.ends_with(".tar")
+                    && n.len() >= "nida-update-.tar".len()
+                    && is_file(p)
+                    && is_file(format!("{f}.asc"))
+                {
+                    found.push(f.into_owned());
+                }
+                false
+            });
+        }
     }
     found
 }

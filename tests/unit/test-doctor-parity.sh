@@ -78,7 +78,7 @@ healthy() {
     mock nida-snapshot '*|0|pre-update-1'
     mock nida-onboard '*|2|usage: nida-onboard connect'
     mock df '*|0|Use%\n 42%'
-    mock lsblk "*MOUNTPOINT*|0|sata\nusb  $WORK/usb" '*|0|/dev/sda disk sata\n/dev/sdb disk usb\n/dev/sr0 rom sata'
+    mock lsblk '*NAME,TRAN|0|sda sata\nsdb usb' "*MOUNTPOINT /dev/sdb|0|$WORK/usb" '*|0|/dev/sda disk sata\n/dev/sdb disk usb\n/dev/sr0 rom sata'
     mock smartctl '*sdb|8|'
     mock ip '*route*|0|default via 192.0.2.1 dev eth0' '*|0|2: eth0    inet 192.0.2.10/24 brd 192.0.2.255 scope global eth0'
     mock wg '*|0|KEY=\t4102444800'
@@ -260,6 +260,30 @@ done
 
 in_box() { PATH="$WORK/bin:$WORK/tools" "$@"; }
 one() { local rc=0; in_box "$DOCTOR" lib check "$1" || rc=$?; echo "$rc"; }
+
+# OTA на разделе USB-диска: у раздела TRAN пуст, пакет на SATA не учитывается.
+healthy
+mkdir -p "$WORK/sata"; touch "$WORK/sata/nida-update-2.tar" "$WORK/sata/nida-update-2.tar.asc"
+mock lsblk "*TRAN,MOUNTPOINT|0|sata\n     $WORK/sata\nusb\n     $WORK/usb" \
+    '*NAME,TRAN|0|sda sata\nsdb usb\nsr0 ' \
+    "*MOUNTPOINT /dev/sda|0|\n$WORK/sata" "*MOUNTPOINT /dev/sdb|0|\n$WORK/usb   " '*|0|'
+pkgs="$(in_box "$DOCTOR" lib ota-packages)"
+[ "$pkgs" = "$WORK/usb/sub/nida-update-1.tar" ] && [ "$(one ota-package-present)" = 0 ] \
+    && ok "OTA-пакет на разделе USB-диска" || bad "OTA на разделе: '$pkgs'"
+
+# Пароль АТС идёт в stdin curl, в аргументах его нет.
+healthy
+cat > "$WORK/bin/curl" <<EOF
+#!/bin/sh
+echo "\$*" > "$WORK/curl.args"
+cat > "$WORK/curl.stdin"
+echo '{"accessToken":"t"}'
+EOF
+code="$(one mikopbx-api-login)"
+[ "$code" = 0 ] && ! grep -q S3cret-pass "$WORK/curl.args" && grep -q -- '-d @-' "$WORK/curl.args" \
+    && [ "$(cat "$WORK/curl.stdin")" = '{"login":"admin","password":"S3cret-pass"}' ] \
+    && ok "пароль АТС передаётся через stdin" || bad "пароль в аргументах curl: $(cat "$WORK/curl.args")"
+cp "$WORK/stub" "$WORK/bin/curl"
 
 # Выпавший диск зеркала: стабильный WARN.
 healthy

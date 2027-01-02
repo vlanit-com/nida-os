@@ -1,6 +1,6 @@
 //! Доступ к окружению, файлам и внешним командам. Только чтение.
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
@@ -120,6 +120,26 @@ pub fn run_bytes(cmd: &str, args: &[&str]) -> (i32, Vec<u8>) {
 pub fn run(cmd: &str, args: &[&str]) -> (i32, String) {
     let (c, b) = run_bytes(cmd, args);
     (c, chomp(text(&b)))
+}
+
+/// Как `run`, но `input` передаётся в stdin. Только для коротких данных,
+/// которые помещаются в буфер канала.
+pub fn run_stdin(cmd: &str, args: &[&str], input: &str) -> (i32, String) {
+    let res = command(cmd, args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .and_then(|mut child| {
+            if let Some(mut stdin) = child.stdin.take() {
+                // Если команда завершилась, не читая, её код скажет об этом.
+                let _ = stdin.write_all(input.as_bytes());
+            }
+            child.wait_with_output()
+        });
+    match res {
+        Ok(o) => (code(o.status), chomp(text(&o.stdout))),
+        Err(e) => (spawn_err(&e), String::new()),
+    }
 }
 
 pub fn out(cmd: &str, args: &[&str]) -> String {
