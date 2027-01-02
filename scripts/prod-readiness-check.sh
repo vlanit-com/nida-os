@@ -240,8 +240,62 @@ t() {
         ru:rb_call_title) fmt='Звонок после отката АТС' ;;
         en:rb_call_hint) fmt='two-way audio and the previous configuration is in place' ;;
         ru:rb_call_hint) fmt='голос в обе стороны и прежняя конфигурация на месте' ;;
-        en:pc_no_boot_id) fmt='powercut: cannot read boot_id' ;;
-        ru:pc_no_boot_id) fmt='powercut: не удалось прочитать boot_id' ;;
+        en:trunk_in_title) fmt='Incoming call through the carrier' ;;
+        ru:trunk_in_title) fmt='Входящий звонок через оператора' ;;
+        en:trunk_out_title) fmt='Outgoing call through the carrier' ;;
+        ru:trunk_out_title) fmt='Исходящий звонок через оператора' ;;
+        en:no_boot_id) fmt='%s: cannot read boot_id' ;;
+        ru:no_boot_id) fmt='%s: не удалось прочитать boot_id' ;;
+        en:no_reboot) fmt='%s: the box has not rebooted since the previous step; nothing recorded' ;;
+        ru:no_reboot) fmt='%s: после предыдущего шага бокс не перезагружался; ничего не записано' ;;
+        en:manual_pending) fmt='%s; confirm: mark %s ok' ;;
+        ru:manual_pending) fmt='%s; подтвердить: mark %s ok' ;;
+        en:mir_no_raid) fmt='mirror: raid1 not found' ;;
+        ru:mir_no_raid) fmt='mirror: raid1 не найден' ;;
+        en:mir_need_full) fmt='mirror: start with a healthy, fully synced mirror (lv_health_status: %s, sync: %s)' ;;
+        ru:mir_need_full) fmt='mirror: начните с целого синхронизированного зеркала (lv_health_status: %s, sync: %s)' ;;
+        en:mir_pull) fmt='mirror: shut the box down, remove disk %s, boot, and run mirror again' ;;
+        ru:mir_pull) fmt='mirror: выключите бокс, выньте диск %s, загрузитесь и снова запустите mirror' ;;
+        en:mir_pull2) fmt='mirror: shut the box down, remove the other disk, boot, and run mirror again' ;;
+        ru:mir_pull2) fmt='mirror: выключите бокс, выньте другой диск, загрузитесь и снова запустите mirror' ;;
+        en:mir_back) fmt='mirror: shut the box down, put the disk back, boot, and run mirror again' ;;
+        ru:mir_back) fmt='mirror: выключите бокс, верните диск, загрузитесь и снова запустите mirror' ;;
+        en:mir_same) fmt='mirror: the same disk was removed again; remove the other one' ;;
+        ru:mir_same) fmt='mirror: снова вынут тот же диск; выньте другой' ;;
+        en:mir_no_pv) fmt='mirror: expected exactly one present PV, found: %s' ;;
+        ru:mir_no_pv) fmt='mirror: ожидался ровно один доступный PV, найдено: %s' ;;
+        en:mir_stopped) fmt='mirror: %s is marked FAIL, the scenario is stopped; to retry, use a new --out' ;;
+        ru:mir_stopped) fmt='mirror: %s отмечен как FAIL, сценарий остановлен; для повтора возьмите новый --out' ;;
+        en:por_stuck) fmt='the portal accepted the box, but the tunnel was not ready in 5 min; check nida-onboard connect output' ;;
+        ru:por_stuck) fmt='портал принял бокс, но туннель не поднялся за 5 мин; смотрите вывод nida-onboard connect' ;;
+        en:mir_done) fmt='mirror: both disks are already checked' ;;
+        ru:mir_done) fmt='mirror: оба диска уже проверены' ;;
+        en:mir_boot_title) fmt='Boot without disk %s' ;;
+        ru:mir_boot_title) fmt='Загрузка без диска %s' ;;
+        en:mir_boot_detail) fmt='running on %s (pv %s), lv_health_status: %s, PBX HTTP %s' ;;
+        ru:mir_boot_detail) fmt='работа на %s (pv %s), lv_health_status: %s, АТС HTTP %s' ;;
+        en:mir_call_title) fmt='Call without disk %s' ;;
+        ru:mir_call_title) fmt='Звонок без диска %s' ;;
+        en:mir_call_hint) fmt='two-way audio' ;;
+        ru:mir_call_hint) fmt='голос в обе стороны' ;;
+        en:mir_sync_title) fmt='Mirror synced after disk %s was returned' ;;
+        ru:mir_sync_title) fmt='Зеркало синхронизировано после возврата диска %s' ;;
+        en:mir_sync_ok) fmt='both disks present, sync: %s' ;;
+        ru:mir_sync_ok) fmt='оба диска на месте, sync: %s' ;;
+        en:mir_sync_wait) fmt='sync in progress: %s; run mirror again later' ;;
+        ru:mir_sync_wait) fmt='идёт синхронизация: %s; позже запустите mirror снова' ;;
+        en:mir_sync_bad) fmt='cannot read sync_percent: %s' ;;
+        ru:mir_sync_bad) fmt='не удалось прочитать sync_percent: %s' ;;
+        en:por_conn_title) fmt='Portal connected, wg-box tunnel is up' ;;
+        ru:por_conn_title) fmt='Портал подключён, туннель wg-box поднят' ;;
+        en:por_conn_hint) fmt='get the code (sudo nida-onboard connect), press Connect on the portal, run portal again' ;;
+        ru:por_conn_hint) fmt='получите код (sudo nida-onboard connect), нажмите «Подключить» на портале и снова запустите portal' ;;
+        en:por_rb_title) fmt='wg-box tunnel came up after reboot' ;;
+        ru:por_rb_title) fmt='Туннель wg-box поднялся после перезагрузки' ;;
+        en:por_rb_hint) fmt='reboot the box and run portal again' ;;
+        ru:por_rb_hint) fmt='перезагрузите бокс и снова запустите portal' ;;
+        en:por_lost) fmt='portal connection state is missing after reboot' ;;
+        ru:por_lost) fmt='после перезагрузки нет состояния подключения к порталу' ;;
         en:pc_no_reboot) fmt='powercut: the box has not rebooted since cycle %s; cycle not counted' ;;
         ru:pc_no_reboot) fmt='powercut: после цикла %s бокс не перезагружался; цикл не засчитан' ;;
         en:pc_prompt) fmt='Power-cut cycle %s of %s: check web PBX login with the previous password (wait up to 5 min for heal).
@@ -361,7 +415,7 @@ Login works? [ok/no]: ' ;;
 Runs only on an installed system (not live USB, not the installer):
 services, security, logs, disks/mirror, tunnel/portal, and, via separate
 subcommands, power-cut, PBX update+rollback, backup with data restore on
-this same box, and a long soak.
+this same box, disk removal, portal connection, and a long soak.
 The script is not in the ISO: copy it to the box and run it by hand. It
 does not install packages. All artifacts and the report go to --out.
 
@@ -370,8 +424,10 @@ Also accepted: PROD_CHECK_LANG=ru
 
 Subcommands:
   auto [--interactive] [--expect-mirror]  automatic checks of the installed system
-  mark <id> <ok|no|skip> [text]           mark a manual test (voice.test-call, ...)
+  mark <id> <ok|no|skip> [text]           mark a manual test (voice.test-call, voice.trunk-in, ...)
   powercut [--cycles 10]                  one run after a hard power-cut
+  mirror                                  pull each disk in turn: boot, call, resync
+  portal                                  portal connection and tunnel after reboot
   ota <package.tar> [--yes]               bad-signature check + nida-update
   rollback [snapshot]                     nida-rollback (reboots the box)
   post-rollback                           check the system after rollback reboot
@@ -388,7 +444,7 @@ PENDING rows do not change the exit code, but keep the verdict open.' ;;
 Работает только на установленной системе (не live USB, не мастер установки):
 службы, безопасность, логи, диски/зеркало, туннель/портал и, по отдельным
 субкомандам, power-cut, обновление+откат АТС, бэкап с восстановлением данных
-на этом же боксе и длительная нагрузка.
+на этом же боксе, извлечение дисков, подключение портала и длительная нагрузка.
 Скрипт не входит в ISO: копируется на бокс и запускается вручную. Пакеты в
 систему не ставит. Все артефакты и отчёт пишет в --out.
 
@@ -399,6 +455,8 @@ PENDING rows do not change the exit code, but keep the verdict open.' ;;
   auto [--interactive] [--expect-mirror]  авто-проверки установленной системы
   mark <id> <ok|no|skip|ок|нет|пропуск> [текст]
   powercut [--cycles 10]                  прогон после одного жёсткого power-cut
+  mirror                                  каждый диск по очереди: загрузка, звонок, сборка
+  portal                                  подключение портала и туннель после ребута
   ota <пакет.tar> [--yes]                 проверка подписи (негатив) + nida-update
   rollback [снапшот]                      nida-rollback (перезагружает бокс)
   post-rollback                           проверка системы после ребута отката
@@ -608,6 +666,65 @@ raid1_health() {
     lvs --noheadings -o lv_health_status 2>/dev/null | awk 'NF && $1 != "-" {$1 = $1; print}' | sort -u | paste -sd, -
 }
 
+# Процент синхронизации томов raid1; пустой или нечитаемый — "?".
+raid1_sync() {
+    lvs --noheadings -o lv_layout,sync_percent 2>/dev/null | tr ',' '.' |
+        awk '$1 ~ /raid1/ {print ($2 ~ /^[0-9]+(\.[0-9]+)?$/) ? $2 : "?"}' | paste -sd' ' -
+}
+
+raid1_synced() {
+    [ -n "$1" ] && awk '{for (i = 1; i <= NF; i++) if ($i + 0 < 100) exit 1}' <<< "$1"
+}
+
+# Доступные PV: "<устройство> <uuid>". Имена /dev/sdX меняются, uuid — нет.
+present_pvs() {
+    local vg
+    vg=$(lvs --noheadings -o vg_name,lv_layout 2>/dev/null | awk '$2 ~ /raid1/ {print $1; exit}')
+    pvs --noheadings -o pv_name,pv_uuid -S "vg_name=$vg" 2>/dev/null | awk '$1 ~ /^\/dev\// {print $1, $2}'
+}
+
+read_boot_id() {
+    BOOT_ID=$(cat "$FS_ROOT/proc/sys/kernel/random/boot_id" 2>/dev/null || true)
+    [ -n "$BOOT_ID" ] || { echo "$(t no_boot_id "$CMD")" >&2; exit 1; }
+}
+
+need_reboot() {
+    [ "$BOOT_ID" != "$1" ] || { echo "$(t no_reboot "$CMD")" >&2; exit 1; }
+}
+
+# Код ответа веб-АТС; 0, если АТС отвечает.
+web_code() {
+    WEB_CODE=000
+    atc_active || return 1
+    WEB_CODE=$(curl -sk -m 15 -o /dev/null -w '%{http_code}' https://127.0.0.1/ 2>/dev/null || true)
+    case "$WEB_CODE" in 200|301|302|401|403) return 0 ;; esac
+    return 1
+}
+
+# Ждёт свежий handshake wg-box до 5 минут, итог в WG_DETAIL.
+wait_wg() {
+    local i last age
+    for i in $(seq 1 61); do
+        WG_DETAIL="$(t wg_skip)"
+        if ip link show wg-box >/dev/null 2>&1; then
+            last=$(wg show wg-box latest-handshakes 2>/dev/null | awk '{print $2}' | sort -n | tail -1)
+            WG_DETAIL="$(t wg_none)"
+            if [ "${last:-0}" -gt 0 ] 2>/dev/null; then
+                age=$(( $(date +%s) - last ))
+                if [ "$age" -le 300 ]; then WG_DETAIL="handshake: $(t wg_ok "$age")"; return 0; fi
+                WG_DETAIL="handshake: $(t wg_old "$age")"
+            fi
+        fi
+        [ "$i" -eq 61 ] || sleep 5
+    done
+    return 1
+}
+
+row_status() {
+    [ -f "$TSV" ] && awk -F '\t' -v id="$1" '$1 == id {print $2; exit}' "$TSV"
+    return 0
+}
+
 DOCTOR_JSON_OK=0
 run_doctor_json() {
     local d rc=0
@@ -696,6 +813,19 @@ if os.path.exists(tsv):
 
 merged = dict(rows)
 item_order = list(order)
+
+# Сводка сценария mirror считается здесь, чтобы её обновлял и mark звонков.
+mir = [f"mirror.disk{n}-{k}" for n in (1, 2) for k in ("boot", "call", "sync")]
+if any(c in rows for c in mir):
+    sts = [rows.get(c, {}).get("status", "PENDING") for c in mir]
+    st = "FAIL" if "FAIL" in sts else "PENDING" if "PENDING" in sts else "WARN" if "SKIP" in sts else "OK"
+    merged["mirror.summary"] = {
+        "id": "mirror.summary", "status": st,
+        "title": "Извлечение каждого диска по очереди" if lang == "ru" else "Each disk removed in turn",
+        "detail": (f"пройдено шагов: {sts.count('OK')} из {len(mir)}" if lang == "ru" else f"steps passed: {sts.count('OK')} of {len(mir)}"),
+    }
+    item_order.append("mirror.summary")
+
 for cid, blk, title in core_manual:
     if cid not in merged:
         merged[cid] = {"id": cid, "status": "PENDING", "title": title,
@@ -744,6 +874,13 @@ else:
 
 # Информационно: какие сценарии на этом боксе ещё не запускались (не блокирует базовый вердикт).
 not_run = []
+trunk = [c for c in ("voice.trunk-in", "voice.trunk-out") if c not in merged]
+if trunk:
+    not_run.append(("звонки через оператора (mark " if lang == "ru" else "calls through the carrier (mark ") + ", ".join(trunk) + ")")
+if os.path.exists(os.path.join(out, "mirror.expected")) and "mirror.summary" not in merged:
+    not_run.append("извлечение каждого диска зеркала (субкоманда mirror)" if lang == "ru" else "removing each mirror disk (subcommand mirror)")
+if "portal.connect" not in merged:
+    not_run.append("подключение портала и туннель после перезагрузки (субкоманда portal)" if lang == "ru" else "portal connection and tunnel after reboot (subcommand portal)")
 if "powercut.summary" not in merged:
     not_run.append("серия power-cut (субкоманда powercut)" if lang == "ru" else "power-cut series (subcommand powercut)")
 elif merged["powercut.summary"]["status"] == "PENDING":
@@ -1149,6 +1286,8 @@ cmd_mark() {
     case "$id" in
         voice.test-call) title="$(t manual_call_title)" ;;
         voice.aes-gcm-call) title="$(t manual_aes_title)" ;;
+        voice.trunk-in) title="$(t trunk_in_title)" ;;
+        voice.trunk-out) title="$(t trunk_out_title)" ;;
         sec.ssh-login) title="$(t manual_ssh_title)" ;;
         ota.post-update-call) title="$(t ota_call_title)" ;;
         ota.rollback-call) title="$(t rb_call_title)" ;;
@@ -1164,8 +1303,7 @@ cmd_powercut() {
     [ -f "$cf" ] && prev=$(cat "$cf" 2>/dev/null || echo 0)
     case "$prev" in (*[!0-9]*|"") prev=0 ;; esac
     local boot_id
-    boot_id=$(cat "$FS_ROOT/proc/sys/kernel/random/boot_id" 2>/dev/null || true)
-    [ -n "$boot_id" ] || { echo "$(t pc_no_boot_id)" >&2; exit 1; }
+    read_boot_id; boot_id="$BOOT_ID"
     if [ "$prev" -gt 0 ] && [ "$boot_id" = "$(cat "$OUT/powercut.boot_id" 2>/dev/null || true)" ]; then
         echo "$(t pc_no_reboot "$prev")" >&2; exit 1
     fi
@@ -1223,6 +1361,118 @@ cmd_powercut() {
         record "powercut.summary" OK "$(t pc_sum_ok_title)" "$(t pc_sum_ok "$count" "$CYCLES")"
     else
         record "powercut.summary" PENDING "$(t pc_sum_title)" "$(t pc_sum_pend "$count" "$CYCLES" "$webpend")"
+    fi
+    cmd_report
+}
+
+# Фаза определяется по состоянию зеркала: без диска — загрузка и звонок,
+# с обоими — синхронизация. Состояние: "<раунд> <pull|back> <boot_id>".
+cmd_mirror() {
+    need_root
+    read_boot_id
+    raid1_present || { echo "$(t mir_no_raid)" >&2; exit 1; }
+    local sf="$OUT/mirror.state" n phase prev health pct pv dev uuid i st id
+    health=$(raid1_health)
+    pct=$(raid1_sync)
+    touch "$OUT/mirror.expected"
+    if [ ! -s "$sf" ]; then
+        if [ -n "$health" ] || ! raid1_synced "$pct"; then
+            echo "$(t mir_need_full "${health:--}" "${pct:-?}")" >&2; exit 1
+        fi
+        echo "1 pull $BOOT_ID" > "$sf"
+        for n in 1 2; do
+            record "mirror.disk$n-boot" PENDING "$(t mir_boot_title "$n")" "$(t mir_pull "$n")"
+            record "mirror.disk$n-call" PENDING "$(t mir_call_title "$n")" "$(t mir_call_hint)"
+            record "mirror.disk$n-sync" PENDING "$(t mir_sync_title "$n")" "$(t mir_back)"
+        done
+        t mir_pull 1; echo
+        cmd_report
+        return
+    fi
+    read -r n phase prev < "$sf"
+    [ "$n" -le 2 ] || { t mir_done; echo; cmd_report; return; }
+    # В фазе pull FAIL у загрузки мог поставить только оператор через mark.
+    if [ "$phase" = pull ] && [ "$(row_status "mirror.disk$n-boot")" = FAIL ]; then
+        echo "$(t mir_stopped "mirror.disk$n-boot")" >&2; exit 1
+    fi
+    need_reboot "$prev"
+
+    if [ -n "$health" ]; then
+        pv=$(present_pvs)
+        [ "$(grep -c . <<< "$pv")" = 1 ] || { echo "$(t mir_no_pv "$(grep -c . <<< "$pv")")" >&2; exit 1; }
+        read -r dev uuid <<< "$pv"
+        if [ "$n" = 2 ] && [ "$uuid" = "$(cat "$OUT/mirror.disk1.pv" 2>/dev/null)" ]; then
+            echo "$(t mir_same)" >&2; exit 1
+        fi
+        echo "$uuid" > "$OUT/mirror.disk$n.pv"
+        st=FAIL
+        for i in $(seq 1 61); do
+            if web_code; then st=OK; break; fi
+            [ "$i" -eq 61 ] || sleep 5
+        done
+        lvs -a -o+devices,health_status > "$OUT/lvs-disk$n-out.txt" 2>&1 || true
+        record "mirror.disk$n-boot" "$st" "$(t mir_boot_title "$n")" "$(t mir_boot_detail "$dev" "$uuid" "$health" "$WEB_CODE")"
+        echo "$n back $prev" > "$sf"
+        id="mirror.disk$n-call"
+        if [ "$(row_status "$id")" = PENDING ]; then
+            if [ "$INTERACTIVE" -eq 1 ]; then
+                ask_human "$id" "$(t mir_call_title "$n")" "$(t mir_call_hint)"
+            else
+                record "$id" PENDING "$(t mir_call_title "$n")" "$(t manual_pending "$(t mir_call_hint)" "$id")"
+            fi
+        fi
+        t mir_back; echo
+    elif [ "$phase" = pull ]; then
+        if [ "$n" = 1 ]; then echo "$(t mir_pull 1)" >&2; else echo "$(t mir_pull2)" >&2; fi
+        exit 1
+    elif [ -z "$pct" ] || [[ "$pct" == *'?'* ]]; then
+        record "mirror.disk$n-sync" FAIL "$(t mir_sync_title "$n")" "$(t mir_sync_bad "${pct:-?}")"
+    elif ! raid1_synced "$pct"; then
+        record "mirror.disk$n-sync" PENDING "$(t mir_sync_title "$n")" "$(t mir_sync_wait "$pct")"
+    else
+        lvs -a -o+devices,health_status > "$OUT/lvs-disk$n-back.txt" 2>&1 || true
+        record "mirror.disk$n-sync" OK "$(t mir_sync_title "$n")" "$(t mir_sync_ok "$pct")"
+        echo "$(( n + 1 )) pull $BOOT_ID" > "$sf"
+        if [ "$n" = 1 ]; then t mir_pull2; echo; fi
+    fi
+    cmd_report
+}
+
+# connect-answer.json есть с момента подтверждения на портале; state.json
+# nida-onboard пишет только после handshake, до этого повторяет попытки.
+wait_portal_state() {
+    local i
+    for i in $(seq 1 60); do
+        [ ! -f "$1" ] && [ -f "$2" ] || break
+        sleep 5
+    done
+    [ -f "$1" ]
+}
+
+cmd_portal() {
+    need_root
+    read_boot_id
+    local bf="$OUT/portal.boot_id" state="$FS_ROOT/etc/nida/onboard/state.json" st=FAIL
+    local answer="$FS_ROOT/etc/nida/onboard/connect-answer.json"
+    if [ -s "$bf" ]; then
+        need_reboot "$(cat "$bf")"
+        if [ ! -f "$state" ]; then
+            WG_DETAIL="$(t por_lost)"
+        elif wait_wg; then
+            st=OK
+        fi
+        record "portal.after-reboot" "$st" "$(t por_rb_title)" "$WG_DETAIL"
+    elif [ ! -f "$state" ] && [ -f "$answer" ] && ! wait_portal_state "$state" "$answer"; then
+        record "portal.connect" FAIL "$(t por_conn_title)" "$(t por_stuck)"
+    elif [ ! -f "$state" ]; then
+        record "portal.connect" PENDING "$(t por_conn_title)" "$(t por_conn_hint)"
+    else
+        if wait_wg; then
+            st=OK
+            echo "$BOOT_ID" > "$bf"
+            record "portal.after-reboot" PENDING "$(t por_rb_title)" "$(t por_rb_hint)"
+        fi
+        record "portal.connect" "$st" "$(t por_conn_title)" "$WG_DETAIL"
     fi
     cmd_report
 }
@@ -1578,6 +1828,8 @@ case "$CMD" in
     auto) cmd_auto ;;
     mark) cmd_mark "$POS1" "$POS2" "$MARK_NOTE" ;;
     powercut) cmd_powercut ;;
+    mirror) cmd_mirror ;;
+    portal) cmd_portal ;;
     ota) cmd_ota ;;
     rollback) cmd_rollback ;;
     post-rollback) cmd_post_rollback ;;

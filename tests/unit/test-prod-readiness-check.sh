@@ -459,4 +459,110 @@ rc=0
 PATH="$BIN:$PATH" bash "$SCRIPT" restore-data "$BD" --yes --out "$R_OUT" >/dev/null 2>&1 || rc=$?
 [ "$rc" -ne 0 ] || fail "битый бэкап по sha256 должен отклоняться"
 
+# 7. Звонки через оператора: отмечаются через mark, до этого числятся незапущенными.
+not_run_has() { grep -q -- "$2" <(python3 -c 'import json,sys; print("\n".join(json.load(open(sys.argv[1]))["not_run_scenarios"]))' "$1/report.json"); }
+not_run_has "$R1" voice.trunk-in || fail "звонки через оператора не в списке незапущенных"
+not_run_has "$R1" 'subcommand portal' || fail "портал не в списке незапущенных"
+not_run_has "$AUTO_OUT" 'subcommand mirror' || fail "зеркало не в списке незапущенных"
+bash "$SCRIPT" mark voice.trunk-in ok --out "$R1" >/dev/null
+not_run_has "$R1" voice.trunk-out || fail "исходящий звонок пропал из незапущенных"
+bash "$SCRIPT" mark voice.trunk-out ok --out "$R1" >/dev/null
+! not_run_has "$R1" voice.trunk || fail "отмеченные звонки остались в незапущенных"
+grep -q 'Incoming call' "$R1/results.tsv" || fail "нет названия для voice.trunk-in"
+
+printf '#!/bin/sh\nexit 0\n' > "$BIN/sleep"
+cat > "$BIN/pvs" <<'EOF2'
+#!/usr/bin/env bash
+cat "$STUB_DIR/pvs.txt"
+EOF2
+sed -i 's|    \*lv_health_status\*)|    *sync_percent*) cat "$STUB_DIR/lvs-sync.txt" ;;\n&|' "$BIN/lvs"
+chmod +x "$BIN/sleep" "$BIN/pvs"
+run() { PATH="$BIN:$PATH" bash "$SCRIPT" "$@" </dev/null >/dev/null 2>&1; }
+expect() { [ "$(item_status "$1" "$2")" = "$3" ] || fail "$2 != $3: $(cat "$1/results.tsv")"; }
+both() { printf '  \n  \n' > "$STUB/lvs-health.txt"; printf '  /dev/sda2 uuid-a\n  /dev/sdb2 uuid-b\n' > "$STUB/pvs.txt"; }
+only() { printf '  partial\n  partial\n' > "$STUB/lvs-health.txt"; printf '  /dev/sda2 %s\n  [unknown] uuid-x\n' "$1" > "$STUB/pvs.txt"; }
+printf '  raid,raid1 100.00\n  raid,raid1 100,00\n' > "$STUB/lvs-sync.txt"
+
+# 8. mirror: по очереди без каждого диска, затем возврат и синхронизация.
+MIR="$TMP/mirror"
+both; echo m1 > "$BOOT_ID"
+run mirror --out "$MIR" || fail "старт mirror"
+expect "$MIR" mirror.summary PENDING
+! run mirror --out "$MIR" || fail "mirror без вынутого диска должен отказать"
+only uuid-b
+! run mirror --out "$MIR" || fail "mirror без перезагрузки должен отказать"
+echo m2 > "$BOOT_ID"
+run mirror --out "$MIR" || fail "mirror без первого диска"
+expect "$MIR" mirror.disk1-boot OK
+expect "$MIR" mirror.disk1-call PENDING
+bash "$SCRIPT" mark mirror.disk1-call ok --out "$MIR" >/dev/null
+run mirror --out "$MIR" || fail "повтор mirror без диска"
+expect "$MIR" mirror.disk1-call OK
+both; echo m3 > "$BOOT_ID"
+printf '  raid,raid1 100.00\n  raid,raid1 42.50\n' > "$STUB/lvs-sync.txt"
+run mirror --out "$MIR" || fail "mirror во время синхронизации"
+expect "$MIR" mirror.disk1-sync PENDING
+printf '  raid,raid1 100.00\n  raid,raid1 100.00\n' > "$STUB/lvs-sync.txt"
+run mirror --out "$MIR" || fail "mirror после синхронизации"
+expect "$MIR" mirror.disk1-sync OK
+only uuid-b; echo m4 > "$BOOT_ID"
+! run mirror --out "$MIR" || fail "повтор того же диска должен отказать"
+only uuid-a
+printf '503' > "$STUB/curl-root.txt"
+! run mirror --out "$MIR" || fail "mirror с неработающей АТС должен дать rc=1"
+expect "$MIR" mirror.disk2-boot FAIL
+expect "$MIR" mirror.summary FAIL
+printf '200' > "$STUB/curl-root.txt"
+run mirror --out "$MIR" || fail "повтор mirror после сбоя"
+both; echo m5 > "$BOOT_ID"
+run mirror --out "$MIR" || fail "mirror после второго диска"
+expect "$MIR" mirror.summary PENDING
+bash "$SCRIPT" mark mirror.disk2-call ok --out "$MIR" >/dev/null
+expect "$MIR" mirror.summary OK
+! not_run_has "$MIR" 'subcommand mirror' || fail "пройденное зеркало осталось в незапущенных"
+
+# Отмеченный вручную провал загрузки не затирается следующим запуском.
+MF="$TMP/mirror-noboot"
+run mirror --out "$MF" || fail "старт mirror"
+bash "$SCRIPT" mark mirror.disk1-boot no --out "$MF" >/dev/null || true
+only uuid-a; echo m6 > "$BOOT_ID"
+! run mirror --out "$MF" || fail "mirror продолжил после ручного FAIL"
+bash "$SCRIPT" report --out "$MF" >/dev/null || true
+expect "$MF" mirror.disk1-boot FAIL
+both
+
+# 9. portal: подключение, туннель, перезагрузка.
+POR="$TMP/portal"
+cat > "$BIN/ip" <<'EOF2'
+#!/usr/bin/env bash
+[ "${3:-}" != "wg-box" ] || [ -f "$STUB_DIR/wg.txt" ]
+EOF2
+printf '#!/bin/sh\ncat "$STUB_DIR/wg.txt"\n' > "$BIN/wg"
+chmod +x "$BIN/wg"
+run portal --out "$POR" || fail "старт portal"
+expect "$POR" portal.connect PENDING
+mkdir -p "$FAKE/etc/nida/onboard"
+# Портал принял подключение, но туннель не поднялся: state.json ещё нет.
+echo '{}' > "$FAKE/etc/nida/onboard/connect-answer.json"
+! run portal --out "$POR" || fail "portal без туннеля после подключения должен дать rc=1"
+expect "$POR" portal.connect FAIL
+rm "$FAKE/etc/nida/onboard/connect-answer.json"
+echo '{}' > "$FAKE/etc/nida/onboard/state.json"
+printf 'key\t0\n' > "$STUB/wg.txt"
+! run portal --out "$POR" || fail "portal без handshake должен дать rc=1"
+expect "$POR" portal.connect FAIL
+printf 'key\t%s\n' "$(date +%s)" > "$STUB/wg.txt"
+run portal --out "$POR" || fail "portal с туннелем"
+expect "$POR" portal.connect OK
+expect "$POR" portal.after-reboot PENDING
+! run portal --out "$POR" || fail "portal без перезагрузки должен отказать"
+echo p2 > "$BOOT_ID"
+rm "$STUB/wg.txt"
+! run portal --out "$POR" || fail "portal без туннеля после ребута должен дать rc=1"
+expect "$POR" portal.after-reboot FAIL
+printf 'key\t%s\n' "$(date +%s)" > "$STUB/wg.txt"
+run portal --out "$POR" || fail "portal после ребута"
+expect "$POR" portal.after-reboot OK
+! not_run_has "$POR" 'subcommand portal' || fail "пройденный портал остался в незапущенных"
+
 echo "PASS prod-readiness-check"

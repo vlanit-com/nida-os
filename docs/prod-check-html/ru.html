@@ -32,7 +32,7 @@
   <h2><span class="num">1</span>Скачайте скрипт и сверьте сумму</h2>
   <p>Файл: <a href="https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh">prod-readiness-check.sh</a>. На ноутбуке с сетью:</p>
   <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>curl -fsSL https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh -o prod-readiness-check.sh
-echo "40bc7212d6478e1b8afad1b973539ca681d9f677bdc50e44bd5ac268dbf8da1e  prod-readiness-check.sh" | sha256sum -c</pre></div>
+echo "c013a713ad3f8c51dbe5103d07b8620e658b1abb73effb295ca656362c30e32a  prod-readiness-check.sh" | sha256sum -c</pre></div>
   <p>Вторая команда должна напечатать <code>prod-readiness-check.sh: OK</code>. Если сумма не совпала, не копируйте файл на бокс. Скачайте заново.</p>
   <figure class="shot"><img src="assets/ru/01-download-and-hash.png" alt="Скачивание скрипта и сверка SHA256"><figcaption>Прогон на ноутбуке. После sha256sum -c нужна строка prod-readiness-check.sh: OK.</figcaption></figure>
   <p>Скопируйте проверенный файл на бокс. Подставьте логин и адрес в виде <code>USER@IP</code>, например <code>admin@192.168.1.10</code>.</p>
@@ -44,7 +44,7 @@ echo "40bc7212d6478e1b8afad1b973539ca681d9f677bdc50e44bd5ac268dbf8da1e  prod-rea
   <p>Все субкоманды пишут в один каталог. По умолчанию это <code>./prod-readiness</code>. Для приёмки указывайте один и тот же путь во всех запусках.</p>
   <p>Для короткой базовой проверки без перезагрузок достаточно каталога на боксе:</p>
   <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>--out /tmp/prod-check</pre></div>
-  <p>Если дальше будут <code>powercut</code> или <code>rollback</code>, сразу пишите <code>--out</code> на смонтированную USB. <code>nida-rollback</code> откатывает корневой subvolume: файлы в <code>/tmp</code> и <code>/home</code>, появившиеся после снапшота, пропадут.</p>
+  <p>Если дальше будут <code>powercut</code>, <code>mirror</code>, <code>portal</code> или <code>rollback</code>, сразу пишите <code>--out</code> на смонтированную USB. <code>nida-rollback</code> откатывает корневой subvolume: файлы в <code>/tmp</code> и <code>/home</code>, появившиеся после снапшота, пропадут.</p>
   <p>Раздел сверьте по <code>lsblk</code>.</p>
   <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo mkdir -p /mnt/usb-bak
 sudo mount /dev/sdX1 /mnt/usb-bak</pre></div>
@@ -95,7 +95,30 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru mark sec.ssh-lo
 
 <section class="step" id="s6">
   <h2><span class="num">6</span>Дополнительные сценарии</h2>
-  <p>Во всех командах указывайте тот же <code>--out</code>. Кроме <code>soak-eval</code> и <code>report</code>, субкоманды требуют root.</p>
+  <p>Во всех командах указывайте тот же <code>--out</code>. Кроме <code>mark</code>, <code>soak-eval</code> и <code>report</code>, субкоманды требуют root.</p>
+  <details class="block">
+    <summary>Звонки через оператора</summary>
+    <div class="inner">
+      <p>Настройте транк оператора. Позвоните с внешнего телефона на номер АТС и обратно. В обоих звонках нужен голос в обе стороны. Если транка нет, поставьте <code>пропуск</code> с причиной.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru mark voice.trunk-in ок "голос в обе стороны" --out /mnt/usb-bak/prod-check
+sudo bash /tmp/prod-readiness-check.sh --lang ru mark voice.trunk-out ок "голос в обе стороны" --out /mnt/usb-bak/prod-check</pre></div>
+    </div>
+  </details>
+  <details class="block">
+    <summary>Извлечение дисков зеркала (mirror)</summary>
+    <div class="inner">
+      <p>Вынимайте и возвращайте диски только при выключенном боксе. Запускайте одну команду на каждом шаге: до начала, после загрузки без первого диска и после его возврата. Затем повторите для второго диска.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru mirror --out /mnt/usb-bak/prod-check</pre></div>
+      <p>Звонок без диска отметьте через <code>mark mirror.disk1-call ок</code> и <code>mark mirror.disk2-call ок</code>. Пока идёт синхронизация, повторяйте <code>mirror</code>. Не запускайте <code>auto</code>, пока диск вынут. Итог в строке <code>mirror.summary</code>.</p>
+    </div>
+  </details>
+  <details class="block">
+    <summary>Подключение портала (portal)</summary>
+    <div class="inner">
+      <p>Нужен TPM 2.0. Получите код командой <code>sudo nida-onboard connect</code>, откройте на портале <code>/add</code> и нажмите «Подключить». Запустите <code>portal</code>, перезагрузите бокс и запустите снова. Скрипт до 5 минут ждёт туннель <code>wg-box</code>.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Скопировано">Копировать</button><pre>sudo bash /tmp/prod-readiness-check.sh --lang ru portal --out /mnt/usb-bak/prod-check</pre></div>
+    </div>
+  </details>
   <details class="block" open>
     <summary>Отключение питания (powercut)</summary>
     <div class="inner">
@@ -164,6 +187,8 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru mark sec.ssh-lo
     <tbody>
       <tr><td><code>auto</code></td><td>да</td><td>Закрыть три ручных теста</td></tr>
       <tr><td><code>mark</code></td><td>нет</td><td>Сначала выполнить само действие</td></tr>
+      <tr><td><code>mirror</code></td><td>да</td><td>Вынимать и возвращать диски, звонить</td></tr>
+      <tr><td><code>portal</code></td><td>да</td><td>Подтвердить код на портале, перезагрузить бокс</td></tr>
       <tr><td><code>powercut</code></td><td>да</td><td>Выдернуть питание между циклами</td></tr>
       <tr><td><code>ota</code> / <code>rollback</code></td><td>да</td><td>Звонок после обновления и после отката</td></tr>
       <tr><td><code>backup</code> / <code>restore-data</code></td><td>да</td><td>Смонтировать USB, проверить веб</td></tr>
@@ -175,7 +200,7 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh --lang ru mark sec.ssh-lo
 
     </main>
   </div>
-  <p class="footer">Nida OS · https://github.com/vlanit-com/nida-os · SHA256 40bc7212d6478e1b8afad1b973539ca681d9f677bdc50e44bd5ac268dbf8da1e</p>
+  <p class="footer">Nida OS · https://github.com/vlanit-com/nida-os · SHA256 c013a713ad3f8c51dbe5103d07b8620e658b1abb73effb295ca656362c30e32a</p>
   <script src="app.js?v=9"></script>
 </body>
 </html>

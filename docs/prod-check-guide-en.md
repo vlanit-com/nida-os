@@ -9,7 +9,7 @@ Script: [prod-readiness-check.sh](https://raw.githubusercontent.com/wiki/vlanit-
 
 Use this page after Nida OS is already installed and you need to decide whether this box can go into service. The script `prod-readiness-check.sh` records services, security, disks, and the portal, writes results to `--out`, and builds a report. The script is not in the ISO. It does not install packages. It does not check the installer or a live USB boot.
 
-Order: download and verify the script, choose `--out`, run `auto`, close the three manual tests, read the verdict. Run power-cut, update with rollback, backup, and soak separately when those scenarios are part of the decision for this box.
+Order: download and verify the script, choose `--out`, run `auto`, close the three manual tests, read the verdict. Run carrier calls, disk removal, portal connection, power-cut, update with rollback, backup, and soak separately when those scenarios are part of the decision for this box.
 
 Do not install packages on the box under test. That changes the image you are accepting. Keep SIP phones and SIPp on the laptop.
 
@@ -25,7 +25,7 @@ On a laptop with network access:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh -o prod-readiness-check.sh
-echo "40bc7212d6478e1b8afad1b973539ca681d9f677bdc50e44bd5ac268dbf8da1e  prod-readiness-check.sh" | sha256sum -c
+echo "c013a713ad3f8c51dbe5103d07b8620e658b1abb73effb295ca656362c30e32a  prod-readiness-check.sh" | sha256sum -c
 ```
 
 The second command must print `prod-readiness-check.sh: OK`. If the hash does not match, do not copy the file to the box. Download it again.
@@ -50,7 +50,7 @@ For a short baseline check with no reboots, a directory on the box is enough:
 --out /tmp/prod-check
 ```
 
-If you will run `powercut` or `rollback`, put `--out` on a mounted USB from the start and keep a copy of the report on the laptop. `nida-rollback` rolls back the root subvolume. Files that appeared in `/tmp` and `/home` after the snapshot disappear.
+If you will run `powercut`, `mirror`, `portal`, or `rollback`, put `--out` on a mounted USB from the start and keep a copy of the report on the laptop. `nida-rollback` rolls back the root subvolume. Files that appeared in `/tmp` and `/home` after the snapshot disappear.
 
 Mount the USB first. Check the partition with `lsblk`. Example:
 
@@ -150,7 +150,7 @@ How to read the verdict:
 - `FAIL: checks failed (...)`: at least one executed check failed. Script exit code `1`. Do not accept the box for production in this state. Do not close the failed item with `mark ok`. Keep the `--out` directory and, if needed, `nida-debug.tar.gz`.
 - `MANUAL TESTS NEED CONFIRMATION (...)`: no `FAIL`, but a call or SSH login is still open. Return to step 4.
 - `UNFINISHED TESTS (...)`: the baseline manual tests are closed and there is no `FAIL`, but a run is still open (`soak` in progress, call after OTA not confirmed, `powercut` series not finished). Finish the scenario, or record explicitly that it is outside this decision.
-- `All executed checks on the installed OS passed`: among the checks that ran there is no `FAIL` and no `PENDING`. This is a field check of the box. The full build-acceptance form lives in the repository. Open **Scenarios that have not been run on this box yet** in the report. If it lists `soak`, power-cut, OTA, rollback, or backup, those scenarios were not run on this box.
+- `All executed checks on the installed OS passed`: among the checks that ran there is no `FAIL` and no `PENDING`. This is a field check of the box. The full build-acceptance form lives in the repository. Open **Scenarios that have not been run on this box yet** in the report. If it lists `soak`, power-cut, OTA, rollback, backup, carrier calls, `mirror`, or `portal`, those scenarios were not run on this box.
 
 `WARN` does not set exit code `1`. Review the note in the Details column and the evidence files: `doctor.json`, `doctor-failures.txt`, `ss-tulpn.txt`, `nft-ruleset.txt`, `lvs.txt`, `podman-images.txt`, `btrfs-device-stats.txt`, `nida-debug.tar.gz`. After you review them you can run `report` again:
 
@@ -162,7 +162,49 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh report --out /tmp/prod-ch
 
 ## 6. Extra scenarios on the same box
 
-Run these when the decision for the box needs more than the baseline check. Pass the same `--out` in every command. Every subcommand below except `soak-eval` and `report` requires root.
+Run these when the decision for the box needs more than the baseline check. Pass the same `--out` in every command. Every subcommand below except `mark`, `soak-eval`, and `report` requires root.
+
+### Calls through the carrier (`voice.trunk-in`, `voice.trunk-out`)
+
+Add the carrier trunk in the PBX and set up inbound and outbound routes. You need an external phone, such as a mobile. Call the PBX number from it, then call the external phone from an internal number. Both calls need two-way audio. Mark each call separately:
+
+```bash
+sudo bash /tmp/prod-readiness-check.sh mark voice.trunk-in ok "incoming from mobile, two-way audio" --out /mnt/usb-bak/prod-check
+sudo bash /tmp/prod-readiness-check.sh mark voice.trunk-out ok "outgoing to mobile, two-way audio" --out /mnt/usb-bak/prod-check
+```
+
+An unmarked call stays in the list of scenarios not run. If the site has no trunk, mark `skip` and give the reason.
+
+### Removing mirror disks (`mirror`)
+
+Remove and return disks only when the box is shut down and unplugged. Run the same command at every step. The script picks the step from the mirror state:
+
+```bash
+sudo bash /tmp/prod-readiness-check.sh mirror --out /mnt/usb-bak/prod-check
+```
+
+1. Run `mirror` with a healthy, fully synced mirror.
+2. Shut the box down, remove the first disk, boot, and run `mirror`. The script waits up to 5 minutes for the PBX and writes `mirror.disk1-boot`.
+3. Make a call and mark the result: `mark mirror.disk1-call ok`. With `--interactive` the script asks right away.
+4. Shut the box down, put the disk back, boot, and run `mirror`. While syncing, `mirror.disk1-sync` stays `PENDING`. Run the command again later.
+5. Repeat steps 2–4 for the second disk. Mark the call with `mark mirror.disk2-call ok`.
+
+The script tells disks apart by LVM volume UUID, so changing `/dev/sdX` names do not matter. The result is in `mirror.summary`. Do not run `auto` while a disk is out: the degraded mirror gives `FAIL` in `mirror.layout`. If the box does not boot without a disk, put the disk back and record `mark mirror.disk1-boot no` (or `disk2`). This stops the scenario. To retry, use a new `--out`.
+
+### Portal connection (`portal`)
+
+Connection needs TPM 2.0. Use the production portal only with the owner's permission. At each step run:
+
+```bash
+sudo bash /tmp/prod-readiness-check.sh portal --out /mnt/usb-bak/prod-check
+```
+
+1. Get the connection code. If the box screen does not show it yet, run `sudo nida-onboard connect`. For a test portal add `--portal-url URL`. The command keeps the terminal busy, so run `portal` in a second session.
+2. Open `/add` on the portal, compare the model, serial number, and code, and press **Connect**.
+3. Wait until the box reports that it is connected, then run `portal`. The script waits up to 5 minutes for the `wg-box` tunnel and writes `portal.connect`. If connecting failed and the row stays `PENDING`, record `mark portal.connect no`.
+4. Reboot the box and run `portal` again. The script waits up to 5 minutes for the tunnel to come up by itself and writes `portal.after-reboot`.
+
+`auto` checks the portal signing key and onboarding. Run it after connecting.
 
 ### Power cut (`powercut`)
 
@@ -278,6 +320,9 @@ If `soak.csv` has fewer than two valid samples, the command exits with code `2`.
 | `mark: status must be ok, no, or skip` | Pass `ok`, `no`, or `skip`. Russian `ок`, `нет`, and `пропуск` are also accepted. |
 | `ota: signature file … is missing` | Put `.asc` next to the `.tar` package. The signature file name is `PACKAGE.tar.asc`. |
 | `ota: package not applied; a terminal for YES or --yes is required` | Use `ssh -t` or add `--yes`. |
+| `mirror: …` or `portal: the box has not rebooted since the previous step` | Do the step the script named last time and reboot the box. |
+| `mirror: the same disk was removed again` | Put the disk back and remove the other one. |
+| `mirror: start with a healthy, fully synced mirror` | Return both disks and wait for `100.00` in `sudo lvs -o lv_name,sync_percent`. |
 | `powercut: the box has not rebooted since cycle …` | The cycle was not counted. Cut power, boot the box, and run `powercut` again. |
 | `rollback: snapshot … is missing parts` | Nothing was changed. Check the list with `sudo /opt/nida/nida-snapshot list`. |
 | `rollback: a terminal (or --yes) is required` | Same: a terminal or `--yes`. Before you retry, check that `--out` is on USB. |
@@ -295,6 +340,8 @@ On-box help: `bash prod-readiness-check.sh --help`. With no subcommand the scrip
 | `auto` | Automatic checks of the installed OS, evidence collection, report | yes | Close the three manual tests |
 | `auto --interactive` | The same plus terminal prompts | yes | Place the calls and the SSH login |
 | `mark ID ok\|no\|skip [text]` | Record a manual test result and rebuild the report | no | Do the action first |
+| `mirror [--interactive]` | One step of removing each disk in turn | yes | Remove and return disks, make calls |
+| `portal` | Tunnel after connection and after reboot | yes | Confirm the code on the portal, reboot the box |
 | `powercut [--cycles 10]` | One cycle after power-on | yes | Unplug power between cycles, answer the web question |
 | `ota PACKAGE.tar [--yes]` | Reject a bad signature, then `nida-update` | yes | Call after the update |
 | `rollback [snapshot]` | `nida-rollback`, reboot | yes | Wait for boot, keep `--out` |
@@ -305,13 +352,13 @@ On-box help: `bash prod-readiness-check.sh --help`. With no subcommand the scrip
 | `soak-eval` | Turn `soak.csv` into report rows | no | Wait for at least two samples |
 | `report` | Rebuild `report.md` and `report.json` | no | Does not change the OS |
 
-Baseline manual test IDs: `voice.test-call`, `voice.aes-gcm-call`, `sec.ssh-login`. After an update, mark `ota.post-update-call`. After rollback, mark `ota.rollback`.
+Baseline manual test IDs: `voice.test-call`, `voice.aes-gcm-call`, `sec.ssh-login`. Carrier calls: `voice.trunk-in` and `voice.trunk-out`. Calls without a disk: `mirror.disk1-call` and `mirror.disk2-call`. After an update, mark `ota.post-update-call`. After rollback, mark `ota.rollback`.
 
 | Flag | Where it applies | Meaning |
 |---|---|---|
 | `--out PATH` | every subcommand | Results directory. Default `./prod-readiness` |
 | `--lang en\|ru` | every subcommand | UI and report language. Default `en`. Also `PROD_CHECK_LANG` |
-| `--interactive`, `-i` | `auto` | Ask the manual tests in the terminal |
+| `--interactive`, `-i` | `auto`, `mirror` | Ask the manual tests in the terminal |
 | `--expect-mirror` | any subcommand; read by `auto` and `powercut` | Require raid1 |
 | `--cycles NUMBER` | `powercut` | Series length, integer greater than 0 |
 | `--yes`, `-y` | `ota`, `rollback`, `restore-data` | Do not ask for confirmation |
@@ -332,10 +379,10 @@ An unknown flag and an unknown subcommand exit with code `2`.
 | Code | When |
 |---|---|
 | `0` | No `FAIL` among executed checks. `PENDING` rows do not change the code |
-| `1` | There is a `FAIL`, or a subcommand that needs root was run without `sudo`; or `powercut` was repeated without a reboot; or `rollback` found no complete snapshot |
+| `1` | There is a `FAIL`, or a subcommand that needs root was run without `sudo`; or `powercut` was repeated without a reboot; or `rollback` found no complete snapshot; or a `mirror` or `portal` step was run out of order |
 | `2` | Invalid arguments |
 | `3` | `--out` points at an unmounted `/mnt` or `/media` path; or `ota` / `rollback` / `restore-data` was cancelled with no terminal and no `--yes` |
 
 What `auto` writes to the report: OS and PBX image facts (`sys.os-info`), the `nida-doctor` result (`svc.doctor`) and selected doctor checks: image pin, timezone, NTP, free space, root SSH denial, nftables DROP policy, DNS. Separately it checks PBX activity and local HTTPS, loopback API for root only, the rule that closes ports 80/443 on `lo`, no database or Podman API ports open to the outside (3306, 5432, 6379, 27017, 2375, 2376), PBX database permissions, absence of the PBX password in the journal, the periodic doctor schedule, `nida-debug` contents without secrets, Btrfs error counters, raid1, SRTP log lines, TPM, the portal signing key, onboarding checks, and the `wg-box` handshake.
 
-On a single-disk box without `--expect-mirror`, `mirror.layout` gets `SKIP`. If the portal is not connected, some portal rows are also `SKIP`.
+On a single-disk box without `--expect-mirror`, `mirror.layout` gets `SKIP`. If the portal is not connected, some portal rows are also `SKIP`, and the `portal` scenario stays in the list of scenarios not run.

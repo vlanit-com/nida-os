@@ -3,7 +3,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SHA = "40bc7212d6478e1b8afad1b973539ca681d9f677bdc50e44bd5ac268dbf8da1e"
+SHA = "c013a713ad3f8c51dbe5103d07b8620e658b1abb73effb295ca656362c30e32a"
 SCRIPT = "https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh"
 CACHE = "9"
 
@@ -96,7 +96,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
   <p>Все субкоманды пишут в один каталог. По умолчанию это <code>./prod-readiness</code>. Для приёмки указывайте один и тот же путь во всех запусках.</p>
   <p>Для короткой базовой проверки без перезагрузок достаточно каталога на боксе:</p>
   {cmd("--out /tmp/prod-check", c, d)}
-  <p>Если дальше будут <code>powercut</code> или <code>rollback</code>, сразу пишите <code>--out</code> на смонтированную USB. <code>nida-rollback</code> откатывает корневой subvolume: файлы в <code>/tmp</code> и <code>/home</code>, появившиеся после снапшота, пропадут.</p>
+  <p>Если дальше будут <code>powercut</code>, <code>mirror</code>, <code>portal</code> или <code>rollback</code>, сразу пишите <code>--out</code> на смонтированную USB. <code>nida-rollback</code> откатывает корневой subvolume: файлы в <code>/tmp</code> и <code>/home</code>, появившиеся после снапшота, пропадут.</p>
   <p>Раздел сверьте по <code>lsblk</code>.</p>
   {cmd("sudo mkdir -p /mnt/usb-bak\nsudo mount /dev/sdX1 /mnt/usb-bak", c, d)}
   {cmd("--out /mnt/usb-bak/prod-check", c, d)}
@@ -144,7 +144,29 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
 
 <section class="step" id="s6">
   <h2><span class="num">6</span>Дополнительные сценарии</h2>
-  <p>Во всех командах указывайте тот же <code>--out</code>. Кроме <code>soak-eval</code> и <code>report</code>, субкоманды требуют root.</p>
+  <p>Во всех командах указывайте тот же <code>--out</code>. Кроме <code>mark</code>, <code>soak-eval</code> и <code>report</code>, субкоманды требуют root.</p>
+  <details class="block">
+    <summary>Звонки через оператора</summary>
+    <div class="inner">
+      <p>Настройте транк оператора. Позвоните с внешнего телефона на номер АТС и обратно. В обоих звонках нужен голос в обе стороны. Если транка нет, поставьте <code>пропуск</code> с причиной.</p>
+      {cmd('sudo bash /tmp/prod-readiness-check.sh --lang ru mark voice.trunk-in ок "голос в обе стороны" --out /mnt/usb-bak/prod-check\nsudo bash /tmp/prod-readiness-check.sh --lang ru mark voice.trunk-out ок "голос в обе стороны" --out /mnt/usb-bak/prod-check', c, d)}
+    </div>
+  </details>
+  <details class="block">
+    <summary>Извлечение дисков зеркала (mirror)</summary>
+    <div class="inner">
+      <p>Вынимайте и возвращайте диски только при выключенном боксе. Запускайте одну команду на каждом шаге: до начала, после загрузки без первого диска и после его возврата. Затем повторите для второго диска.</p>
+      {cmd("sudo bash /tmp/prod-readiness-check.sh --lang ru mirror --out /mnt/usb-bak/prod-check", c, d)}
+      <p>Звонок без диска отметьте через <code>mark mirror.disk1-call ок</code> и <code>mark mirror.disk2-call ок</code>. Пока идёт синхронизация, повторяйте <code>mirror</code>. Не запускайте <code>auto</code>, пока диск вынут. Итог в строке <code>mirror.summary</code>.</p>
+    </div>
+  </details>
+  <details class="block">
+    <summary>Подключение портала (portal)</summary>
+    <div class="inner">
+      <p>Нужен TPM 2.0. Получите код командой <code>sudo nida-onboard connect</code>, откройте на портале <code>/add</code> и нажмите «Подключить». Запустите <code>portal</code>, перезагрузите бокс и запустите снова. Скрипт до 5 минут ждёт туннель <code>wg-box</code>.</p>
+      {cmd("sudo bash /tmp/prod-readiness-check.sh --lang ru portal --out /mnt/usb-bak/prod-check", c, d)}
+    </div>
+  </details>
   <details class="block" open>
     <summary>Отключение питания (powercut)</summary>
     <div class="inner">
@@ -213,6 +235,8 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
     <tbody>
       <tr><td><code>auto</code></td><td>да</td><td>Закрыть три ручных теста</td></tr>
       <tr><td><code>mark</code></td><td>нет</td><td>Сначала выполнить само действие</td></tr>
+      <tr><td><code>mirror</code></td><td>да</td><td>Вынимать и возвращать диски, звонить</td></tr>
+      <tr><td><code>portal</code></td><td>да</td><td>Подтвердить код на портале, перезагрузить бокс</td></tr>
       <tr><td><code>powercut</code></td><td>да</td><td>Выдернуть питание между циклами</td></tr>
       <tr><td><code>ota</code> / <code>rollback</code></td><td>да</td><td>Звонок после обновления и после отката</td></tr>
       <tr><td><code>backup</code> / <code>restore-data</code></td><td>да</td><td>Смонтировать USB, проверить веб</td></tr>
@@ -243,7 +267,7 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
   <p>Every subcommand writes to one directory. The default is <code>./prod-readiness</code>. Use the same path on every run.</p>
   <p>For a short baseline check with no reboots, a directory on the box is enough:</p>
   {cmd("--out /tmp/prod-check", c, d)}
-  <p>If you will run <code>powercut</code> or <code>rollback</code>, put <code>--out</code> on a mounted USB. <code>nida-rollback</code> rolls back the root subvolume. Files that appeared in <code>/tmp</code> and <code>/home</code> after the snapshot disappear.</p>
+  <p>If you will run <code>powercut</code>, <code>mirror</code>, <code>portal</code>, or <code>rollback</code>, put <code>--out</code> on a mounted USB. <code>nida-rollback</code> rolls back the root subvolume. Files that appeared in <code>/tmp</code> and <code>/home</code> after the snapshot disappear.</p>
   <p>Check the partition with <code>lsblk</code>.</p>
   {cmd("sudo mkdir -p /mnt/usb-bak\nsudo mount /dev/sdX1 /mnt/usb-bak", c, d)}
   {cmd("--out /mnt/usb-bak/prod-check", c, d)}
@@ -291,7 +315,29 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
 
 <section class="step" id="s6">
   <h2><span class="num">6</span>Extra scenarios</h2>
-  <p>Pass the same <code>--out</code> in every command. Except for <code>soak-eval</code> and <code>report</code>, these subcommands require root.</p>
+  <p>Pass the same <code>--out</code> in every command. Except for <code>mark</code>, <code>soak-eval</code>, and <code>report</code>, these subcommands require root.</p>
+  <details class="block">
+    <summary>Calls through the carrier</summary>
+    <div class="inner">
+      <p>Set up the carrier trunk. Call the PBX number from an external phone and call back. Both calls need two-way audio. If there is no trunk, mark <code>skip</code> with a reason.</p>
+      {cmd('sudo bash /tmp/prod-readiness-check.sh mark voice.trunk-in ok "two-way audio" --out /mnt/usb-bak/prod-check\nsudo bash /tmp/prod-readiness-check.sh mark voice.trunk-out ok "two-way audio" --out /mnt/usb-bak/prod-check', c, d)}
+    </div>
+  </details>
+  <details class="block">
+    <summary>Removing mirror disks (mirror)</summary>
+    <div class="inner">
+      <p>Remove and return disks only when the box is shut down. Run the same command at each step: before you start, after booting without the first disk, and after returning it. Then repeat for the second disk.</p>
+      {cmd("sudo bash /tmp/prod-readiness-check.sh mirror --out /mnt/usb-bak/prod-check", c, d)}
+      <p>Mark the calls with <code>mark mirror.disk1-call ok</code> and <code>mark mirror.disk2-call ok</code>. Repeat <code>mirror</code> while syncing. Do not run <code>auto</code> while a disk is out. The result is in <code>mirror.summary</code>.</p>
+    </div>
+  </details>
+  <details class="block">
+    <summary>Portal connection (portal)</summary>
+    <div class="inner">
+      <p>TPM 2.0 is required. Get the code with <code>sudo nida-onboard connect</code>, open <code>/add</code> on the portal, and press Connect. Run <code>portal</code>, reboot the box, and run it again. The script waits up to 5 minutes for the <code>wg-box</code> tunnel.</p>
+      {cmd("sudo bash /tmp/prod-readiness-check.sh portal --out /mnt/usb-bak/prod-check", c, d)}
+    </div>
+  </details>
   <details class="block" open>
     <summary>Power cut (powercut)</summary>
     <div class="inner">
@@ -360,6 +406,8 @@ echo "{SHA}  prod-readiness-check.sh" | sha256sum -c''', c, d)}
     <tbody>
       <tr><td><code>auto</code></td><td>yes</td><td>Close the three manual tests</td></tr>
       <tr><td><code>mark</code></td><td>no</td><td>Do the action first</td></tr>
+      <tr><td><code>mirror</code></td><td>yes</td><td>Remove and return disks, make calls</td></tr>
+      <tr><td><code>portal</code></td><td>yes</td><td>Confirm the code on the portal, reboot the box</td></tr>
       <tr><td><code>powercut</code></td><td>yes</td><td>Unplug power between cycles</td></tr>
       <tr><td><code>ota</code> / <code>rollback</code></td><td>yes</td><td>Call after update and after rollback</td></tr>
       <tr><td><code>backup</code> / <code>restore-data</code></td><td>yes</td><td>Mount the USB, check the web UI</td></tr>

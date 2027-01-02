@@ -32,7 +32,7 @@
   <h2><span class="num">1</span>Download the script and check the hash</h2>
   <p>File: <a href="https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh">prod-readiness-check.sh</a>. On a laptop with network access:</p>
   <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>curl -fsSL https://raw.githubusercontent.com/wiki/vlanit-com/nida-os/prod-readiness-check.sh -o prod-readiness-check.sh
-echo "40bc7212d6478e1b8afad1b973539ca681d9f677bdc50e44bd5ac268dbf8da1e  prod-readiness-check.sh" | sha256sum -c</pre></div>
+echo "c013a713ad3f8c51dbe5103d07b8620e658b1abb73effb295ca656362c30e32a  prod-readiness-check.sh" | sha256sum -c</pre></div>
   <p>The second command must print <code>prod-readiness-check.sh: OK</code>. If the hash does not match, do not copy the file to the box. Download it again.</p>
   <figure class="shot"><img src="assets/en/01-download-and-hash.png" alt="Download and SHA256 check"><figcaption>Laptop run. After sha256sum -c the line should read prod-readiness-check.sh: OK.</figcaption></figure>
   <p>Copy the verified file to the box. Use <code>USER@IP</code>, for example <code>admin@192.168.1.10</code>.</p>
@@ -44,7 +44,7 @@ echo "40bc7212d6478e1b8afad1b973539ca681d9f677bdc50e44bd5ac268dbf8da1e  prod-rea
   <p>Every subcommand writes to one directory. The default is <code>./prod-readiness</code>. Use the same path on every run.</p>
   <p>For a short baseline check with no reboots, a directory on the box is enough:</p>
   <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>--out /tmp/prod-check</pre></div>
-  <p>If you will run <code>powercut</code> or <code>rollback</code>, put <code>--out</code> on a mounted USB. <code>nida-rollback</code> rolls back the root subvolume. Files that appeared in <code>/tmp</code> and <code>/home</code> after the snapshot disappear.</p>
+  <p>If you will run <code>powercut</code>, <code>mirror</code>, <code>portal</code>, or <code>rollback</code>, put <code>--out</code> on a mounted USB. <code>nida-rollback</code> rolls back the root subvolume. Files that appeared in <code>/tmp</code> and <code>/home</code> after the snapshot disappear.</p>
   <p>Check the partition with <code>lsblk</code>.</p>
   <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo mkdir -p /mnt/usb-bak
 sudo mount /dev/sdX1 /mnt/usb-bak</pre></div>
@@ -95,7 +95,30 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh mark sec.ssh-login ok "lo
 
 <section class="step" id="s6">
   <h2><span class="num">6</span>Extra scenarios</h2>
-  <p>Pass the same <code>--out</code> in every command. Except for <code>soak-eval</code> and <code>report</code>, these subcommands require root.</p>
+  <p>Pass the same <code>--out</code> in every command. Except for <code>mark</code>, <code>soak-eval</code>, and <code>report</code>, these subcommands require root.</p>
+  <details class="block">
+    <summary>Calls through the carrier</summary>
+    <div class="inner">
+      <p>Set up the carrier trunk. Call the PBX number from an external phone and call back. Both calls need two-way audio. If there is no trunk, mark <code>skip</code> with a reason.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh mark voice.trunk-in ok "two-way audio" --out /mnt/usb-bak/prod-check
+sudo bash /tmp/prod-readiness-check.sh mark voice.trunk-out ok "two-way audio" --out /mnt/usb-bak/prod-check</pre></div>
+    </div>
+  </details>
+  <details class="block">
+    <summary>Removing mirror disks (mirror)</summary>
+    <div class="inner">
+      <p>Remove and return disks only when the box is shut down. Run the same command at each step: before you start, after booting without the first disk, and after returning it. Then repeat for the second disk.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh mirror --out /mnt/usb-bak/prod-check</pre></div>
+      <p>Mark the calls with <code>mark mirror.disk1-call ok</code> and <code>mark mirror.disk2-call ok</code>. Repeat <code>mirror</code> while syncing. Do not run <code>auto</code> while a disk is out. The result is in <code>mirror.summary</code>.</p>
+    </div>
+  </details>
+  <details class="block">
+    <summary>Portal connection (portal)</summary>
+    <div class="inner">
+      <p>TPM 2.0 is required. Get the code with <code>sudo nida-onboard connect</code>, open <code>/add</code> on the portal, and press Connect. Run <code>portal</code>, reboot the box, and run it again. The script waits up to 5 minutes for the <code>wg-box</code> tunnel.</p>
+      <div class="cmd"><button class="copy" type="button" data-done="Copied">Copy</button><pre>sudo bash /tmp/prod-readiness-check.sh portal --out /mnt/usb-bak/prod-check</pre></div>
+    </div>
+  </details>
   <details class="block" open>
     <summary>Power cut (powercut)</summary>
     <div class="inner">
@@ -164,6 +187,8 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh mark sec.ssh-login ok "lo
     <tbody>
       <tr><td><code>auto</code></td><td>yes</td><td>Close the three manual tests</td></tr>
       <tr><td><code>mark</code></td><td>no</td><td>Do the action first</td></tr>
+      <tr><td><code>mirror</code></td><td>yes</td><td>Remove and return disks, make calls</td></tr>
+      <tr><td><code>portal</code></td><td>yes</td><td>Confirm the code on the portal, reboot the box</td></tr>
       <tr><td><code>powercut</code></td><td>yes</td><td>Unplug power between cycles</td></tr>
       <tr><td><code>ota</code> / <code>rollback</code></td><td>yes</td><td>Call after update and after rollback</td></tr>
       <tr><td><code>backup</code> / <code>restore-data</code></td><td>yes</td><td>Mount the USB, check the web UI</td></tr>
@@ -175,7 +200,7 @@ ssh -t USER@IP 'sudo bash /tmp/prod-readiness-check.sh mark sec.ssh-login ok "lo
 
     </main>
   </div>
-  <p class="footer">Nida OS · https://github.com/vlanit-com/nida-os · SHA256 40bc7212d6478e1b8afad1b973539ca681d9f677bdc50e44bd5ac268dbf8da1e</p>
+  <p class="footer">Nida OS · https://github.com/vlanit-com/nida-os · SHA256 c013a713ad3f8c51dbe5103d07b8620e658b1abb73effb295ca656362c30e32a</p>
   <script src="app.js?v=9"></script>
 </body>
 </html>
