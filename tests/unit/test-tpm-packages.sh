@@ -26,6 +26,21 @@ grep -q 'installer/lib/hardware.sh' "$ROOT/scripts/10-golden-rootfs.sh" \
   && ok "hardware.sh ставится в Debian и Alpine golden" \
   || bad "hardware.sh не копируется в golden"
 
+grep -q 'opt/nida/bin/nida-probe' "$ROOT/scripts/10-golden-rootfs.sh" \
+  && grep -q 'opt/nida/bin/nida-probe' "$ROOT/scripts/alpine/10-golden-rootfs.sh" \
+  && ok "nida-probe ставится рядом с hardware.sh в golden" \
+  || bad "nida-probe не копируется в golden"
+
+grep -q 'installer/bin/nida-probe' "$ROOT/scripts/20-live-rootfs.sh" \
+  && grep -q 'installer/bin/nida-probe' "$ROOT/scripts/alpine/20-live-rootfs.sh" \
+  && grep -q 'build-probe.sh' "$ROOT/scripts/build.sh" \
+  && grep -q 'build-probe.sh" musl' "$ROOT/scripts/alpine/build.sh" \
+  && ok "nida-probe собирается и ставится в live" \
+  || bad "сборка nida-probe не подключена"
+
+grep -q 'check "nida-probe"' "$ROOT/rootfs/nida-test-agent.sh" \
+  && ok "тест-агент проверяет nida-probe" || bad "нет проверки nida-probe в тест-агенте"
+
 grep -q 'ttyS0::respawn:/sbin/getty' "$ROOT/scripts/alpine/10-golden-rootfs.sh" \
   && ok "Alpine golden включает serial getty ttyS0" \
   || bad "Alpine golden без serial getty ttyS0"

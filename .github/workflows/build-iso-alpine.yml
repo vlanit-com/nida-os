@@ -1,9 +1,9 @@
 # Сборка Alpine ISO Nida OS.
-# Отдельный хук от build-iso: тот же тег v*, свой образ, свои файлы релиза.
+# Alpine-трек заморожен (docs/specs/alpine-dual-track.md): запуск по тегу v*
+# отключён. Чтобы вернуть его, добавьте в on: push.tags: ["v*"].
 # Debian ISO этот workflow не собирает и не перезаписывает.
 #
 # Триггеры:
-#   - push тега v*      -> make iso-alpine + подпись + догрузка в релиз тега;
 #   - workflow_dispatch -> сборка (+ догрузка при release: true).
 #
 # Релиз создаёт build-iso. Здесь только upload *-alpine-amd64.iso
@@ -11,9 +11,6 @@
 name: build-iso-alpine
 
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
     inputs:
       release:

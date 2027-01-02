@@ -36,6 +36,12 @@ bash "$PROJECT_ROOT/scripts/build-onboard.sh" 2>&1 | tee "$LOG_DIR/build-onboard
 [ -x "$PROJECT_ROOT/onboard/bin/nida-onboard" ] || \
     fail "nida-onboard не собран (нужен cargo в nida-build ≥1.2)"
 
+log "=== сборка nida-probe (Rust) ==="
+bash "$PROJECT_ROOT/scripts/build-probe.sh" 2>&1 | tee "$LOG_DIR/build-probe.log" || \
+    fail "nida-probe: build-probe.sh завершился с ошибкой"
+[ -x "$PROJECT_ROOT/installer/bin/nida-probe" ] || \
+    fail "nida-probe не собран (нужен cargo в nida-build ≥1.2)"
+
 STEPS=(10-golden-rootfs 20-live-rootfs 30-initramfs 40-staging 50-iso)
 for step in "${STEPS[@]}"; do
     log "=== шаг $step ==="

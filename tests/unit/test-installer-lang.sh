@@ -285,6 +285,8 @@ grep -q 'cfm.tpm' "$ROOT/installer/tui-cursive/src/main.rs" \
   && ok "TUI confirm uses cfm.tpm" || bad "TUI confirm TPM missing"
 
 # dialog/bash helper: same probe, both languages
+# shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-probe.sh"
 TPM_WORK="$(mktemp -d)"
 mkdir -p "$TPM_WORK/sys/tpm0" "$TPM_WORK/bin"
 echo 2 > "$TPM_WORK/sys/tpm0/tpm_version_major"

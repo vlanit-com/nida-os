@@ -40,7 +40,7 @@ check:
 	@docker info >/dev/null 2>&1 || { echo "ERROR: docker daemon недоступен"; exit 1; }
 	@test -f build/payload/mikopbx.tar.zst || { echo "NOTE: payload MikoPBX отсутствует, будет выполнен scripts/pull-mikopbx.sh"; }
 
-# Unit + cargo test onboard. Без docker/ISO. Тот же набор, что CI pr-check.
+# Unit + cargo fmt/clippy/test rust/ + cargo test onboard. Без docker/ISO. Тот же набор, что CI pr-check.
 unit:
 	bash scripts/run-unit.sh
 
@@ -187,7 +187,7 @@ help:
 	@echo ""
 	@echo "  make iso         — полная сборка Debian ISO (scripts/build.sh)"
 	@echo "  make iso-alpine  — сборка Alpine-трек ISO (scripts/alpine/build.sh)"
-	@echo "  make unit        — tests/unit + cargo test onboard (CI pr-check)"
+	@echo "  make unit        — tests/unit + cargo fmt/clippy/test (CI pr-check)"
 	@echo "  make compliance-inventory ISO=dist/....iso — состав ISO для лицензий"
 	@echo "  make compliance-check — политика лицензий по inventory.json"
 	@echo "  make test        — тесты в QEMU/KVM (scripts/test-qemu.sh)"

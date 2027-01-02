@@ -4,6 +4,19 @@
 `docs/adr/0005-alpine-dual-track-openrc.md`. OpenSpec change:
 `openspec/changes/alpine-dual-track` (archive after validate).
 
+## Заморозка
+
+С 2027-01-02 трек заморожен до выбора базовой ОС (#133).
+
+| Что | Значение | Файл | Проверка |
+|---|---|---|---|
+| Сборка в CI | только вручную, по тегу `v*` не запускается | `.github/workflows/build-iso-alpine.yml` | `tests/unit/test-compliance-check.sh` |
+| Код трека | остаётся в репозитории, новые функции не добавляются | `scripts/alpine/`, `rootfs/alpine/` | — |
+| Проверки | `make iso-alpine` и QEMU для Alpine не требуются | `docs/agent/verification.md` | — |
+
+Разморозка: вернуть в workflow триггер `push.tags: ["v*"]` и проверить
+паритет с Debian. Уже выпущенные Alpine ISO остаются в релизах.
+
 ## 0. Корень
 
 Dual-track: Debian (systemd/Quadlet/apt) остаётся; Alpine (OpenRC/Podman/apk)
@@ -14,7 +27,7 @@ Dual-track: Debian (systemd/Quadlet/apt) остаётся; Alpine (OpenRC/Podman
 | Артефакт | Как получить |
 |---|---|
 | Alpine ISO | `make iso-alpine` → `dist/Nida-OS-*-alpine-amd64.iso` (~600 MiB) |
-| Alpine ISO по тегу | push `v*` → workflow `build-iso-alpine` (отдельно от `build-iso`) |
+| Alpine ISO в CI | ручной запуск `build-iso-alpine` (отдельно от `build-iso`) |
 | Debian ISO | `make iso` (без регрессии) |
 | QEMU install | `make test-alpine` или `NIDA_TEST_ISO=dist/…-alpine-….iso bash scripts/test-qemu.sh install` |
 
