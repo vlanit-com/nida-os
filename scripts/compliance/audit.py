@@ -3,7 +3,7 @@
 
 Default run walks every published GitHub release (same sources as restore.py):
 ISO sha256 assets, licence kits when present, source tar/sha256 when present.
-The four v1.4.13 URLs stay in the check set. Small checksum files are
+The newest published release is the current one. Small checksum files are
 sample-downloaded and must be non-empty. Full ISOs are never downloaded.
 
 Exit policy: a URL or asset that should exist (published ISO checksum, a kit
@@ -28,12 +28,6 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import ROOT, github_headers, write_json  # noqa: E402
 
-DEFAULT_URLS = [
-    "https://github.com/vlanit-com/nida-os/releases/download/v1.4.13/Nida-OS-1.4.13-amd64.iso.sha256",
-    "https://github.com/vlanit-com/nida-os/releases/download/v1.4.13/Nida-OS-1.4.13-alpine-amd64.iso.sha256",
-    "https://github.com/vlanit-com/nida-os/releases/download/v1.4.13/Nida-OS-1.4.13-licences.tar.gz",
-    "https://github.com/vlanit-com/nida-os-sources/releases/download/v1.4.13/Nida-OS-1.4.13-source.tar.sha256",
-]
 OS_RELEASES_API = "https://api.github.com/repos/vlanit-com/nida-os/releases?per_page=100"
 SRC_RELEASES_API = (
     "https://api.github.com/repos/vlanit-com/nida-os-sources/releases?per_page=100"
@@ -47,7 +41,6 @@ RUNS_API = (
 DEFAULT_HEALTH = ROOT / "build/compliance-audit-health.json"
 MAX_AGE_DAYS = 8
 SAMPLE_LIMIT = 64 * 1024
-CURRENT_TAG = "v1.4.13"
 SRC_FALLBACK_NOTE = "sources-api-fallback"
 
 # Offline fixtures for unit tests. None means live HTTP.
@@ -328,7 +321,7 @@ def collect_release_checks(
     checks: list[dict] = []
     gaps: list[dict] = []
     seen: set[str] = set()
-    current_tag = releases[0]["tag_name"] if releases else CURRENT_TAG
+    current_tag = releases[0]["tag_name"] if releases else ""
 
     def add_url(url: str, sample: bool) -> None:
         if url in seen:
@@ -336,15 +329,12 @@ def collect_release_checks(
         seen.add(url)
         checks.append({"url": url, "sample": sample})
 
-    for url in DEFAULT_URLS:
-        add_url(url, is_sample_url(url))
-
     for rel in releases:
         tag = rel["tag_name"]
         names = asset_names(rel)
         src = sources.get(tag)
         src_names = asset_names(src)
-        current = tag == current_tag or tag == CURRENT_TAG
+        current = tag == current_tag
         debian_isos = [n for n in names if is_debian_iso(n)]
         alpine_isos = [n for n in names if is_alpine_iso(n)]
         debian_kits = [n for n in names if is_debian_kit(n)]
@@ -485,6 +475,11 @@ def main(argv: list[str] | None = None) -> int:
             args.out,
             {"results": [], "gaps": [], "ok": False, "error": str(exc)},
         )
+        return 1
+
+    if not releases:
+        print("FAIL no published releases")
+        write_json(args.out, {"results": [], "gaps": [], "ok": False, "error": "no-releases"})
         return 1
 
     checks, gaps = collect_release_checks(releases, sources)

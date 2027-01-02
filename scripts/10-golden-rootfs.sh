@@ -7,6 +7,9 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="$PROJECT_ROOT/build"
 ROOTFS="$BUILD_DIR/rootfs/golden"
 PAYLOAD="$BUILD_DIR/payload"
+# shellcheck source=scripts/versions-common.sh
+source "$PROJECT_ROOT/scripts/versions-common.sh"
+nida_versions_load
 mkdir -p "$ROOTFS" "$PAYLOAD"
 rm -rf "${ROOTFS:?}"/*   # чистый старт шага
 
@@ -95,7 +98,9 @@ cp -a "$PROJECT_ROOT/snapshots/nida-snapshot" "$ROOTFS/opt/nida/"
 # (в rootless-режиме — uid 1000), что ломает sudo и права в установленной
 # системе (полевой дефект 1.2.4)
 chown -R root:root "$ROOTFS/opt/nida"
-install -D -m 0644 "$PROJECT_ROOT/quadlet/mikopbx.container" \
+# Версия ОС и образ АТС в шаблонах — из config/build.yaml (issue #136).
+nida_render "$PROJECT_ROOT/quadlet/mikopbx.container" > "$BUILD_DIR/mikopbx.container.rendered"
+install -D -m 0644 "$BUILD_DIR/mikopbx.container.rendered" \
     "$ROOTFS/etc/containers/systemd/mikopbx.container"
 # пароль веб-админа — в файле; читает только root (аудит cso #1)
 chmod 600 "$ROOTFS/etc/containers/systemd/mikopbx.container"
@@ -103,24 +108,21 @@ install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-containers-registries.conf" \
     "$ROOTFS/etc/containers/registries.conf"
 
 # брендинг ОС
-install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-os-release" \
+nida_render "$PROJECT_ROOT/rootfs/etc-os-release" > "$BUILD_DIR/os-release.rendered"
+install -D -m 0644 "$BUILD_DIR/os-release.rendered" \
     "$ROOTFS/usr/lib/os-release"
-install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-os-release" \
+install -D -m 0644 "$BUILD_DIR/os-release.rendered" \
     "$ROOTFS/etc/os-release"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-issue" \
     "$ROOTFS/etc/issue"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-issue.net" \
     "$ROOTFS/etc/issue.net"
-# версия в макетах (motd) — из config/build.yaml; placeholder @NIDA_VERSION@,
-# тот же источник, что имя ISO и меню GRUB (50-iso.sh): литерал версии в
-# артефактах уже дважды давал релиз с чужой строкой (1.3.0, 1.3.1).
-DISTRO_VERSION="$(sed -n 's/^  version: //p' "$PROJECT_ROOT/config/build.yaml" | head -1 | tr -d '"')"
-[ -n "$DISTRO_VERSION" ] || { echo "[golden] ОШИБКА: version не найден в config/build.yaml" >&2; exit 1; }
-sed "s/@NIDA_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/etc-motd" > "$BUILD_DIR/motd.rendered"
+# Литерал версии в артефактах уже дважды давал релиз с чужой строкой (1.3.0, 1.3.1).
+nida_render "$PROJECT_ROOT/rootfs/etc-motd" > "$BUILD_DIR/motd.rendered"
 install -D -m 0644 "$BUILD_DIR/motd.rendered" \
     "$ROOTFS/etc/motd"
-sed "s/@NIDA_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/etc-motd" > "$BUILD_DIR/motd.en"
-sed "s/@NIDA_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/etc-motd.ru" > "$BUILD_DIR/motd.ru"
+nida_render "$PROJECT_ROOT/rootfs/etc-motd" > "$BUILD_DIR/motd.en"
+nida_render "$PROJECT_ROOT/rootfs/etc-motd.ru" > "$BUILD_DIR/motd.ru"
 install -D -m 0644 "$BUILD_DIR/motd.en" "$ROOTFS/etc/nida/motd.en"
 install -D -m 0644 "$BUILD_DIR/motd.ru" "$ROOTFS/etc/nida/motd.ru"
 
@@ -128,10 +130,8 @@ install -D -m 0644 "$BUILD_DIR/motd.ru" "$ROOTFS/etc/nida/motd.ru"
 install -D -m 0644 "$PROJECT_ROOT/rootfs/etc-nida-mikopbx-container.conf" \
     "$ROOTFS/etc/nida/mikopbx-container.conf"
 
-# Пин образа АТС для проверки mikopbx-image-pin (issue #115). Лежит в /etc,
-# чтобы откат и бэкап переносили его вместе с quadlet.
-MIKOPBX_PIN="$(sed -n 's/^  local_name: //p' "$PROJECT_ROOT/config/build.yaml" | head -1 | tr -d '"')"
-[ -n "$MIKOPBX_PIN" ] || { echo "[golden] ОШИБКА: local_name не найден в config/build.yaml" >&2; exit 1; }
+# Пин образа АТС для nida-firstboot и проверки mikopbx-image-pin (issue #115).
+# Лежит в /etc, чтобы откат и бэкап переносили его вместе с quadlet.
 printf '%s\n' "$MIKOPBX_PIN" > "$ROOTFS/etc/nida/mikopbx-image-pin"
 
 # OTA: команды обновления/отката, ключ релиза, конфиг канала
@@ -344,7 +344,8 @@ cat > "$BUILD_DIR/facts.json" <<EOF
 {
   "debian_version": "$DEBIAN_VERSION",
   "kernel_version": "$KERNEL_VERSION",
-  "podman_version": "$PODMAN_VERSION"
+  "podman_version": "$PODMAN_VERSION",
+  "mikopbx_pin": "$MIKOPBX_PIN"
 }
 EOF
 log "факты: Debian $DEBIAN_VERSION, kernel $KERNEL_VERSION, podman $PODMAN_VERSION"

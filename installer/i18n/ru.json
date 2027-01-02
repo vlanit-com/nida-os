@@ -280,6 +280,7 @@
   "die.chroot_dev": "chroot: нет /dev/null после mount",
   "die.mikopbx_import": "импорт образа MikoPBX не выполнен",
   "die.golden_sum": "контрольная сумма golden.tar.zst не соответствует манифесту",
+  "die.manifest": "в release-manifest.yaml нет корректного поля {key}",
   "die.mikopbx_sum": "контрольная сумма mikopbx.tar.zst не соответствует манифесту",
   "die.noconfig": "нет конфига: {path}",
   "die.mac": "не найден MAC адрес интерфейса {iface}",

@@ -6,6 +6,11 @@
 
 ## Unreleased
 
+- Версия Nida OS, тег и digest MikoPBX задаются только в `config/build.yaml`.
+  Сборка подставляет их в `os-release`, quadlet и манифест ISO, установщик
+  читает манифест. Файл `config/release-manifest.yaml` удалён из репозитория.
+- Тест-агент проверяет `mikopbx-image-version`, `mikopbx-image-pin` и
+  подстановку версий при сборке (`build-versions-rendered`).
 - Права на `mikopbx.db` закрываются после каждого запуска контейнера, в том
   числе после перезапуска. Раньше файл оставался с правами 644 до перезагрузки.
 - `nida-doctor` принимает любое заданное имя хоста. Проверка

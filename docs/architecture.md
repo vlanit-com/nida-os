@@ -10,7 +10,7 @@
     20-live-rootfs.sh     Live: ядро + GUI/TUI установщик + netsurf-fb -> squashfs
                          тот же bootstrap с тремя apt-источниками
     30-initramfs.sh       initramfs с кастомным nida-init
-    40-staging.sh         payload + release-manifest
+    40-staging.sh         payload + release-manifest из config/build.yaml
     50-iso.sh             GRUB UEFI + xorriso -> dist/*.iso
 
 Целевое устройство (UEFI)
@@ -30,6 +30,14 @@
                -> mikopbx.service (podman, network=host, NET_ADMIN)
                   -> MikoPBX: env provisioning (PBX_NAME, пароль и т.д.)
 ```
+
+## Версии
+
+Версия Nida OS, тег и digest MikoPBX хранятся в `config/build.yaml`.
+`10-golden-rootfs.sh` подставляет их в `os-release`, motd, quadlet и
+`/etc/nida/mikopbx-image-pin`. `40-staging.sh` создаёт
+`payload/release-manifest.yaml`, из которого версии читает установщик.
+Спека: `docs/specs/mikopbx-pin.md`.
 
 ## Golden Image
 

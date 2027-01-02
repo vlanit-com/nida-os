@@ -90,7 +90,10 @@ done
 '
 
 log "overlays (docker/root)"
-DISTRO_VERSION="$(sed -n 's/^  version: //p' "$PROJECT_ROOT/config/build.yaml" | head -1 | tr -d '"')"
+# shellcheck source=scripts/versions-common.sh
+source "$PROJECT_ROOT/scripts/versions-common.sh"
+nida_versions_load
+DISTRO_VERSION="$NIDA_VERSION"
 sed "s/@NIDA_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/alpine/etc-motd" >"$BUILD_DIR/motd.alpine"
 sed "s/@NIDA_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/alpine/etc-motd" >"$BUILD_DIR/motd.alpine.en"
 sed "s/@NIDA_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/alpine/etc-motd.ru" >"$BUILD_DIR/motd.alpine.ru"
@@ -102,7 +105,7 @@ P=/project
 R=/rootfs
 cp /project/rootfs/alpine/etc-os-release "$R/etc/os-release"
 cp /project/rootfs/alpine/etc-os-release "$R/usr/lib/os-release"
-sed -i "s/1\\.4\\.4/${DISTRO_VERSION}/g" "$R/etc/os-release" "$R/usr/lib/os-release"
+sed -i "s/@NIDA_VERSION@/${DISTRO_VERSION}/g" "$R/etc/os-release" "$R/usr/lib/os-release"
 # Установленная система: serial getty на ttyS0, как на live.
 if [ -f "$R/etc/inittab" ]; then
   if grep -q '^#ttyS0::' "$R/etc/inittab"; then
@@ -169,7 +172,7 @@ printf '%s\n' 'consolefont="UniCyr_8x16.psf.gz"' >"$R/etc/conf.d/consolefont"
 [ -f "$R/etc/init.d/consolefont" ] && ln -sf /etc/init.d/consolefont "$R/etc/runlevels/boot/consolefont"
 install -D -m 0440 "$P/rootfs/alpine/etc-sudoers-wheel" "$R/etc/sudoers.d/wheel"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' \
-  'IMAGE_REF=localhost/nida/mikopbx:2026.12.32-amd64' >"$R/etc/conf.d/mikopbx"
+  "IMAGE_REF=$MIKOPBX_PIN" >"$R/etc/conf.d/mikopbx"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' >"$R/etc/conf.d/nida-atc-secret"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' >"$R/etc/conf.d/nida-firstboot"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' >"$R/etc/conf.d/nida-test-agent"
@@ -265,6 +268,7 @@ docker run --rm \
     -v "$BUILD_DIR/motd.alpine.ru:/motd.ru:ro" \
     -v "$BUILD_DIR/alpine-overlay.sh:/tmp/alpine-overlay.sh:ro" \
     -e DISTRO_VERSION="$DISTRO_VERSION" \
+    -e MIKOPBX_PIN="$MIKOPBX_PIN" \
     "$ALPINE_IMAGE" sh /tmp/alpine-overlay.sh
 
 # mkinitfs.conf через отдельный docker (root-owned tree; без printf '%s\n' в sh -c)

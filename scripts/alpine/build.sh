@@ -62,7 +62,7 @@ VER=$(sed -n "s/^  version: //p" config/build.yaml | head -1 | tr -d "\"")
 SRC="/build/dist/Nida-OS-${VER}-amd64.iso"
 DST="/build/dist/Nida-OS-${VER}-alpine-amd64.iso"
 KEEP="/build/dist/.keep-Nida-OS-${VER}-amd64.iso"
-# 50-iso пишет iso_name из build.yaml (без -alpine) — не затирать Debian ISO
+# 50-iso строит имя ISO из build.yaml (без -alpine) — не затирать Debian ISO
 if [ -f "$SRC" ]; then mv -f "$SRC" "$KEEP"; fi
 [ -f "${SRC}.sha256" ] && mv -f "${SRC}.sha256" "${KEEP}.sha256" || true
 bash scripts/40-staging.sh

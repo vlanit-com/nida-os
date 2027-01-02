@@ -16,13 +16,16 @@ for t in mmdebstrap xorriso mksquashfs grub-mkimage mcopy zstd tar python3; do
     command -v "$t" >/dev/null || fail "в контейнере нет инструмента: $t"
 done
 
-[ -f "$BUILD_DIR/payload/mikopbx.tar.zst" ] || \
-    fail "нет build/payload/mikopbx.tar.zst — выполните scripts/pull-mikopbx.sh на хосте"
+# shellcheck source=scripts/versions-common.sh
+source "$PROJECT_ROOT/scripts/versions-common.sh"
+nida_versions_load
+[ -f "$BUILD_DIR/payload/$MIKOPBX_PAYLOAD" ] || \
+    fail "нет build/payload/$MIKOPBX_PAYLOAD — выполните scripts/pull-mikopbx.sh на хосте"
 
 # --- верификация payload по манифесту ---
 log "проверка SHA256 payload"
-( cd "$BUILD_DIR/payload" && sha256sum -c mikopbx.tar.zst.sha256 ) || \
-    fail "контрольная сумма mikopbx.tar.zst не соответствует манифесту"
+( cd "$BUILD_DIR/payload" && sha256sum -c "$MIKOPBX_PAYLOAD.sha256" ) || \
+    fail "контрольная сумма $MIKOPBX_PAYLOAD не соответствует манифесту"
 
 log "=== сборка nida-tui (Cursive) ==="
 bash "$PROJECT_ROOT/scripts/build-tui.sh" 2>&1 | tee "$LOG_DIR/build-tui.log" || \

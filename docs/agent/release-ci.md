@@ -51,9 +51,13 @@
 
 ## Бамп и changelog
 
-До тега обновить версию во всех местах: `config/build.yaml`,
-`config/release-manifest.yaml`, `rootfs/etc-os-release`, имена ISO,
-README, `docs/testing.md`.
+До тега обновить `distro.version` в `config/build.yaml`. Это единственное
+место с версией: имя ISO, `/etc/os-release`, motd и `release-manifest.yaml`
+сборка формирует сама (`scripts/versions-common.sh`).
+
+Смена MikoPBX: `mikopbx.image` и `mikopbx.digest` в том же файле, затем
+`scripts/pull-mikopbx.sh`. Копии тега в коде ловит
+`tests/unit/test-single-version.sh`. Спека: `docs/specs/mikopbx-pin.md`.
 
 Секция `## X.Y.Z` в `CHANGELOG.md` — **до** тега (часть исходников
 коммита тега). Без секции workflow опубликует автогенерацию + WARN.

@@ -74,6 +74,23 @@ print("" if cur is None else cur)
 PYEOF
 }
 
+# Обязательное поле манифеста ISO. Вызывать в присваивании верхнего уровня:
+# die внутри $(...) завершит только подоболочку.
+manifest_require() {
+    local val
+    val="$(yaml_get "$PAYLOAD/release-manifest.yaml" "$1" "")"
+    [ -n "$val" ] || die "$(nida_msg die.manifest "key=$1")"
+    printf '%s\n' "$val"
+}
+
+# Тег MikoPBX из mikopbx.image манифеста. Попадает в имя файла и команду chroot.
+manifest_mikopbx_tag() {
+    local image
+    image="$(manifest_require mikopbx.image)" || exit 1
+    [[ "$image" =~ :([0-9][A-Za-z0-9._-]*)$ ]] || die "$(nida_msg die.manifest "key=mikopbx.image")"
+    printf '%s\n' "${BASH_REMATCH[1]}"
+}
+
 human_gb() {
     awk -v bytes="$1" 'BEGIN { printf "%.1f", bytes/1024/1024/1024 }'
 }

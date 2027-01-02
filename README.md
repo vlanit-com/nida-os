@@ -173,9 +173,14 @@ Alpine: группа `wheel` и `/etc/sudoers.d/wheel`.
 с пробелами). Файл quadlet: 0600.
 
 **Пин образа АТС (Debian).** Ожидаемый образ хранится в
-`/etc/nida/mikopbx-image-pin`: при сборке берётся из `config/build.yaml`,
-`nida-update` заменяет его новым. Проверка: `nida-doctor`
+`/etc/nida/mikopbx-image-pin`: при сборке вычисляется из `mikopbx.image`
+(`config/build.yaml`) и подставляется в `Image=` quadlet. Его читает
+`nida-firstboot`, `nida-update` заменяет новым. Проверка: `nida-doctor`
 (`mikopbx-image-pin`). Спека: `docs/specs/mikopbx-pin.md`.
+
+**Версия ОС.** `distro.version` из `config/build.yaml` сборка записывает в
+`/etc/os-release` (`VERSION_ID`) и `/etc/motd`. Проверка: тест-агент
+`build-versions-rendered`.
 
 **DNS контейнера АТС (issue #94).** Что: серверы имён АТС берутся из
 `network.dns` мастера (дефолт `9.9.9.9`), невалидный/инъекционный ввод
@@ -302,7 +307,7 @@ bash scripts/sign-release.sh   # dist/*.iso.sha256 -> .asc
 # с подписанными контрольными суммами (идея #11, см. ниже «Правило релизов»)
 
 # запись на USB (требует root, ДЕСТРУКТИВНО)
-sudo bash scripts/write-usb.sh dist/Nida-OS-1.4.13-amd64.iso /dev/sdX
+sudo bash scripts/write-usb.sh dist/Nida-OS-X.Y.Z-amd64.iso /dev/sdX
 # другие способы (dd, GNOME Disks, KDE ISO Image Writer, Rufus, balenaEtcher,
 # macOS dd, Ventoy) — docs/installation.md, раздел «Создание загрузочной флэшки»
 
@@ -314,8 +319,8 @@ make clean-old      # после проверки: ISO прошлых верси
 
 | Путь | Назначение |
 |---|---|
-| `dist/Nida-OS-1.4.13-amd64.iso` | итоговый загрузочный ISO (UEFI) |
-| `dist/Nida-OS-1.4.13-amd64.iso.sha256` | контрольная сумма |
+| `dist/Nida-OS-X.Y.Z-amd64.iso` | итоговый загрузочный ISO (UEFI) |
+| `dist/Nida-OS-X.Y.Z-amd64.iso.sha256` | контрольная сумма |
 | `build/payload/mikopbx-*.tar.zst` | экспортированный образ MikoPBX (+sha256) |
 | `build/payload/golden.tar.zst` | Golden Image устанавливаемой системы |
 | `build/logs/` | журналы шагов сборки |
@@ -339,7 +344,8 @@ make clean-old      # после проверки: ISO прошлых верси
 
 1. На pull request и push в `master` CI `pr-check` гоняет `make unit`.
    Merge — после зелёного `pr-check`. ISO на PR не собирается.
-2. Тег и файлы релиза после публикации не меняются.
+2. Тег и файлы релиза после публикации не меняются. Версия релиза
+   задаётся только в `config/build.yaml` (`distro.version`).
 3. Каждый релиз собирает CI из запушенных исходников: `git tag vX.Y.Z &&
    git push origin vX.Y.Z` запускает `build-iso` (Debian ISO, `--verify-tag`)
    и отдельно `build-iso-alpine` (Alpine ISO догружается в тот же релиз,
