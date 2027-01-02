@@ -213,7 +213,7 @@ Alpine: группа `wheel` и `/etc/sudoers.d/wheel`.
 запятую). Контейнер создаётся с теми же строками `DNS=<ip>` в `[Container]`
 quadlet (Debian) или `--dns=` в `podman run` OpenRC `mikopbx` (Alpine).
 Дополнительно загрузочный `nida-atc-password-heal.sh` (после проверки/лечения
-пароля и синхронизации TZ; таймаут unit `TimeoutStartSec=900`) идемпотентно
+пароля и синхронизации TZ; причину неудачного входа пишет в журнал без секретов; таймаут unit `TimeoutStartSec=900`) идемпотентно
 записывает этот же список в `LanInterfaces.primarydns`/`secondarydns`
 MikoPBX через REST v3 — иначе
 MikoPBX при каждом старте пересоздаёт `/etc/resolv.conf` со встроенным

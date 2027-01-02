@@ -58,7 +58,7 @@ ISO прошлых версий. Текущая и проверенная вер
 (`rootfs/nida-test-agent.sh`, активен только при `NIDA_TEST=1` в cmdline)
 выполняет 16 проверок на устройстве и публикует `NIDA_TEST: PASS/FAIL …`,
 `NIDA_TEST_PASS` / `NIDA_TEST_FAIL` на ttyS0. Перед `nida-doctor` агент до
-120 с ждёт завершения `nida-atc-password-heal` и DNS в контейнере. Если
+900 с ждёт завершения `nida-atc-password-heal` и затем до 120 с DNS в контейнере. Если
 doctor нашёл FAIL, агент пишет каждую упавшую проверку в
 `/var/log/nida-test-agent.log` и на serial строкой
 `NIDA_TEST: DIAG nida-doctor: FAIL <id> …`. После успешных проверок

@@ -153,10 +153,18 @@ for o in 0 1; do
     t="$(cat "$TMP/doctor.calls")"
     [ "$t" -ge 20 ] && [ "$t" -le 30 ] && ok "openrc=$o: doctor ждёт atc-dns-configured" \
         || bad "openrc=$o: dns с 20 с, doctor в $t"
+    BAD_RC=0 run_doctor "$o" 600 0 >/dev/null
+    t="$(cat "$TMP/doctor.calls")"
+    [ "$t" -ge 600 ] && [ "$t" -le 610 ] && ok "openrc=$o: doctor ждёт долгого восстановления пароля" \
+        || bad "openrc=$o: heal до 600 с, doctor в $t"
     BAD_RC=0 run_doctor "$o" 100000 100000 >/dev/null
     t="$(cat "$TMP/doctor.calls")"
-    [ "$t" -ge 60 ] && [ "$t" -le 180 ] && ok "openrc=$o: ожидание ограничено (${t} с)" \
-        || bad "openrc=$o: предел ожидания $t"
+    [ "$t" -ge 900 ] && [ "$t" -le 960 ] && ok "openrc=$o: ожидание heal ограничено (${t} с)" \
+        || bad "openrc=$o: предел ожидания heal $t"
+    BAD_RC=0 run_doctor "$o" 0 100000 >/dev/null
+    t="$(cat "$TMP/doctor.calls")"
+    [ "$t" -ge 60 ] && [ "$t" -le 180 ] && ok "openrc=$o: ожидание DNS ограничено (${t} с)" \
+        || bad "openrc=$o: предел ожидания DNS $t"
     BAD_RC=0 DNS_RC=2 run_doctor "$o" 0 0 >/dev/null
     [ "$(cat "$TMP/doctor.calls")" = 0 ] && ok "openrc=$o: SKIP dns не задерживает doctor" \
         || bad "openrc=$o: лишнее ожидание при SKIP"
