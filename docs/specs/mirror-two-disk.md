@@ -101,7 +101,7 @@ LV (оба — `raid1`, по легу на каждый PV):
 - `installer/lib/deploy.sh` — ESP-B, mkfs.btrfs на LV, fstab (UUID без
   изменений логики), LVM-активация в initramfs, GRUB на оба ESP.
 - `rootfs/` — drop-in lvm2/initramfs-конфигурация для degraded-активации;
-  doctor-проверка `lvs` (тип raid1, состояние легов) в `lib-checks.sh`.
+  doctor-проверка `lvs` (тип raid1, состояние легов) в `rust/nida-doctor/src/checks.rs`.
 - Golden Image: добавить `lvm2` (+ dm-raid модуль ядра в initramfs).
 - `scripts/test-qemu.sh` — сценарий `mirror` (см. «Проверка»).
 - Тест-агент (`rootfs/nida-test-agent.sh`): проверки зеркала

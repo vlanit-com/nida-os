@@ -11,6 +11,8 @@ CLI `nida-doctor` на консоли с FB неудобен. Установщи
 - `doctor/gui/server.py` + `launch-gui.sh` → `/opt/nida/doctor/`
 - Данные: `nida-doctor --json` (поля `desc`, `hint`; статусы OK/FAIL/WARN/SKIP)
 - Запуск: `nida-doctor --gui` / `nida-doctor-gui`
+- Debian: JSON и поиск OTA-пакетов даёт бинарник `rust/nida-doctor`
+  (`docs/specs/rust-nida-doctor.md`)
 - Golden: пакеты `netsurf-fb` `netsurf-common`
 - Без `/dev/fb0` → exit 2 + подсказка CLI (`NIDA_FB_SURFACE=sdl` для стенда)
 - GUI: экран progress (meta-refresh), фильтр `?fail=1` (FAIL+WARN)

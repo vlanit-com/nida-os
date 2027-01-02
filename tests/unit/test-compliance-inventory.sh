@@ -22,6 +22,9 @@ from pathlib import Path
 rows=json.loads(Path("$TMP/out1/inventory.json").read_text())["components"]
 fo=[r for r in rows if r["name"]=="foo"]
 assert fo and fo[0]["license"]=="MIT", fo
+doctor=[r for r in rows if r["name"]=="nida-doctor"][0]
+assert doctor["where"]=="nida-doctor" and doctor["license"]=="Apache-2.0", doctor
+assert any(r["name"]=="serde_json" and r["where"]=="nida-doctor" for r in rows)
 print("deb license ok")
 PY
 
@@ -63,6 +66,7 @@ assert musl["license"]=="MIT"
 assert musl["source"]=="deadbeef"
 probe=[r for r in rows if r["name"]=="nida-probe"][0]
 assert probe["where"]=="nida-probe" and probe["license"]=="Apache-2.0", probe
+assert not any(r["where"]=="nida-doctor" for r in rows)
 print("apk ok")
 PY
 

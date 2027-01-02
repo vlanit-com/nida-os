@@ -99,9 +99,9 @@ git-ветку или одноразовый статус задачи.
 - Галереи UI: installer `docs/gui-installer.md` + `shots/`; doctor
   `docs/doctor-gui.md` + `shots/`; OTA `docs/update-gui.md` + `shots/`;
   установка `docs/installation.md`.
-- Doctor: CLI `rootfs/nida-doctor` + GUI `doctor/gui/`
-  (`nida-doctor --gui`); проверки в `rootfs/lib-checks.sh`,
-  en-строки в `rootfs/lib-checks-en.sh` (язык из `/etc/nida/lang`);
+- Doctor: CLI, проверки и строки RU/EN в `rust/nida-doctor` + GUI
+  `doctor/gui/` (`nida-doctor --gui`); `rootfs/lib-checks.sh` — адаптер,
+  Bash-версия для Alpine в `rootfs/alpine/` (язык из `/etc/nida/lang`);
   pending NTP / apt-security → WARN (не FAIL); кнопка OTA →
   `nida-update --gui`, иначе CLI на консоли; OTA GUI `update/gui/`
   (токены `#0a0a0a` / `#6D9B0A`, как у doctor).

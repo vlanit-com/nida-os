@@ -33,8 +33,8 @@ grep -q 'opt/nida/bin/nida-probe' "$ROOT/scripts/10-golden-rootfs.sh" \
 
 grep -q 'installer/bin/nida-probe' "$ROOT/scripts/20-live-rootfs.sh" \
   && grep -q 'installer/bin/nida-probe' "$ROOT/scripts/alpine/20-live-rootfs.sh" \
-  && grep -q 'build-probe.sh' "$ROOT/scripts/build.sh" \
-  && grep -q 'build-probe.sh" musl' "$ROOT/scripts/alpine/build.sh" \
+  && grep -q 'build-rust.sh' "$ROOT/scripts/build.sh" \
+  && grep -q 'build-rust.sh" musl' "$ROOT/scripts/alpine/build.sh" \
   && ok "nida-probe собирается и ставится в live" \
   || bad "сборка nida-probe не подключена"
 

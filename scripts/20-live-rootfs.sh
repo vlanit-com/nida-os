@@ -101,7 +101,7 @@ if [ -x "$PROJECT_ROOT/onboard/bin/nida-onboard" ]; then
     ln -sfn /opt/nida/nida-onboard "$ROOTFS/usr/local/sbin/nida-onboard"
 fi
 [ -x "$PROJECT_ROOT/installer/bin/nida-probe" ] || {
-    echo "ОШИБКА: нет installer/bin/nida-probe — сначала scripts/build-probe.sh" >&2
+    echo "ОШИБКА: нет installer/bin/nida-probe — сначала scripts/build-rust.sh" >&2
     exit 1
 }
 cp -a "$PROJECT_ROOT/installer/." "$ROOTFS/opt/nida/installer/"

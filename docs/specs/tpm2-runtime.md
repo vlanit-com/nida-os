@@ -17,7 +17,7 @@
 | Нет TPM / TPM 1.2 | `usable=false`, установка не стоп | тот же файл | экран оборудования и сводка confirm, Далее при UEFI |
 | Debian пакеты | `tpm2-tools`, `tpm-udev` | golden и live | `tpm2_getcap` |
 | Alpine пакеты | `tpm2-tools`, `tpm2-tss-tcti-device` | golden (live копирует) | `tpm2_getcap` |
-| Doctor / агент | `tpm2-tools` FAIL без бинаря; `tpm-status` нет TPM не FAIL; TPM 2.0 с `usable=false` даёт WARN | `/opt/nida/lib/checks.sh` | `nida-doctor` |
+| Doctor / агент | `tpm2-tools` FAIL без бинаря; `tpm-status` нет TPM не FAIL; TPM 2.0 с `usable=false` даёт WARN | `/usr/local/sbin/nida-doctor` | `nida-doctor` |
 
 Логика зонда — `rust/nida-probe/src/tpm.rs`. `hardware.sh` только вызывает
 бинарник (`docs/specs/rust-nida-probe.md`).

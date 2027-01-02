@@ -164,7 +164,7 @@ Debian шрифт консоли `CyrSlav-DejaVu30x16`. Alpine: `UniCyr_8x16.psf
 `tpm-status`). Спека: `docs/specs/tpm2-runtime.md`.
 
 **Зонд оборудования.** `nida-probe` написан на Rust (`rust/nida-probe`,
-сборка `scripts/build-probe.sh`). В live он лежит в
+сборка `scripts/build-rust.sh`). В live он лежит в
 `/opt/nida/installer/bin/nida-probe`, на системе в `/opt/nida/bin/nida-probe`;
 `/opt/nida/lib/hardware.sh` вызывает его. Проверка: тест-агент `nida-probe`.
 Для `make unit` нужны `rustfmt` и `clippy`. Спека: `docs/specs/rust-nida-probe.md`.
@@ -267,9 +267,12 @@ nida-doctor --gui        # HTML + framebuffer на консоли (#56)
 # или: nida-doctor-gui
 ```
 
-Проверки: `/opt/nida/lib/checks.sh` (общий с тест-агентом). Язык `desc`/`hint`
-и итога: `/etc/nida/lang` (`en` → English, `ru` → Русский), переопределение —
-`NIDA_DOCTOR_LANG=en|ru`. Английский каталог — `/opt/nida/lib/checks-en.sh`.
+На Debian `/usr/local/sbin/nida-doctor` — бинарник на Rust
+(`rust/nida-doctor`, сборка `scripts/build-rust.sh`). Тест-агент вызывает
+те же проверки через адаптер `/opt/nida/lib/checks.sh`. Проверка:
+тест-агент `nida-doctor-rust`. Спека: `docs/specs/rust-nida-doctor.md`.
+Язык `desc`/`hint` и итога: `/etc/nida/lang` (`en` → English,
+`ru` → Русский), переопределение — `NIDA_DOCTOR_LANG=en|ru`.
 Спека языка и SIGPIPE-фикса: `docs/specs/field-wizard-network-96.md`.
 Руководство + скрины: [`docs/doctor-gui.md`](docs/doctor-gui.md),  
 OTA GUI: [`docs/update-gui.md`](docs/update-gui.md),  

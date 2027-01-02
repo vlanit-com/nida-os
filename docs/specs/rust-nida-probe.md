@@ -19,10 +19,10 @@
 | Строки на системе | без `lib/lang.sh` — английские запасные строки | `/etc/nida/tpm.json` | `cat /etc/nida/tpm.json` |
 | Переопределения | `NIDA_TPM_*`, `ISO_MOUNT`, `PAYLOAD`, `WARN_DISK_GB` | — | `tests/unit/test-probe-parity.sh` |
 
-Исходники: `rust/nida-probe`. Сборка: `scripts/build-probe.sh` (glibc,
-`installer/bin/nida-probe`) и `scripts/build-probe.sh musl` (Alpine,
+Исходники: `rust/nida-probe`. Сборка: `scripts/build-rust.sh` (glibc,
+`installer/bin/nida-probe`) и `scripts/build-rust.sh musl` (Alpine,
 `rust/bin/nida-probe-musl`). Бинарники в git не хранятся. Unit-тесты
-собирают debug-версию через `scripts/build-probe.sh dev`.
+собирают debug-версию через `scripts/build-rust.sh dev`.
 
 `nida-probe lib <функция>` — внутренний вход обёрток.
 

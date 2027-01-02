@@ -13,7 +13,7 @@
 
 ## 3. Сборка и CI
 
-- [x] 3.1 `scripts/build-probe.sh`, подключение к сборке Debian и Alpine
+- [x] 3.1 `scripts/build-rust.sh`, подключение к сборке Debian и Alpine
 - [x] 3.2 Установка бинарника в live и golden обоих треков
 - [x] 3.3 fmt, clippy, `cargo test` в `scripts/run-unit.sh` и `pr-check`
 - [x] 3.4 `rust/Cargo.lock` в проверке лицензий

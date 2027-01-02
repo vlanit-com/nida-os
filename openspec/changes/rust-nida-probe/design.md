@@ -8,8 +8,8 @@
 ## Decisions
 
 1. **Отдельная сборка под каждый трек.** Debian: glibc через
-   `scripts/build-probe.sh`. Alpine: static musl через
-   `scripts/build-probe.sh musl` в `rust/bin/nida-probe-musl`.
+   `scripts/build-rust.sh`. Alpine: static musl через
+   `scripts/build-rust.sh musl` в `rust/bin/nida-probe-musl`.
    `scripts/build.sh` работает внутри `nida-build`, где есть только
    apt-сборка rustc без цели musl и нет docker. Раздельные файлы не дают
    glibc-бинарнику попасть в Alpine ISO.

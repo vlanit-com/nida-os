@@ -37,6 +37,8 @@ inv = {
     {"kind":"crate","name":"base64","version":"0.22.1","license":"MIT OR Apache-2.0",
      "where":"nida-probe"},
     {"kind":"crate","name":"itoa","version":"1.0.0","license":"MIT","where":"nida-probe"},
+    {"kind":"crate","name":"memchr","version":"2.0.0","license":"MIT","where":"nida-doctor"},
+    {"kind":"crate","name":"memchr","version":"2.0.0","license":"MIT","where":"nida-probe"},
     {"kind":"crate","name":"cc","version":"1.0.0","license":"MIT OR Apache-2.0",
      "where":"nida-tui"},
     {"kind":"t2","name":"nginx","version":"1.31.11","license":"","where":"debian-mikopbx",
@@ -91,6 +93,7 @@ assert rust[0].split("\t")[:4] == ["crate", "version", "program", "licence"]
 crates = {line.split("\t")[0]: line.split("\t") for line in rust[1:]}
 assert crates["base64"][2] == "nida-onboard+nida-probe"
 assert crates["itoa"][2] == "nida-probe"
+assert crates["memchr"][2] == "nida-probe+nida-doctor"
 assert crates["cc"][2] == "installer"
 assert "nginx" not in (kit / "PACKAGES.tsv").read_text()
 assert not (kit / "nginx").exists()

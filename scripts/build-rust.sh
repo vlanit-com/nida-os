@@ -1,23 +1,32 @@
 #!/usr/bin/env bash
-# scripts/build-probe.sh — сборка nida-probe (rust/nida-probe).
-#   (без аргумента) glibc → installer/bin/nida-probe: docker nida-rust:1.85
-#                   или NIDA_RUST_IMAGE, иначе host cargo (внутри nida-build).
-#   musl            static musl → rust/bin/nida-probe-musl (Alpine-трек).
+# scripts/build-rust.sh — сборка workspace rust/.
+#   (без аргумента) glibc → installer/bin/nida-probe, rust/bin/nida-doctor:
+#                   docker nida-rust:1.85 или NIDA_RUST_IMAGE,
+#                   иначе host cargo (внутри nida-build).
+#   musl            static musl → rust/bin/nida-probe-musl (Alpine-трек,
+#                   только nida-probe).
 #   dev             debug-сборка host cargo для unit-тестов.
 set -Eeuo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WS="$PROJECT_ROOT/rust"
-OUT="$PROJECT_ROOT/installer/bin/nida-probe"
 LOCAL_IMAGE="${NIDA_RUST_LOCAL_IMAGE:-nida-rust:1.85}"
 RUST_IMAGE="${NIDA_RUST_IMAGE:-rust:1.85-bookworm}"
 BUILD='cargo test --locked && cargo build --locked --release'
 
-die() { echo "[probe] $*" >&2; exit 1; }
+die() { echo "[rust] $*" >&2; exit 1; }
 have_docker() { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }
 put() {
     install -D -m 0755 "$1" "$2"
-    echo "[probe] → $2 ($(du -h "$2" | awk '{print $1}'))"
+    echo "[rust] → $2 ($(du -h "$2" | awk '{print $1}'))"
+}
+# install_all <каталог сборки> [quiet]
+install_all() {
+    local pair src dst
+    for pair in nida-probe:installer/bin/nida-probe nida-doctor:rust/bin/nida-doctor; do
+        src="$1/${pair%%:*}" dst="$PROJECT_ROOT/${pair#*:}"
+        if [ -n "${2:-}" ]; then install -D -m 0755 "$src" "$dst"; else put "$src" "$dst"; fi
+    done
 }
 # Отдельный target для docker: root-файлы не мешают host cargo.
 in_docker() {
@@ -30,15 +39,15 @@ in_docker() {
 mkdir -p "$WS/target"
 case "${1:-}" in
 dev)
-    command -v cargo >/dev/null 2>&1 || die "нет cargo: unit-тестам нужен nida-probe"
+    command -v cargo >/dev/null 2>&1 || die "нет cargo: unit-тестам нужны бинари rust/"
     ( cd "$WS" && CARGO_TARGET_DIR="$WS/target" cargo build --locked --quiet ) \
-        || die "nida-probe не собран"
-    install -D -m 0755 "$WS/target/debug/nida-probe" "$OUT"
+        || die "rust/ не собран"
+    install_all "$WS/target/debug" quiet
     ;;
 musl)
     have_docker || die "для musl нужен docker"
     t=x86_64-unknown-linux-musl
-    in_docker "$RUST_IMAGE" musl "rustup target add $t && $BUILD --target $t"
+    in_docker "$RUST_IMAGE" musl "rustup target add $t && cargo test --locked -p nida-probe && cargo build --locked --release -p nida-probe --target $t"
     put "$WS/target/musl/$t/release/nida-probe" "$WS/bin/nida-probe-musl"
     ;;
 "")
@@ -47,20 +56,20 @@ musl)
             || docker build -f "$PROJECT_ROOT/scripts/Dockerfile.rust" -t "$LOCAL_IMAGE" "$PROJECT_ROOT" \
             || true
         for image in "$LOCAL_IMAGE" "$RUST_IMAGE"; do
-            echo "[probe] docker $image"
+            echo "[rust] docker $image"
             if in_docker "$image" docker "$BUILD"; then
-                put "$WS/target/docker/release/nida-probe" "$OUT"
+                install_all "$WS/target/docker/release"
                 exit 0
             fi
         done
-        echo "[probe] docker build failed — пробую host cargo" >&2
+        echo "[rust] docker build failed — пробую host cargo" >&2
     fi
     command -v cargo >/dev/null 2>&1 || die "нет docker/cargo"
-    echo "[probe] host cargo"
+    echo "[rust] host cargo"
     ( cd "$WS" && CARGO_TARGET_DIR="$WS/target" sh -c "$BUILD" )
-    put "$WS/target/release/nida-probe" "$OUT"
+    install_all "$WS/target/release"
     ;;
 *)
-    die "usage: build-probe.sh [musl|dev]"
+    die "usage: build-rust.sh [musl|dev]"
     ;;
 esac
