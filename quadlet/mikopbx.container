@@ -7,7 +7,7 @@ After=network-online.target nida-atc-secret.service
 Wants=network-online.target
 
 [Container]
-Image=localhost/nida/mikopbx:2026.12.32-amd64
+Image=@MIKOPBX_IMAGE@
 ContainerName=mikopbx
 HostName=mikopbx
 Network=host

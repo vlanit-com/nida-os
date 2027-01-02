@@ -137,7 +137,8 @@ IP, URL веб-админки, опционально сген. пароль / W
 - `installer/screens.yaml` — реестр экранов (порядок / enabled)
 - `installer/i18n/{en,ru}.json` — строки мастера
 - `installer/branding/<profile>/` — branding.yaml, theme.css, logo
-- `installer/gui/` — HTTP, templates, static
+- `installer/gui/` — запуск, templates, static
+- `installer/bin/nida-gui` — HTTP-сервер (`rust/nida-gui`, `scripts/build-rust.sh`)
 - `installer/bin/nida-probe` — JSON для UI
 - `installer/lib/{config-json,install-run,ui-select,lang}.sh`
 - `installer/tui-cursive/` — Cursive; сборка `scripts/build-tui.sh`

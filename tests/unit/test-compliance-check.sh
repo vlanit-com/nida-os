@@ -245,6 +245,19 @@ PY
 python3 "$ROOT/scripts/compliance/pr_scan.py" | tee "$TMP/pr-scan.log"
 grep -q '^duration_ms=' "$TMP/pr-scan.log"
 
+# rust/Cargo.lock входит в проверку лицензий
+for f in scripts/compliance scripts/slim-rootfs.sh config/build.yaml compliance \
+         onboard/Cargo.lock installer/tui-cursive/Cargo.lock rust/Cargo.lock; do
+    mkdir -p "$TMP/scan/$(dirname "$f")"
+    cp -R "$ROOT/$f" "$TMP/scan/$f"
+done
+python3 "$TMP/scan/scripts/compliance/pr_scan.py" >/dev/null
+printf '\n[[package]]\nname = "unlicensed-crate"\nversion = "0.0.1"\n' >> "$TMP/scan/rust/Cargo.lock"
+if python3 "$TMP/scan/scripts/compliance/pr_scan.py" > "$TMP/scan.log"; then
+    echo "FAIL: pr_scan не видит rust/Cargo.lock"; exit 1
+fi
+grep -q 'unlicensed-crate@0.0.1' "$TMP/scan.log"
+
 # CI verify follows policy.enforce: report keeps going after BLOCK
 python3 - <<PY
 import json
@@ -269,6 +282,7 @@ from pathlib import Path
 import os
 root = os.environ["ROOT"]
 text = Path(root, ".github/workflows/build-iso-alpine.yml").read_text()
+assert "\n  push:" not in text, "Alpine track is frozen"
 assert 'TAG="${GITHUB_REF_NAME}"' in text
 assert 'VER="${TAG#v}"' in text
 print("alpine tag publish sets VER from TAG")

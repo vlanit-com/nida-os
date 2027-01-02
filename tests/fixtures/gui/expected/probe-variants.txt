@@ -1,0 +1,588 @@
+### POST / screen=hardware&action=back
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Language / Язык</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Language / Язык</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="lang">
+<div class="card">
+<p>Выберите язык установки и первичной настройки.</p>
+<p class="muted">English is the default. Choose Русский if you need it.</p>
+<div class="lang-choice">
+<label class="choice"><input type="radio" name="lang" value="en"> English</label>
+<label class="choice"><input type="radio" name="lang" value="ru" checked> Русский</label>
+</div>
+</div>
+<div class="actions">
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=lang&lang=ru
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 2. Проверка оборудования</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 2. Проверка оборудования</h1>
+
+<div class="card">
+<p>Процессор: Test &lt;CPU&gt; &amp; Co (4 ядер)</p>
+<p>ОЗУ: 8192 МБ</p>
+<p>Интерфейсы: eth0 eth1</p>
+<p>Режим загрузки: UEFI</p>
+<p>TPM 2.0: использовать нельзя (TPM 2.0 не ответил на tpm2_getcap)</p>
+<p class='warn'>ПРЕДУПРЕЖДЕНИЯ: Low &lt;RAM&gt;</p>
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="hardware">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=portal
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 8. Подтверждение</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 8. Подтверждение</h1>
+
+<div class="card">
+<pre style="white-space:pre-wrap;font-family:inherit">Язык: Русский
+TPM 2.0: использовать нельзя (TPM 2.0 не ответил на tpm2_getcap)
+Целевой диск: 
+
+Сеть: dhcp ()
+IP-адрес, шлюз и DNS: назначаются автоматически (DHCP)
+Hostname: nida-pbx
+Часовой пояс: Asia/Dubai
+Админ: nida
+SSH: yes
+Имя АТС: Nida-OS
+WireGuard: выкл
+Портал: пропущено
+
+ВСЕ ДАННЫЕ НА УКАЗАННЫХ ДИСКАХ БУДУТ УДАЛЕНЫ.</pre>
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="confirm">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Начать установку</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=hardware&action=back
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Language / Язык</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Language / Язык</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="lang">
+<div class="card">
+<p>Выберите язык установки и первичной настройки.</p>
+<p class="muted">English is the default. Choose Русский if you need it.</p>
+<div class="lang-choice">
+<label class="choice"><input type="radio" name="lang" value="en"> English</label>
+<label class="choice"><input type="radio" name="lang" value="ru" checked> Русский</label>
+</div>
+</div>
+<div class="actions">
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=lang&lang=ru
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 2. Проверка оборудования</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 2. Проверка оборудования</h1>
+
+<div class="card">
+<p>Процессор: Test &lt;CPU&gt; &amp; Co (4 ядер)</p>
+<p>ОЗУ: 8192 МБ</p>
+<p>Интерфейсы: eth0 eth1</p>
+<p>Режим загрузки: UEFI</p>
+<p>TPM 2.0: использовать нельзя (custom reason)</p>
+
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="hardware">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=portal
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 8. Подтверждение</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 8. Подтверждение</h1>
+
+<div class="card">
+<pre style="white-space:pre-wrap;font-family:inherit">Язык: Русский
+TPM 2.0: использовать нельзя (custom reason)
+Целевой диск: 
+
+Сеть: dhcp ()
+IP-адрес, шлюз и DNS: назначаются автоматически (DHCP)
+Hostname: nida-pbx
+Часовой пояс: Asia/Dubai
+Админ: nida
+SSH: yes
+Имя АТС: Nida-OS
+WireGuard: выкл
+Портал: пропущено
+
+ВСЕ ДАННЫЕ НА УКАЗАННЫХ ДИСКАХ БУДУТ УДАЛЕНЫ.</pre>
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="confirm">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Начать установку</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=hardware&action=back
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Language / Язык</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Language / Язык</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="lang">
+<div class="card">
+<p>Выберите язык установки и первичной настройки.</p>
+<p class="muted">English is the default. Choose Русский if you need it.</p>
+<div class="lang-choice">
+<label class="choice"><input type="radio" name="lang" value="en"> English</label>
+<label class="choice"><input type="radio" name="lang" value="ru" checked> Русский</label>
+</div>
+</div>
+<div class="actions">
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=lang&lang=ru
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 2. Проверка оборудования</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 2. Проверка оборудования</h1>
+
+<div class="card">
+<p>Процессор: Test &lt;CPU&gt; &amp; Co (4 ядер)</p>
+<p>ОЗУ: 8192 МБ</p>
+<p>Интерфейсы: eth0 eth1</p>
+<p>Режим загрузки: UEFI</p>
+<p>TPM 2.0: использовать нельзя (TPM не обнаружен)</p>
+
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="hardware">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=portal
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 8. Подтверждение</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 8. Подтверждение</h1>
+
+<div class="card">
+<pre style="white-space:pre-wrap;font-family:inherit">Язык: Русский
+TPM 2.0: использовать нельзя (TPM не обнаружен)
+Целевой диск: 
+
+Сеть: dhcp ()
+IP-адрес, шлюз и DNS: назначаются автоматически (DHCP)
+Hostname: nida-pbx
+Часовой пояс: Asia/Dubai
+Админ: nida
+SSH: yes
+Имя АТС: Nida-OS
+WireGuard: выкл
+Портал: пропущено
+
+ВСЕ ДАННЫЕ НА УКАЗАННЫХ ДИСКАХ БУДУТ УДАЛЕНЫ.</pre>
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="confirm">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Начать установку</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=hardware&action=back
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Language / Язык</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Language / Язык</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="lang">
+<div class="card">
+<p>Выберите язык установки и первичной настройки.</p>
+<p class="muted">English is the default. Choose Русский if you need it.</p>
+<div class="lang-choice">
+<label class="choice"><input type="radio" name="lang" value="en"> English</label>
+<label class="choice"><input type="radio" name="lang" value="ru" checked> Русский</label>
+</div>
+</div>
+<div class="actions">
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=lang&lang=ru
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 2. Проверка оборудования</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 2. Проверка оборудования</h1>
+
+<div class="card">
+<p>Процессор: None (None ядер)</p>
+<p>ОЗУ: None МБ</p>
+<p>Интерфейсы: </p>
+<p>Режим загрузки: BIOS</p>
+<p>TPM 2.0: использовать нельзя (TPM не обнаружен)</p>
+
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="hardware">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=portal
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 8. Подтверждение</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 8. Подтверждение</h1>
+
+<div class="card">
+<pre style="white-space:pre-wrap;font-family:inherit">Язык: Русский
+TPM 2.0: нет (установку не останавливает)
+Целевой диск: 
+
+Сеть: dhcp ()
+IP-адрес, шлюз и DNS: назначаются автоматически (DHCP)
+Hostname: nida-pbx
+Часовой пояс: Asia/Dubai
+Админ: nida
+SSH: yes
+Имя АТС: Nida-OS
+WireGuard: выкл
+Портал: пропущено
+
+ВСЕ ДАННЫЕ НА УКАЗАННЫХ ДИСКАХ БУДУТ УДАЛЕНЫ.</pre>
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="confirm">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Начать установку</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=hardware
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 3. Выбор диска</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 3. Выбор диска</h1>
+
+<img class="disk-scheme" src="/static/disk-scheme.png" alt="схема диска">
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="disk">
+<table class="form">
+<tr><td class="lbl">Целевой диск</td><td class="ctl"><select name="disk"><option value="">нет дисков</option></select></td></tr>
+<tr><td class="lbl">Режим</td><td class="ctl"><select name="mirror_mode">
+<option value="single" selected>Один диск</option>
+<option value="raid1">Зеркало RAID1</option>
+</select></td></tr>
+<tr><td class="lbl">Второй диск</td><td class="ctl"><select name="mirror_disk"><option value="">- нет -</option></select></td></tr>
+</table>
+<p class="muted">Будут стёрты выбранный диск и, в режиме зеркала, второй диск.</p>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=boot lang=ru mirror=no boot=BIOS
+### POST / screen=disk
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 4. Настройка сети</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 4. Настройка сети</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="network">
+<table class="form">
+<tr><td class="lbl">Интерфейс</td><td class="ctl"><select name="iface"></select></td></tr>
+<tr><td class="lbl">Режим</td><td class="ctl"><select name="net_mode">
+<option value="dhcp" selected>DHCP</option>
+<option value="static">Статический IPv4</option>
+</select></td></tr>
+<tr><td class="lbl">Адрес (CIDR)</td><td class="ctl"><input type="text" name="net_addr" value=""></td></tr>
+<tr><td class="lbl">Шлюз</td><td class="ctl"><input type="text" name="net_gw" value=""></td></tr>
+<tr><td class="lbl">DNS</td><td class="ctl"><input type="text" name="net_dns" value="9.9.9.9"></td></tr>
+</table>
+<p class="muted">Пример static: 192.168.1.10/24 (маска обязательна), шлюз 192.168.1.1, DNS 9.9.9.9</p>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=disk lang=ru mirror=no boot=
+### POST / screen=hardware
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 3. Выбор диска</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 3. Выбор диска</h1>
+
+<img class="disk-scheme" src="/static/disk-scheme.png" alt="схема диска">
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="disk">
+<table class="form">
+<tr><td class="lbl">Целевой диск</td><td class="ctl"><select name="disk"><option value="/dev/sda">/dev/sda  50.0 GiB  Disk &quot;A&quot;  [sata]</option></select></td></tr>
+<tr><td class="lbl">Режим</td><td class="ctl"><select name="mirror_mode">
+<option value="single" selected>Один диск</option>
+<option value="raid1">Зеркало RAID1</option>
+</select></td></tr>
+<tr><td class="lbl">Второй диск</td><td class="ctl"><select name="mirror_disk"><option value="">- нет -</option><option value="/dev/sda">/dev/sda (50.0 GiB)</option></select></td></tr>
+</table>
+<p class="muted">Будут стёрты выбранный диск и, в режиме зеркала, второй диск.</p>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Назад</button>
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=boot lang=ru mirror=no boot=BIOS
+--- lang
+ru
+
+running

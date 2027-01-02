@@ -2,44 +2,13 @@
 # Вызывается после collect (dialog / HTML / Cursive / autoinstall).
 # Требует: TARGET_DISK, NET_*, SYS_*, ADMIN_*, PBX_*, WG_* (опц.), AUTOMODE.
 
+# shellcheck disable=SC1091
+. "$(dirname "${BASH_SOURCE[0]}")/validate.sh"
+
 # install_validate_preflight — проверки до деструктивных операций
 install_validate_preflight() {
-    [ "$HW_BOOT_MODE" = "UEFI" ] || die "$(nida_msg die.uefi)"
-    [ -n "$TARGET_DISK" ] || die "$(nida_msg die.no_disk)"
-    echo "$TARGET_DISK" | grep -q "^/dev/" || die "$(nida_msg die.bad_disk "disk=$TARGET_DISK")"
-    disk_is_clean_target "$TARGET_DISK" || die "$(nida_msg die.mounted "disk=$TARGET_DISK")"
-    if [ -n "${MIRROR_DISK:-}" ]; then
-        [ "$MIRROR_DISK" != "$TARGET_DISK" ] || die "$(nida_msg die.mirror_same)"
-        disk_is_clean_target "$MIRROR_DISK" || die "$(nida_msg die.mounted "disk=$MIRROR_DISK")"
-    fi
-    local d other
-    # Без человека у экрана готовая система не стирается: флешка, забытая
-    # в устройстве, иначе ставила бы её заново при каждой загрузке.
-    if [ -n "${AUTOMODE:-}" ] && [ "${AUTO_OVERWRITE:-no}" != "yes" ]; then
-        for d in "$TARGET_DISK" ${MIRROR_DISK:-}; do
-            disk_has_nida "$d" && die "$(nida_msg die.auto_installed "disk=$d")"
-        done
-    fi
-    other="$(vg0_elsewhere "$TARGET_DISK" ${MIRROR_DISK:-})"
-    [ -z "$other" ] || die "$(nida_msg die.vg0_elsewhere "disk=$other")"
-    [ -n "$ADMIN_PASS" ] || die "$(nida_msg die.admin_pass)"
-    [ "${#ADMIN_PASS}" -ge 8 ] || die "$(nida_msg die.pass_short)"
-    [ -f "/usr/share/zoneinfo/$TZ_NAME" ] || die "$(nida_msg die.tz "tz=$TZ_NAME")"
-    [ -n "$NET_IFACE" ] || die "$(nida_msg die.no_iface)"
-    if [ "${NET_MODE:-dhcp}" != "dhcp" ]; then
-        local net_err
-        net_err="$(network_validate_static "${NET_ADDR:-}" "${NET_GW:-}" "${NET_DNS:-}")" || die "$net_err"
-    fi
-    for d in "$TARGET_DISK" ${MIRROR_DISK:-}; do
-        [ -n "$d" ] || continue
-        size_bytes="$(disk_size_bytes "$d")"
-        usable="$(usable_mib "$size_bytes")"
-        sys_mib="$(installer_root_mib "$usable")"
-        data_mib=$(( usable - sys_mib ))
-        min_data_mib=$(( DATA_MIN_GIB * 1024 ))
-        [ "$data_mib" -ge "$min_data_mib" ] || \
-            die "$(nida_msg die.disk_small "size=$(human_gb "$size_bytes")" "min=$DATA_MIN_GIB")"
-    done
+    local err
+    err="$(install_validate)" || die "$err"
 }
 
 # install_ensure_pbx_password — пустой → автоген
@@ -78,9 +47,14 @@ install_run_stages() {
     }
 
     verify_payload() {
+        local tag
+        # До разметки диска: эти поля понадобятся при импорте и на финальном экране.
+        manifest_require distro.version >/dev/null || exit 1
+        manifest_require mikopbx.version >/dev/null || exit 1
+        tag="$(manifest_mikopbx_tag)" || exit 1
         ( cd "$PAYLOAD" && sha256sum -c golden.tar.zst.sha256 ) || \
             die "$(nida_msg die.golden_sum)"
-        ( cd "$PAYLOAD" && sha256sum -c mikopbx-2026.12.32-amd64.tar.zst.sha256 ) || \
+        ( cd "$PAYLOAD" && sha256sum -c "mikopbx-$tag.tar.zst.sha256" ) || \
             die "$(nida_msg die.mikopbx_sum)"
         log "$(nida_msg log.payload_ok)"
     }
@@ -160,8 +134,9 @@ install_finish_text() {
     [ -n "$IP_ADDR" ] || IP_ADDR="$(nida_msg fin.ip_later)"
     podman_v="$(yaml_get "$PAYLOAD/release-manifest.yaml" podman "")"
     [ -n "$podman_v" ] || podman_v="$(nida_msg fin.podman_img)"
-    local ver os_line alpine_v
-    ver="$(yaml_get "$PAYLOAD/release-manifest.yaml" distro.version 1.0)"
+    local ver pbx_ver os_line alpine_v
+    ver="$(manifest_require distro.version)" || exit 1
+    pbx_ver="$(manifest_require mikopbx.version)" || exit 1
     if is_alpine_root; then
         alpine_v=""
         [ -s /etc/alpine-release ] && alpine_v="$(cut -d. -f1-2 /etc/alpine-release)"
@@ -174,7 +149,7 @@ install_finish_text() {
     text="Nida OS $ver
 $os_line
 Podman: $podman_v
-MikoPBX: 2026.12.32
+MikoPBX: $pbx_ver
 Hostname: $SYS_HOSTNAME
 $(nida_msg fin.ip "ip=$IP_ADDR")
 $(nida_msg fin.pbx)

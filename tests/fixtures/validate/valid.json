@@ -1,0 +1,15 @@
+{
+  "disk": "/dev/vda",
+  "mirror_disk": "",
+  "network": {"interface": "eth0", "mode": "static", "address": "10.77.0.13/24",
+              "gateway": "10.77.0.1", "dns": "9.9.9.9"},
+  "hostname": "nida-pbx",
+  "admin": {"user": "nida", "password": "S3cretAdminPw"},
+  "ssh_enabled": "yes",
+  "timezone": "UTC",
+  "wireguard": {"enabled": "no", "address": "10.66.66.1/24", "listen_port": "51820"},
+  "portal": {"skip": "yes", "url": "https://portal.nida.ae/"},
+  "mikopbx": {"name": "Nida-OS", "web_admin_login": "admin", "web_admin_password": "S3cretPbxPw"},
+  "confirm": "yes",
+  "lang": "en"
+}

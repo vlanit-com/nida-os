@@ -80,7 +80,7 @@ git-ветку или одноразовый статус задачи.
 ## Learned Workspace Facts
 
 - Контракт установщика: `/run/nida/install-config.json`, `nida-probe`,
-  `install-run.sh`; GUI `installer/gui/`; TUI `installer/tui-cursive/`.
+  `install-run.sh`; GUI `installer/gui/` + `rust/nida-gui`; TUI `installer/tui-cursive/`.
   Probe ifaces: не `| python3 <<` (heredoc съедает stdin) — через env
   (`IFACES_RAW`); спека `docs/specs/field-tui-disk-64.md`.
 - Экраны: `installer/screens.yaml`; брендинг: `installer/branding/<profile>/`
@@ -99,14 +99,14 @@ git-ветку или одноразовый статус задачи.
 - Галереи UI: installer `docs/gui-installer.md` + `shots/`; doctor
   `docs/doctor-gui.md` + `shots/`; OTA `docs/update-gui.md` + `shots/`;
   установка `docs/installation.md`.
-- Doctor: CLI `rootfs/nida-doctor` + GUI `doctor/gui/`
-  (`nida-doctor --gui`); проверки в `rootfs/lib-checks.sh`,
-  en-строки в `rootfs/lib-checks-en.sh` (язык из `/etc/nida/lang`);
+- Doctor: CLI, проверки и строки RU/EN в `rust/nida-doctor` + GUI
+  `doctor/gui/` (`nida-doctor --gui`); `rootfs/lib-checks.sh` — адаптер,
+  Bash-версия для Alpine в `rootfs/alpine/` (язык из `/etc/nida/lang`);
   pending NTP / apt-security → WARN (не FAIL); кнопка OTA →
   `nida-update --gui`, иначе CLI на консоли; OTA GUI `update/gui/`
   (токены `#0a0a0a` / `#6D9B0A`, как у doctor).
-- Pin MikoPBX: `config/build.yaml` / `release-manifest.yaml`
-  (`mikopbx.image`); OTA-спека `docs/specs/ota-update.md`.
+- Pin MikoPBX и версия ОС: только `config/build.yaml` (`mikopbx.image`,
+  `distro.version`), чтение — `scripts/versions-common.sh`; OTA-спека `docs/specs/ota-update.md`.
 - ISO slim: `scripts/slim-rootfs.sh` (locale/doc/plymouth; из golden/live
   rootfs hooks).
 - Plymouth без железа: QEMU burst PPM / `virtio-vga` —

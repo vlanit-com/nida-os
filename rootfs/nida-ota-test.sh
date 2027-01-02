@@ -6,6 +6,7 @@ pass=0
 ok()  { out "PASS $1"; pass=$((pass+1)); }
 # Не на @ / data: rollback откатывает эти тома и сбрасывал бы фазу.
 PHASE_FILE=/.snapshots/.nida-ota-phase
+ORIG_FILE=/.snapshots/.nida-ota-orig
 # Ошибки ранних фаз должны дожить до итога после reboot.
 FAIL_FILE=/.snapshots/.nida-ota-fail
 fail=$(cat "$FAIL_FILE" 2>/dev/null || echo 0)
@@ -22,15 +23,15 @@ atc_image_has() {
     else grep -q "$1" /etc/containers/systemd/mikopbx.container
     fi
 }
-atc_image_reverted() {
-    # Alpine: нет IMAGE_REF или явный 2026.12.32-amd64; Debian: Image=…2026.12.32-amd64
-    if atc_image_has 'test1'; then return 1; fi
-    if atc_openrc; then
-        grep -q '^IMAGE_REF=' /etc/conf.d/mikopbx 2>/dev/null || return 0
-        atc_image_has '2026.12.32-amd64'
-    else
-        atc_image_has '2026.12.32-amd64'
+atc_image() {
+    if atc_openrc; then sed -n 's/^IMAGE_REF=//p' /etc/conf.d/mikopbx 2>/dev/null | head -1
+    else sed -n 's/^Image=//p' /etc/containers/systemd/mikopbx.container 2>/dev/null | head -1
     fi
+}
+atc_image_reverted() {
+    local orig
+    orig="$(cat "$ORIG_FILE" 2>/dev/null)"
+    [ -n "$orig" ] && [ "$(atc_image)" = "$orig" ]
 }
 
 USB_MNT=/mnt/nida-usb
@@ -60,6 +61,9 @@ case "$PHASE" in
         else
             ok "corrupt-package-rejected"
         fi
+        # исходный образ для сверки после отката
+        atc_image > "$ORIG_FILE"
+        [ -s "$ORIG_FILE" ] || { bad "original-image"; out "RESULT FAIL"; exit 1; }
         # позитив: обновление применено
         if NIDA_ASSUME_YES=1 nida-update "$PKG" >/tmp/nida-update.log 2>&1; then
             ok "update-applied"

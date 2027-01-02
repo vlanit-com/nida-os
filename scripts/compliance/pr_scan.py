@@ -35,7 +35,8 @@ def main(argv: list[str] | None = None) -> int:
         mapped = json.loads(crate_map.read_text(encoding="utf-8"))
     else:
         errors.append("нет compliance/crate-licenses.json")
-    for lock in (ROOT / "onboard/Cargo.lock", ROOT / "installer/tui-cursive/Cargo.lock"):
+    for lock in (ROOT / "onboard/Cargo.lock", ROOT / "installer/tui-cursive/Cargo.lock",
+                 ROOT / "rust/Cargo.lock"):
         if not lock.is_file():
             errors.append(f"нет {lock.relative_to(ROOT)}")
             continue
@@ -46,11 +47,11 @@ def main(argv: list[str] | None = None) -> int:
             elif line.startswith("version = "):
                 version = line.split("=", 1)[1].strip().strip('"')
             elif line.startswith("[[package]]") or line == "":
-                if name and f"{name}@{version}" not in mapped and name not in {"nida-onboard", "nida-tui"}:
+                if name and f"{name}@{version}" not in mapped and name not in {"nida-onboard", "nida-tui", "nida-probe", "nida-validate", "nida-gui", "nida-doctor"}:
                     errors.append(f"нет лицензии crate {name}@{version}")
                 if line.startswith("[[package]]"):
                     name = version = ""
-        if name and f"{name}@{version}" not in mapped and name not in {"nida-onboard", "nida-tui"}:
+        if name and f"{name}@{version}" not in mapped and name not in {"nida-onboard", "nida-tui", "nida-probe", "nida-validate", "nida-gui", "nida-doctor"}:
             errors.append(f"нет лицензии crate {name}@{version}")
     slim = (ROOT / "scripts/slim-rootfs.sh").read_text(encoding="utf-8")
     if "usr/share/licenses/nida" not in slim:

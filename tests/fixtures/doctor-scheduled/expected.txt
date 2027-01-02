@@ -1,0 +1,605 @@
+### первый запуск, всё OK
+rc=0
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "OK",
+  "exit_code": 0,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "OK",
+      "desc": "диск",
+      "hint": "h"
+    },
+    {
+      "group": "g",
+      "check": "b",
+      "status": "SKIP",
+      "desc": "пропуск",
+      "hint": "h"
+    }
+  ]
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### новые WARN и FAIL
+nida-doctor: FAIL doctor-json: nida-doctor --json завершился с кодом 1, JSON невалиден
+rc=0
+logger -t nida-doctor FAIL doctor-json: nida-doctor --json завершился с кодом 1, JSON невалиден
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "FAIL",
+  "exit_code": 1,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "OK",
+      "desc": "диск",
+      "hint": "h"
+    },
+    {
+      "group": "g",
+      "check": "b",
+      "status": "SKIP",
+      "desc": "пропуск",
+      "hint": "h"
+    }
+  ],
+  "error": "nida-doctor --json вернул невалидный JSON"
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### повтор без изменений
+nida-doctor: RECOVERED doctor-json: nida-doctor --json снова вернул валидный JSON
+nida-doctor: WARN a: x
+nida-doctor: FAIL b: y
+rc=0
+logger -t nida-doctor RECOVERED doctor-json: nida-doctor --json снова вернул валидный JSON
+logger -t nida-doctor WARN a: x
+logger -t nida-doctor FAIL b: y
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "FAIL",
+  "exit_code": 1,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "WARN",
+      "desc": "x",
+      "hint": "h"
+    },
+    {
+      "group": "g",
+      "check": "b",
+      "status": "FAIL",
+      "desc": "y",
+      "hint": "h"
+    }
+  ]
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### WARN -> FAIL и FAIL -> WARN
+nida-doctor: FAIL a: x
+nida-doctor: WARN b: y
+rc=0
+logger -t nida-doctor FAIL a: x
+logger -t nida-doctor WARN b: y
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "FAIL",
+  "exit_code": 1,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "FAIL",
+      "desc": "x",
+      "hint": "h"
+    },
+    {
+      "group": "g",
+      "check": "b",
+      "status": "WARN",
+      "desc": "y",
+      "hint": "h"
+    }
+  ]
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### невалидный JSON
+nida-doctor: FAIL doctor-json: nida-doctor --json завершился с кодом 1, JSON невалиден
+rc=0
+logger -t nida-doctor FAIL doctor-json: nida-doctor --json завершился с кодом 1, JSON невалиден
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "FAIL",
+  "exit_code": 1,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "FAIL",
+      "desc": "x",
+      "hint": "h"
+    },
+    {
+      "group": "g",
+      "check": "b",
+      "status": "WARN",
+      "desc": "y",
+      "hint": "h"
+    }
+  ],
+  "error": "nida-doctor --json вернул невалидный JSON"
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### повторный сбой
+rc=0
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "FAIL",
+  "exit_code": 2,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "FAIL",
+      "desc": "x",
+      "hint": "h"
+    },
+    {
+      "group": "g",
+      "check": "b",
+      "status": "WARN",
+      "desc": "y",
+      "hint": "h"
+    }
+  ],
+  "error": "nida-doctor --json вернул невалидный JSON"
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### восстановление после сбоя
+nida-doctor: RECOVERED doctor-json: nida-doctor --json снова вернул валидный JSON
+nida-doctor: RECOVERED b (was WARN): y
+rc=0
+logger -t nida-doctor RECOVERED doctor-json: nida-doctor --json снова вернул валидный JSON
+logger -t nida-doctor RECOVERED b (was WARN): y
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "FAIL",
+  "exit_code": 1,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "FAIL",
+      "desc": "x",
+      "hint": "h"
+    },
+    {
+      "group": "g",
+      "check": "b",
+      "status": "OK",
+      "desc": "y",
+      "hint": "h"
+    }
+  ]
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### FAIL -> SKIP
+rc=0
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "OK",
+  "exit_code": 0,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "SKIP",
+      "desc": "x",
+      "hint": "h"
+    }
+  ]
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### пустой вывод с кодом 0
+rc=0
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "OK",
+  "exit_code": 0,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "SKIP",
+      "desc": "x",
+      "hint": "h"
+    }
+  ],
+  "error": "nida-doctor --json вернул невалидный JSON"
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### сбой после пустого вывода
+rc=0
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "FAIL",
+  "exit_code": 3,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "SKIP",
+      "desc": "x",
+      "hint": "h"
+    }
+  ],
+  "error": "nida-doctor --json вернул невалидный JSON"
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### checks не массив
+rc=0
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "FAIL",
+  "exit_code": 1,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "SKIP",
+      "desc": "x",
+      "hint": "h"
+    }
+  ],
+  "error": "nida-doctor --json вернул невалидный JSON"
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### невалидный UTF-8
+rc=0
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "FAIL",
+  "exit_code": 1,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "SKIP",
+      "desc": "x",
+      "hint": "h"
+    }
+  ],
+  "error": "nida-doctor --json вернул невалидный JSON"
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### result вычисляется: FAIL
+nida-doctor: RECOVERED doctor-json: nida-doctor --json снова вернул валидный JSON
+nida-doctor: WARN a: x
+nida-doctor: FAIL b: y
+rc=0
+logger -t nida-doctor RECOVERED doctor-json: nida-doctor --json снова вернул валидный JSON
+logger -t nida-doctor WARN a: x
+logger -t nida-doctor FAIL b: y
+{
+  "checked_at": "<ts>",
+  "host": "",
+  "status": "FAIL",
+  "exit_code": 1,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "WARN",
+      "desc": "x",
+      "hint": "h"
+    },
+    {
+      "group": "g",
+      "check": "b",
+      "status": "FAIL",
+      "desc": "y",
+      "hint": "h"
+    }
+  ]
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### result вычисляется: WARN
+rc=0
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "WARN",
+  "exit_code": 0,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "WARN",
+      "desc": "x",
+      "hint": "h"
+    }
+  ]
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### result вычисляется: OK
+rc=0
+{
+  "checked_at": "<ts>",
+  "host": "",
+  "status": "OK",
+  "exit_code": 0,
+  "checks": []
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### пустой вывод с кодом 0 после OK
+rc=0
+{
+  "checked_at": "<ts>",
+  "host": "",
+  "status": "OK",
+  "exit_code": 0,
+  "checks": [],
+  "error": "nida-doctor --json вернул невалидный JSON"
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### многострочный desc и лишние поля
+nida-doctor: RECOVERED doctor-json: nida-doctor --json снова вернул валидный JSON
+nida-doctor: FAIL m: a
+nida-doctor: b	c
+nida-doctor: WARN : 
+rc=0
+logger -t nida-doctor RECOVERED doctor-json: nida-doctor --json снова вернул валидный JSON
+logger -t nida-doctor FAIL m: a
+logger -t nida-doctor b	c
+logger -t nida-doctor WARN : 
+{
+  "checked_at": "<ts>",
+  "host": "",
+  "status": "FAIL",
+  "exit_code": 1,
+  "checks": [
+    1,
+    "s",
+    {
+      "check": "m",
+      "status": "FAIL",
+      "desc": "a\n\nb\tc\u0001"
+    },
+    {
+      "status": "WARN"
+    },
+    {
+      "check": "z",
+      "status": "OK",
+      "i": -5,
+      "n": null,
+      "t": true,
+      "x": {
+        "w": {},
+        "y": []
+      }
+    }
+  ]
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### битый прошлый отчёт
+nida-doctor: WARN a: x
+rc=0
+logger -t nida-doctor WARN a: x
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "WARN",
+  "exit_code": 0,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "WARN",
+      "desc": "x",
+      "hint": "h"
+    }
+  ]
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### прошлый отчёт не объект
+nida-doctor: WARN a: x
+rc=0
+logger -t nida-doctor WARN a: x
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "WARN",
+  "exit_code": 0,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "WARN",
+      "desc": "x",
+      "hint": "h"
+    }
+  ]
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### прошлые checks null
+rc=0
+{
+  "checked_at": "<ts>",
+  "host": "old",
+  "status": "FAIL",
+  "exit_code": 1,
+  "checks": [],
+  "error": "nida-doctor --json вернул невалидный JSON"
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### logger падает
+nida-doctor: RECOVERED doctor-json: nida-doctor --json снова вернул валидный JSON
+nida-doctor: FAIL a: x
+rc=0
+logger -t nida-doctor RECOVERED doctor-json: nida-doctor --json снова вернул валидный JSON
+logger -t nida-doctor FAIL a: x
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "FAIL",
+  "exit_code": 1,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "FAIL",
+      "desc": "x",
+      "hint": "h"
+    }
+  ]
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### нет бинарника doctor
+nida-doctor: FAIL doctor-json: nida-doctor --json завершился с кодом 127, JSON невалиден
+rc=0
+logger -t nida-doctor FAIL doctor-json: nida-doctor --json завершился с кодом 127, JSON невалиден
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "FAIL",
+  "exit_code": 127,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "FAIL",
+      "desc": "x",
+      "hint": "h"
+    }
+  ],
+  "error": "nida-doctor --json вернул невалидный JSON"
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### doctor не исполняемый
+rc=0
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "FAIL",
+  "exit_code": 126,
+  "checks": [
+    {
+      "group": "g",
+      "check": "a",
+      "status": "FAIL",
+      "desc": "x",
+      "hint": "h"
+    }
+  ],
+  "error": "nida-doctor --json вернул невалидный JSON"
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### doctor из PATH, пустой таймаут
+nida-doctor: RECOVERED doctor-json: nida-doctor --json снова вернул валидный JSON
+rc=0
+logger -t nida-doctor RECOVERED doctor-json: nida-doctor --json снова вернул валидный JSON
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "OK",
+  "exit_code": 0,
+  "checks": []
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### неверный таймаут
+nida-doctor: FAIL doctor-json: nida-doctor --json завершился с кодом 125, JSON невалиден
+rc=0
+logger -t nida-doctor FAIL doctor-json: nida-doctor --json завершился с кодом 125, JSON невалиден
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "FAIL",
+  "exit_code": 125,
+  "checks": [],
+  "error": "nida-doctor --json вернул невалидный JSON"
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### таймаут
+rc=0
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "FAIL",
+  "exit_code": 124,
+  "checks": [],
+  "error": "nida-doctor --json вернул невалидный JSON"
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### таймаут после вывода JSON
+nida-doctor: RECOVERED doctor-json: nida-doctor --json снова вернул валидный JSON
+rc=0
+logger -t nida-doctor RECOVERED doctor-json: nida-doctor --json снова вернул валидный JSON
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "OK",
+  "exit_code": 124,
+  "checks": []
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### таймаут с суффиксом
+rc=0
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "OK",
+  "exit_code": 0,
+  "checks": []
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### таймаут 0 отключает предел
+rc=0
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "OK",
+  "exit_code": 0,
+  "checks": []
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### SIGKILL doctor
+nida-doctor: FAIL doctor-json: nida-doctor --json завершился с кодом 137, JSON невалиден
+rc=0
+logger -t nida-doctor FAIL doctor-json: nida-doctor --json завершился с кодом 137, JSON невалиден
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "FAIL",
+  "exit_code": 137,
+  "checks": [],
+  "error": "nida-doctor --json вернул невалидный JSON"
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 
+### SIGTERM doctor
+rc=0
+{
+  "checked_at": "<ts>",
+  "host": "box",
+  "status": "FAIL",
+  "exit_code": 143,
+  "checks": [],
+  "error": "nida-doctor --json вернул невалидный JSON"
+}
+mode=644 files=doctor-last.json doctor-scheduled.lock 

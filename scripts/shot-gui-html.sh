@@ -6,6 +6,9 @@ set -Eeuo pipefail
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${SHOT_OUT:-$PROJECT_ROOT/build/release-shots/gui-installer}"
 PORT="${NIDA_GUI_PORT:-8765}"
+# shellcheck source=scripts/versions-common.sh
+source "$PROJECT_ROOT/scripts/versions-common.sh"
+nida_versions_load
 WORKDIR="$(mktemp -d)"
 trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$WORKDIR"' EXIT
 
@@ -29,12 +32,15 @@ ifaces)
   printf '%s\n' '{"interfaces":[{"name":"enp1s0","mac":"52:54:00:12:34:56"},{"name":"enp2s0","mac":"52:54:00:65:43:21"}]}'
   ;;
 version)
-  printf '%s\n' '{"version":"1.4.13"}'
+  printf '%s\n' '{"version":"@NIDA_VERSION@"}'
   ;;
 *) echo "usage: $0 hardware|disks|ifaces|version" >&2; exit 2 ;;
 esac
 EOF
+sed -i "s/@NIDA_VERSION@/$NIDA_VERSION/" "$WORKDIR/bin/nida-probe"
 chmod +x "$WORKDIR/bin/nida-probe"
+[ -x "$PROJECT_ROOT/installer/bin/nida-gui" ] || bash "$PROJECT_ROOT/scripts/build-rust.sh" dev
+bash "$PROJECT_ROOT/scripts/mock-validate.sh" "$WORKDIR"
 
 # finish/progress fixtures for late screens
 mkdir -p /run/nida 2>/dev/null || mkdir -p "$WORKDIR/run"
@@ -43,18 +49,14 @@ if [ ! -w "$(dirname "$RUNDIR")" ] 2>/dev/null; then
   RUNDIR="$WORKDIR/run"
 fi
 mkdir -p "$RUNDIR"
-# server hardcodes /run/nida — use sudo or patch via bind. Prefer env override.
-# Temporary: symlink if possible, else patch copy of server for shot.
-if [ "$RUNDIR" != "/run/nida" ]; then
-  sed -i "s|/run/nida|$RUNDIR|g" "$WORKDIR/gui/server.py"
-fi
+export NIDA_RUN_DIR="$RUNDIR"
 
 export INSTALLER_DIR="$WORKDIR"
 export NIDA_GUI_STATIC="$WORKDIR/gui/static"
 export NIDA_GUI_PORT="$PORT"
 export NIDA_GUI_MODE=collect
 
-python3 "$WORKDIR/gui/server.py" &
+"$PROJECT_ROOT/installer/bin/nida-gui" &
 SRV=$!
 for _ in $(seq 1 50); do
   python3 -c "import socket;s=socket.socket();s.settimeout(0.2);s.connect(('127.0.0.1',$PORT))" 2>/dev/null && break
@@ -156,7 +158,7 @@ wait "$SRV" 2>/dev/null || true
 printf '%s\n' 'en' > "$RUNDIR/lang"
 printf '%s\n' '{"percent":42,"text":"Copying the system · about 4 min left"}' > "$RUNDIR/progress.json"
 export NIDA_GUI_MODE=progress
-python3 "$WORKDIR/gui/server.py" &
+"$PROJECT_ROOT/installer/bin/nida-gui" &
 SRV=$!
 sleep 0.5
 python3 - "$PORT" "$OUT" <<'PY'
@@ -179,11 +181,11 @@ PY
 kill "$SRV" 2>/dev/null || true
 wait "$SRV" 2>/dev/null || true
 
-cat > "$RUNDIR/finish.txt" <<'EOF'
-Nida OS 1.4.13
+cat > "$RUNDIR/finish.txt" <<EOF
+Nida OS $NIDA_VERSION
 Debian: 13
 Podman: (included)
-MikoPBX: 2026.12.32
+MikoPBX: $MIKOPBX_VERSION
 Hostname: nida-pbx
 IP address: 192.168.1.50
 Phone system: starts by itself after the restart
@@ -193,7 +195,7 @@ Mirror: RAID1 is on (/dev/sda + /dev/sdb)
 Take out the USB stick and restart the edge.
 EOF
 export NIDA_GUI_MODE=finish
-python3 "$WORKDIR/gui/server.py" &
+"$PROJECT_ROOT/installer/bin/nida-gui" &
 SRV=$!
 sleep 0.5
 python3 - "$PORT" "$OUT" <<'PY'

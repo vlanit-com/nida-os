@@ -1,0 +1,97 @@
+### GET /
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 10. Установка завершена</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 10. Установка завершена</h1>
+
+<div class="card"><pre style="white-space:pre-wrap;font-family:inherit">Готово
+</pre></div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="finish">
+<div class="actions"><button type="submit" name="action" value="reboot">Перезагрузить</button></div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=finish&action=next
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 10. Установка завершена</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 10. Установка завершена</h1>
+
+<div class="card"><pre style="white-space:pre-wrap;font-family:inherit">Готово
+</pre></div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="finish">
+<div class="actions"><button type="submit" name="action" value="reboot">Перезагрузить</button></div>
+</form>
+
+</div>
+</body>
+</html>
+
+--- finish.txt
+Готово
+
+--- lang
+ru
+
+### POST / screen=finish&action=reboot
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Экран 10. Установка завершена</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Экран 10. Установка завершена</h1>
+
+<div class="card"><pre style="white-space:pre-wrap;font-family:inherit">Готово
+</pre></div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="finish">
+<div class="actions"><button type="submit" name="action" value="reboot">Перезагрузить</button></div>
+</form>
+
+</div>
+</body>
+</html>
+
+--- finish.txt
+Готово
+
+--- gui-done
+reboot
+
+--- lang
+ru
+
+running

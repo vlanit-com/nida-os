@@ -60,13 +60,8 @@ else
     chmod 700 /var/spool/mikopbx /var/spool/mikopbx/cf /var/spool/mikopbx/storage
 fi
 
-IMAGE_REF="localhost/nida/mikopbx:2026.12.32-amd64"
-mkdir -p /etc/conf.d
-if grep -q '^IMAGE_REF=' /etc/conf.d/mikopbx 2>/dev/null; then
-    sed -i "s|^IMAGE_REF=.*|IMAGE_REF=$IMAGE_REF|" /etc/conf.d/mikopbx
-else
-    echo "IMAGE_REF=$IMAGE_REF" >> /etc/conf.d/mikopbx
-fi
+IMAGE_REF="$(sed -n 's/^IMAGE_REF=//p' /etc/conf.d/mikopbx 2>/dev/null | head -1)"
+[ -n "$IMAGE_REF" ] || { log "ERROR: no IMAGE_REF in /etc/conf.d/mikopbx"; exit 1; }
 if ! podman image exists "$IMAGE_REF" 2>/dev/null; then
     PAYLOAD="$(find /var/lib/nida/payload /opt/nida/payload -maxdepth 1 -name 'mikopbx-*.tar.zst' 2>/dev/null | head -1)"
     if [ -n "$PAYLOAD" ]; then

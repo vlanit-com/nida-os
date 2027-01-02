@@ -10,11 +10,11 @@ multi-field формы. Нужен графический primary с обяза�
 
 ## Решение (as-built)
 
-- **Primary:** HTML + HTTP (`installer/gui/server.py`, `127.0.0.1:8765`) +
+- **Primary:** HTML + HTTP (`nida-gui`, `docs/specs/rust-nida-gui.md`, `127.0.0.1:8765`) +
   `netsurf-fb`. Без JS — валидация на POST.
 - **Реестр:** `installer/screens.yaml` — id / title / enabled / phase
   (`collect|progress|finish`). Навигация GUI по включённым collect;
-  handlers `RENDERERS[id]`. Первый collect-экран — язык (`lang`).
+  обработчики в `rust/nida-gui/src/`. Первый collect-экран — язык (`lang`).
 - **Язык:** дефолт English; Русский на первом экране. Выбор в
   `install-config.json` (`lang`), на цели `/etc/nida/lang` и locale.
   Нет выбора → English. Alpine live — тот же шаг в dialog.

@@ -21,6 +21,8 @@ installer:
 EOF
 PAYLOAD="$WORK/payload"
 
+# shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-probe.sh"
 # shellcheck source=../../installer/lib/common.sh
 source "$ROOT/installer/lib/common.sh"
 # shellcheck source=../../installer/lib/disk.sh
@@ -61,5 +63,17 @@ SYS_SIZE_PCT_OVERRIDE=50
 got="$(lv_data_mib $((13 * 1024**3)))"
 [ "$got" -eq 6080 ] && ok "lv_data_mib: override pct 50, 13=6080" || bad "lv_data_mib: ожидалось 6080, получено $got"
 SYS_SIZE_PCT_OVERRIDE=
+
+mkdir -p "$WORK/bin"
+cat > "$WORK/bin/lsblk" <<'EOF2'
+#!/bin/sh
+echo '{"blockdevices":[{"name":"nidaa","type":"disk","rm":false,"ro":false,"size":1024,"model":"Samsung SSD 870","tran":"sata"},{"name":"nidab","type":"disk","rm":false,"ro":false,"size":2048,"model":null,"tran":null}]}'
+EOF2
+printf '#!/bin/sh\n[ "$4" = /fake-iso ] && echo /dev/nidab1\n' > "$WORK/bin/findmnt"
+chmod +x "$WORK/bin/"*
+# shellcheck disable=SC2034
+got="$(PATH="$WORK/bin:$PATH"; ISO_MOUNT=/fake-iso; list_candidate_disks)"
+[ "$got" = "/dev/nidaa|1024|sata|Samsung SSD 870" ] && ok "list_candidate_disks: модель целиком, live исключён" \
+  || bad "list_candidate_disks: $got"
 
 exit "$fail"

@@ -1,0 +1,42 @@
+### GET /
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+
+<title>Language / Язык</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Language / Язык</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="lang">
+<div class="card">
+<p>Выберите язык установки и первичной настройки.</p>
+<p class="muted">English is the default. Choose Русский if you need it.</p>
+<div class="lang-choice">
+<label class="choice"><input type="radio" name="lang" value="en"> English</label>
+<label class="choice"><input type="radio" name="lang" value="ru" checked> Русский</label>
+</div>
+</div>
+<div class="actions">
+<button type="submit" name="action" value="next">Далее</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### GET /branding/branding.yaml
+200 application/octet-stream
+file content
+--- lang
+ru
+
+running

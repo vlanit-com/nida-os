@@ -15,6 +15,8 @@ export INSTALLER_DIR="$ROOT/installer"
 export INSTALL_LANG=en
 export LOG_FILE="$WORK/install.log"
 unset AUTOMODE
+# shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-probe.sh"
 
 # shellcheck source=../../installer/lib/lang.sh
 source "$ROOT/installer/lib/lang.sh"
@@ -92,7 +94,9 @@ preflight_rc() {
         disk_size_bytes() { echo $((128 * 1024 * 1024 * 1024)); }
         HW_BOOT_MODE=UEFI TARGET_DISK=/dev/sda MIRROR_DISK=""
         ADMIN_PASS=secret12345 TZ_NAME=Asia/Dubai NET_IFACE=eth0
-        DATA_MIN_GIB=8
+        list_candidate_disks() { echo "/dev/sda|0||"; }
+        vg0_pvs() { :; }
+        disk_has_nida() { return 1; }
         NET_MODE="$mode" NET_ADDR="$addr" NET_GW="$gw" NET_DNS="$dns"
         install_validate_preflight >/dev/null 2>&1
     )
@@ -151,6 +155,8 @@ PY
 TARGET="$WORK/target"
 mkdir -p "$TARGET/etc"
 echo 'ID=alpine' > "$TARGET/etc/os-release"
+[ "$(iface_mac lo)" = "00:00:00:00:00:00" ] && ok "iface_mac lo" || bad "iface_mac lo"
+[ -z "$(iface_mac nida-missing)" ] && ok "iface_mac missing is empty" || bad "iface_mac missing"
 iface_mac() { echo "00:11:22:33:44:55"; }
 
 if ( die() { exit 1; }; write_target_network "$TARGET" eth0 static "10.77.0.13/16" "10.77.0.1" "9.9.9.9" ); then
@@ -199,7 +205,7 @@ if declare -F network_confirm_details >/dev/null; then
         && ok "dialog summary includes network_confirm_details" || bad "dialog summary lacks network_confirm_details"
     grep -q 'network_confirm_details\|cfm.net_static' "$ROOT/installer/tui-cursive/src/main.rs" \
         && ok "TUI confirm includes static network details" || bad "TUI confirm lacks static network details"
-    grep -q 'cfm.net_static\|confirm_net' "$ROOT/installer/gui/server.py" \
+    grep -q 'cfm.net_static\|confirm_net' "$ROOT/rust/nida-gui/src/render.rs" \
         && ok "HTML GUI confirm includes static network details" || bad "HTML GUI confirm lacks static network details"
 else
     bad "network_confirm_details missing"
@@ -227,6 +233,7 @@ yaml_get() {
     case "$2" in
         podman) echo "5.4" ;;
         distro.version) echo "1.4.13" ;;
+        mikopbx.version) echo "2099.1.1" ;;
         debian.version) echo "13" ;;
         *) echo "${3:-}" ;;
     esac
@@ -334,6 +341,7 @@ ifaces) echo '{"interfaces":[{"name":"eth0","mac":"00:11:22:33:44:55"}]}' ;;
 esac
 """, encoding="utf-8")
     probe.chmod(0o755)
+    subprocess.run(["bash", str(root / "scripts/mock-validate.sh"), str(tmp)], check=True)
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
     port = s.getsockname()[1]
@@ -344,7 +352,7 @@ esac
                NIDA_GUI_PORT=str(port),
                NIDA_GUI_MODE="collect",
                NIDA_RUN_DIR=str(tmp / "run"))
-    srv = subprocess.Popen([sys.executable, str(tmp / "gui/server.py")],
+    srv = subprocess.Popen([str(root / "installer/bin/nida-gui")],
                            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(60):
         try:

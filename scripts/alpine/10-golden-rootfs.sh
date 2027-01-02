@@ -90,7 +90,10 @@ done
 '
 
 log "overlays (docker/root)"
-DISTRO_VERSION="$(sed -n 's/^  version: //p' "$PROJECT_ROOT/config/build.yaml" | head -1 | tr -d '"')"
+# shellcheck source=scripts/versions-common.sh
+source "$PROJECT_ROOT/scripts/versions-common.sh"
+nida_versions_load
+DISTRO_VERSION="$NIDA_VERSION"
 sed "s/@NIDA_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/alpine/etc-motd" >"$BUILD_DIR/motd.alpine"
 sed "s/@NIDA_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/alpine/etc-motd" >"$BUILD_DIR/motd.alpine.en"
 sed "s/@NIDA_VERSION@/$DISTRO_VERSION/" "$PROJECT_ROOT/rootfs/alpine/etc-motd.ru" >"$BUILD_DIR/motd.alpine.ru"
@@ -102,7 +105,7 @@ P=/project
 R=/rootfs
 cp /project/rootfs/alpine/etc-os-release "$R/etc/os-release"
 cp /project/rootfs/alpine/etc-os-release "$R/usr/lib/os-release"
-sed -i "s/1\\.4\\.4/${DISTRO_VERSION}/g" "$R/etc/os-release" "$R/usr/lib/os-release"
+sed -i "s/@NIDA_VERSION@/${DISTRO_VERSION}/g" "$R/etc/os-release" "$R/usr/lib/os-release"
 # Установленная система: serial getty на ttyS0, как на live.
 if [ -f "$R/etc/inittab" ]; then
   if grep -q '^#ttyS0::' "$R/etc/inittab"; then
@@ -169,7 +172,7 @@ printf '%s\n' 'consolefont="UniCyr_8x16.psf.gz"' >"$R/etc/conf.d/consolefont"
 [ -f "$R/etc/init.d/consolefont" ] && ln -sf /etc/init.d/consolefont "$R/etc/runlevels/boot/consolefont"
 install -D -m 0440 "$P/rootfs/alpine/etc-sudoers-wheel" "$R/etc/sudoers.d/wheel"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' \
-  'IMAGE_REF=localhost/nida/mikopbx:2026.12.32-amd64' >"$R/etc/conf.d/mikopbx"
+  "IMAGE_REF=$MIKOPBX_PIN" >"$R/etc/conf.d/mikopbx"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' >"$R/etc/conf.d/nida-atc-secret"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' >"$R/etc/conf.d/nida-firstboot"
 printf '%s\n' 'PODMAN_IGNORE_CGROUPSV1_WARNING=1' >"$R/etc/conf.d/nida-test-agent"
@@ -183,18 +186,24 @@ install -D -m 0755 "$P/snapshots/nida-backup" "$R/usr/local/sbin/nida-backup"
 mkdir -p "$R/opt/nida/lib"
 ln -sf /usr/local/sbin/nida-snapshot "$R/opt/nida/nida-snapshot" 2>/dev/null || true
 ln -sf /usr/local/sbin/nida-update "$R/opt/nida/nida-update" 2>/dev/null || true
-install -D -m 0755 "$P/rootfs/nida-doctor" "$R/usr/local/sbin/nida-doctor"
+install -D -m 0755 "$P/rootfs/alpine/nida-doctor" "$R/usr/local/sbin/nida-doctor"
 # периодический doctor (issue #87): busybox crond + /etc/crontabs/root раз в 5 минут
-install -D -m 0755 "$P/rootfs/nida-doctor-scheduled.sh" "$R/usr/local/sbin/nida-doctor-scheduled"
+install -D -m 0755 "$P/rootfs/alpine/nida-doctor-scheduled.sh" "$R/usr/local/sbin/nida-doctor-scheduled"
 [ -f "$R/etc/init.d/crond" ] || { echo "ОШИБКА: нет /etc/init.d/crond (busybox-openrc)"; exit 1; }
 ln -sf /etc/init.d/crond "$R/etc/runlevels/default/crond"
 install -D -m 0644 "$P/rootfs/alpine/nida-crontab-root" "$R/etc/crontabs/root"
 install -D -m 0755 "$P/rootfs/nida-doctor-gui" "$R/usr/local/sbin/nida-doctor-gui"
 install -D -m 0755 "$P/rootfs/nida-debug" "$R/usr/local/sbin/nida-debug"
 install -D -m 0755 "$P/rootfs/nida-lock-atc-data.sh" "$R/opt/nida/nida-lock-atc-data.sh"
-install -D -m 0644 "$P/rootfs/lib-checks.sh" "$R/opt/nida/lib/checks.sh"
+install -D -m 0644 "$P/rootfs/alpine/lib-checks.sh" "$R/opt/nida/lib/checks.sh"
 install -D -m 0644 "$P/installer/lib/hardware.sh" "$R/opt/nida/lib/hardware.sh"
-install -D -m 0644 "$P/rootfs/lib-checks-en.sh" "$R/opt/nida/lib/checks-en.sh"
+# hardware.sh вызывает ../bin/nida-probe
+[ -x "$P/rust/bin/nida-probe-musl" ] || {
+  echo "ОШИБКА: нет rust/bin/nida-probe-musl — сначала scripts/build-rust.sh musl" >&2
+  exit 1
+}
+install -D -m 0755 "$P/rust/bin/nida-probe-musl" "$R/opt/nida/bin/nida-probe"
+install -D -m 0644 "$P/rootfs/alpine/lib-checks-en.sh" "$R/opt/nida/lib/checks-en.sh"
 # doctor GUI (#56) + OTA GUI (#58): ассеты как на Debian; runtime netsurf-fb — follow-up
 install -d -m 0755 "$R/opt/nida/doctor/static" "$R/opt/nida/doctor/templates"
 install -D -m 0755 "$P/doctor/gui/server.py" "$R/opt/nida/doctor/server.py"
@@ -242,6 +251,7 @@ EOF
 # sanity
 test -f "$R/opt/nida/lib/checks.sh"
 test -f "$R/opt/nida/lib/hardware.sh"
+test -x "$R/opt/nida/bin/nida-probe"
 grep -q '^ttyS0::' "$R/etc/inittab"
 test -x "$R/usr/local/sbin/nida-doctor"
 test -x "$R/usr/local/sbin/nida-doctor-scheduled"
@@ -265,6 +275,7 @@ docker run --rm \
     -v "$BUILD_DIR/motd.alpine.ru:/motd.ru:ro" \
     -v "$BUILD_DIR/alpine-overlay.sh:/tmp/alpine-overlay.sh:ro" \
     -e DISTRO_VERSION="$DISTRO_VERSION" \
+    -e MIKOPBX_PIN="$MIKOPBX_PIN" \
     "$ALPINE_IMAGE" sh /tmp/alpine-overlay.sh
 
 # mkinitfs.conf через отдельный docker (root-owned tree; без printf '%s\n' в sh -c)

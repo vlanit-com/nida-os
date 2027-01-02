@@ -13,7 +13,10 @@ trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$WORKDIR"' EXIT
 
 mkdir -p "$OUT_UPD" "$OUT_DOC" "$WORKDIR"
 
-PKG="$WORKDIR/nida-update-2026.9.5-amd64.tar"
+# shellcheck source=scripts/versions-common.sh
+source "$PROJECT_ROOT/scripts/versions-common.sh"
+nida_versions_load
+PKG="$WORKDIR/nida-update-$MIKOPBX_TAG.tar"
 dd if=/dev/zero of="$PKG" bs=1M count=2 status=none
 touch "$PKG.asc"
 

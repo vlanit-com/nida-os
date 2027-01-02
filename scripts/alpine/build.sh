@@ -27,6 +27,10 @@ bash "$PROJECT_ROOT/scripts/build-onboard-musl.sh" \
 [ -x "$PROJECT_ROOT/onboard/bin/nida-onboard-musl" ] || \
     fail "нет onboard/bin/nida-onboard-musl — Alpine ISO не кладёт glibc-бинарь"
 
+log "=== сборка nida-probe и nida-validate (musl) ==="
+bash "$PROJECT_ROOT/scripts/build-rust.sh" musl \
+    || fail "nida-probe/nida-validate musl: build-rust.sh musl завершился с ошибкой"
+
 log "=== 10-golden-rootfs ==="
 bash "$PROJECT_ROOT/scripts/alpine/10-golden-rootfs.sh" 2>&1 | tee "$LOG_DIR/alpine-10-golden.log" \
     || fail "10-golden"
@@ -62,7 +66,7 @@ VER=$(sed -n "s/^  version: //p" config/build.yaml | head -1 | tr -d "\"")
 SRC="/build/dist/Nida-OS-${VER}-amd64.iso"
 DST="/build/dist/Nida-OS-${VER}-alpine-amd64.iso"
 KEEP="/build/dist/.keep-Nida-OS-${VER}-amd64.iso"
-# 50-iso пишет iso_name из build.yaml (без -alpine) — не затирать Debian ISO
+# 50-iso строит имя ISO из build.yaml (без -alpine) — не затирать Debian ISO
 if [ -f "$SRC" ]; then mv -f "$SRC" "$KEEP"; fi
 [ -f "${SRC}.sha256" ] && mv -f "${SRC}.sha256" "${KEEP}.sha256" || true
 bash scripts/40-staging.sh

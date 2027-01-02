@@ -1,0 +1,133 @@
+## cli
+usage: nida-probe hardware|disks|ifaces|version
+rc=2
+usage: nida-probe hardware|disks|ifaces|version
+rc=2
+{"version": "9.8.7"}
+{"disks": [{"dev": "/dev/nidaa", "model": "Model1", "size_bytes": 53687091200, "size_gib": 50.0, "tran": "sata"}, {"dev": "/dev/nidab", "model": "Model2", "size_bytes": 1342177280, "size_gib": 1.2, "tran": "virtio"}, {"dev": "/dev/nidac", "model": "unknown", "size_bytes": 1000204886016, "size_gib": 931.5, "tran": ""}], "warn_disk_gb": 80}
+{"interfaces": [{"mac": "", "name": "nida-t0"}, {"mac": "", "name": "nida-t1"}]}
+{"boot_mode": "str", "cores": "int", "cpu": "str", "interfaces": "list", "ram_mb": "int", "tpm_device": "str", "tpm_present": "bool", "tpm_reason": "str", "tpm_usable": "bool", "tpm_version": "str", "warnings": "str"}
+{"boot_mode": "<mode>", "cores": 4, "cpu": "<cpu>", "interfaces": ["nida-t0", "nida-t1", "docker0", "veth12", "br-abc"], "ram_mb": 0, "tpm_device": "", "tpm_present": false, "tpm_reason": "no TPM found", "tpm_usable": false, "tpm_version": "", "warnings": "Memory is <ram> MB, less than the recommended 999999999 MB. The phone system may be unstable. TPM 2.0 cannot be used: no TPM found. The installation goes on without it."}
+## lib
+/dev/nidaa|53687091200|sata|Model1
+/dev/nidab|1342177280|virtio|Model2
+/dev/nidac|1000204886016||
+rc=1
+nida-t0
+nida-t1
+00:00:00:00:00:00
+rc=0
+4 1 nida-t0 nida-t1 docker0 veth12 br-abc
+> Memory is 1024 MB, less than the recommended 999999999 MB. The phone system may be unstable.
+> This edge did not start in UEFI mode. The installation needs UEFI.
+> TPM 2.0 cannot be used: no TPM found. The installation goes on without it.
+> 
+> TPM 2.0 cannot be used: no TPM found. The installation goes on without it.
+> 
+## tpm none (en)
+false|||false|no TPM found
+TPM 2.0: none (the installation goes on without it)
+none (the installation goes on without it)
+TPM 2.0: none (the installation goes on without it)
+{"device": null, "present": false, "reason": "no TPM found", "usable": false, "version": null}
+## tpm unknown (en)
+true|unknown||false|the TPM does not report version 2.0
+TPM 2.0: cannot be used (the TPM does not report version 2.0)
+cannot be used (the TPM does not report version 2.0)
+TPM 2.0: cannot be used (the TPM does not report version 2.0)
+{"device": null, "present": true, "reason": "the TPM does not report version 2.0", "usable": false, "version": "unknown"}
+## tpm v1 (en)
+true|1|<W>/tpm0|false|only TPM 1.2 found, TPM 2.0 is needed
+TPM 2.0: cannot be used (only TPM 1.2 found, TPM 2.0 is needed)
+cannot be used (only TPM 1.2 found, TPM 2.0 is needed)
+TPM 2.0: cannot be used (only TPM 1.2 found, TPM 2.0 is needed)
+{"device": "<W>/tpm0", "present": true, "reason": "only TPM 1.2 found, TPM 2.0 is needed", "usable": false, "version": "1"}
+## tpm nodev (en)
+true|2||false|TPM 2.0 is listed in sysfs, but its device does not open
+TPM 2.0: cannot be used (TPM 2.0 is listed in sysfs, but its device does not open)
+cannot be used (TPM 2.0 is listed in sysfs, but its device does not open)
+TPM 2.0: cannot be used (TPM 2.0 is listed in sysfs, but its device does not open)
+{"device": null, "present": true, "reason": "TPM 2.0 is listed in sysfs, but its device does not open", "usable": false, "version": "2"}
+## tpm raw (en)
+true|2|<W>/tpm0|true|TPM 2.0 is available
+TPM 2.0: ready to use
+ready to use
+TPM 2.0: ready to use
+{"device": "<W>/tpm0", "present": true, "reason": "TPM 2.0 is available", "usable": true, "version": "2"}
+## tpm ok (en)
+true|2|<W>/tpmrm0|true|TPM 2.0 is available
+TPM 2.0: ready to use
+ready to use
+TPM 2.0: ready to use
+{"device": "<W>/tpmrm0", "present": true, "reason": "TPM 2.0 is available", "usable": true, "version": "2"}
+## tpm noresp (en)
+true|2|<W>/tpmrm0|false|TPM 2.0 did not answer tpm2_getcap
+TPM 2.0: cannot be used (TPM 2.0 did not answer tpm2_getcap)
+cannot be used (TPM 2.0 did not answer tpm2_getcap)
+TPM 2.0: cannot be used (TPM 2.0 did not answer tpm2_getcap)
+{"device": "<W>/tpmrm0", "present": true, "reason": "TPM 2.0 did not answer tpm2_getcap", "usable": false, "version": "2"}
+> Memory is 1024 MB, less than the recommended 999999999 MB. The phone system may be unstable.
+> 
+> Memory is 1024 MB, less than the recommended 999999999 MB. The phone system may be unstable.
+> TPM 2.0 cannot be used: TPM 2.0 did not answer tpm2_getcap. The installation goes on without it.
+> 
+## tpm none (ru)
+false|||false|TPM не обнаружен
+TPM 2.0: нет (установку не останавливает)
+нет (установку не останавливает)
+TPM 2.0: нет (установку не останавливает)
+{"device": null, "present": false, "reason": "TPM не обнаружен", "usable": false, "version": null}
+## tpm unknown (ru)
+true|unknown||false|версия TPM не определена как 2.0
+TPM 2.0: использовать нельзя (версия TPM не определена как 2.0)
+использовать нельзя (версия TPM не определена как 2.0)
+TPM 2.0: использовать нельзя (версия TPM не определена как 2.0)
+{"device": null, "present": true, "reason": "версия TPM не определена как 2.0", "usable": false, "version": "unknown"}
+## tpm v1 (ru)
+true|1|<W>/tpm0|false|обнаружен только TPM 1.2, нужен TPM 2.0
+TPM 2.0: использовать нельзя (обнаружен только TPM 1.2, нужен TPM 2.0)
+использовать нельзя (обнаружен только TPM 1.2, нужен TPM 2.0)
+TPM 2.0: использовать нельзя (обнаружен только TPM 1.2, нужен TPM 2.0)
+{"device": "<W>/tpm0", "present": true, "reason": "обнаружен только TPM 1.2, нужен TPM 2.0", "usable": false, "version": "1"}
+## tpm nodev (ru)
+true|2||false|TPM 2.0 есть в sysfs, устройство недоступно
+TPM 2.0: использовать нельзя (TPM 2.0 есть в sysfs, устройство недоступно)
+использовать нельзя (TPM 2.0 есть в sysfs, устройство недоступно)
+TPM 2.0: использовать нельзя (TPM 2.0 есть в sysfs, устройство недоступно)
+{"device": null, "present": true, "reason": "TPM 2.0 есть в sysfs, устройство недоступно", "usable": false, "version": "2"}
+## tpm raw (ru)
+true|2|<W>/tpm0|true|TPM 2.0 доступен
+TPM 2.0: можно использовать
+можно использовать
+TPM 2.0: можно использовать
+{"device": "<W>/tpm0", "present": true, "reason": "TPM 2.0 доступен", "usable": true, "version": "2"}
+## tpm ok (ru)
+true|2|<W>/tpmrm0|true|TPM 2.0 доступен
+TPM 2.0: можно использовать
+можно использовать
+TPM 2.0: можно использовать
+{"device": "<W>/tpmrm0", "present": true, "reason": "TPM 2.0 доступен", "usable": true, "version": "2"}
+## tpm noresp (ru)
+true|2|<W>/tpmrm0|false|TPM 2.0 не ответил на tpm2_getcap
+TPM 2.0: использовать нельзя (TPM 2.0 не ответил на tpm2_getcap)
+использовать нельзя (TPM 2.0 не ответил на tpm2_getcap)
+TPM 2.0: использовать нельзя (TPM 2.0 не ответил на tpm2_getcap)
+{"device": "<W>/tpmrm0", "present": true, "reason": "TPM 2.0 не ответил на tpm2_getcap", "usable": false, "version": "2"}
+> ОЗУ 1024 МБ меньше рекомендуемых 999999999 МБ (MikoPBX может работать нестабильно)
+> 
+> ОЗУ 1024 МБ меньше рекомендуемых 999999999 МБ (MikoPBX может работать нестабильно)
+> TPM 2.0 использовать нельзя: TPM 2.0 не ответил на tpm2_getcap. Установка продолжается.
+> 
+## installed system (no lang.sh)
+{"device": "<W>/tpmrm0", "present": true, "reason": "TPM 2.0 available", "usable": true, "version": "2"}
+{"device": "<W>/tpmrm0", "present": true, "reason": "TPM 2.0 did not answer tpm2_getcap", "usable": false, "version": "2"}
+{"device": null, "present": true, "reason": "TPM 2.0 is in sysfs, device is not available", "usable": false, "version": "2"}
+{"device": null, "present": true, "reason": "only TPM 1.2 found, TPM 2.0 is required", "usable": false, "version": "1"}
+{"device": null, "present": true, "reason": "TPM version is not 2.0", "usable": false, "version": "3"}
+{"device": null, "present": false, "reason": "TPM not detected", "usable": false, "version": null}
+## no payload
+{"version": "1.0"}
+64
+> Memory is 1024 MB, less than the recommended 2048 MB. The phone system may be unstable.
+> TPM 2.0 cannot be used: no TPM found. The installation goes on without it.
+> 

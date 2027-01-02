@@ -29,3 +29,10 @@ onboard/bin/nida-onboard
 # Alpine musl client; binary from scripts/build-onboard-musl.sh
 onboard/target-musl/
 onboard/bin/nida-onboard-musl
+
+# Rust workspace (nida-probe, nida-validate, nida-gui, nida-doctor, nida-doctor-scheduled); binaries from scripts/build-rust.sh
+rust/target/
+rust/bin/
+installer/bin/nida-probe
+installer/bin/nida-validate
+installer/bin/nida-gui

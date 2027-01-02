@@ -3,6 +3,8 @@
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-probe.sh"
+# shellcheck disable=SC1091
 . "$ROOT/installer/lib/common.sh"
 # shellcheck disable=SC1091
 . "$ROOT/installer/lib/config-json.sh"

@@ -56,13 +56,16 @@ ifaces) printf '%s\n' '{"interfaces":[{"name":"eth0","mac":"00:11:22:33:44:55"}]
 esac
 EOF
 chmod +x "$TMP/bin/nida-probe"
+# shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-probe.sh"
+bash "$ROOT/scripts/mock-validate.sh" "$TMP"
 # server uses INSTALLER_DIR/bin/nida-probe
 export INSTALLER_DIR="$TMP"
 export NIDA_GUI_STATIC="$TMP/gui/static"
 export NIDA_GUI_PORT="$PORT"
 export NIDA_GUI_MODE=collect
 export NIDA_RUN_DIR="$TMP/run"
-python3 "$TMP/gui/server.py" >/tmp/nida-lang-gui.log 2>&1 &
+"$ROOT/installer/bin/nida-gui" >"$TMP/gui.log" 2>&1 &
 SRV=$!
 for _ in $(seq 1 50); do
   python3 -c "import socket;s=socket.socket();s.settimeout(0.2);s.connect(('127.0.0.1',$PORT))" 2>/dev/null && break
@@ -285,6 +288,8 @@ grep -q 'cfm.tpm' "$ROOT/installer/tui-cursive/src/main.rs" \
   && ok "TUI confirm uses cfm.tpm" || bad "TUI confirm TPM missing"
 
 # dialog/bash helper: same probe, both languages
+# shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-probe.sh"
 TPM_WORK="$(mktemp -d)"
 mkdir -p "$TPM_WORK/sys/tpm0" "$TPM_WORK/bin"
 echo 2 > "$TPM_WORK/sys/tpm0/tpm_version_major"

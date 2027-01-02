@@ -54,7 +54,6 @@ sandbox() { sed -E "s#(/etc/|/var/|/opt/nida/)#$R\1#g" "$1" > "$2"; }
 sandbox "$LOCK" "$R/opt/nida/nida-lock-atc-data.sh"
 chmod +x "$R/opt/nida/nida-lock-atc-data.sh"
 sandbox "$ROOT/rootfs/nida-atc-password-heal.sh" "$TMP/heal.sh"
-sandbox "$ROOT/rootfs/lib-checks.sh" "$TMP/checks.sh"
 stub logger 'exit 0'
 stub systemctl 'exit 1'
 stub podman '[ "$1" != inspect ] || echo false'
@@ -64,10 +63,12 @@ stub journalctl 'echo "$JOURNAL"'
 export PATH="$TMP/bin:$PATH" JOURNAL="boot ok"
 unset NIDA_MIKOPBX_DATA
 # shellcheck disable=SC1091
-source "$TMP/checks.sh"
+source "$ROOT/tests/unit/lib-doctor.sh"
+# shellcheck disable=SC1091
+source "$ROOT/rootfs/lib-checks.sh"
 expect() {
     local rc=0
-    "check_$1" || rc=$?
+    NIDA_DOCTOR_ROOT="$R" "check_$1" || rc=$?
     [ "$rc" = "$2" ] || { echo "FAIL: $1 rc=$rc, ждали $2 ($3)"; exit 1; }
 }
 for id in atc-db-not-public atc-password-not-in-journal; do

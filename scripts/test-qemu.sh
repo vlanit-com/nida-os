@@ -1062,17 +1062,25 @@ make_usb_update() {
     " 2>/dev/null || die "не удалось создать USB-образ"
 }
 
+# Тег MikoPBX нужен только сценариям ota и errors.
+load_versions() {
+    # shellcheck source=scripts/versions-common.sh
+    source scripts/versions-common.sh
+    nida_versions_load || die "не удалось прочитать версии из config/build.yaml"
+}
+
 # Подготовка тестового пакета обновления (тот же образ, новый тег test1)
 build_test_package() {
-    local outdir="$1"
+    local outdir="$1" test_img
+    load_versions
+    test_img="$outdir/mikopbx-$MIKOPBX_VERSION-test1-${MIKOPBX_TAG#"$MIKOPBX_VERSION"-}.tar.zst"
     mkdir -p "$outdir"
-    cp build/payload/mikopbx-2026.12.32-amd64.tar.zst \
-        "$outdir/mikopbx-2026.12.32-test1-amd64.tar.zst"
+    cp "build/payload/$MIKOPBX_PAYLOAD" "$test_img"
     # TMPDIR в TESTDIR: сборочный stage build-update-package.sh — mktemp,
     # а /tmp — переполняемый tmpfs хоста (OTA FAIL по ENOSPC 16.11).
     # GNUPGHOME: gpg-release-common.sh сам выберет nida/legacy vlanit home
 TMPDIR="$TESTDIR" bash scripts/build-update-package.sh \
-        "$outdir/mikopbx-2026.12.32-test1-amd64.tar.zst" "$outdir" "1.2.0" >/dev/null \
+        "$test_img" "$outdir" "1.2.0" >/dev/null \
         || die "не удалось собрать пакет обновления"
     ls "$outdir"/nida-update-*.tar
 }
@@ -1188,11 +1196,12 @@ test_errors() {
 
     # 7c: повреждённый payload (несоответствие SHA256)
     local name="t7c"
-    echo "0000000000000000000000000000000000000000000000000000000000000000  mikopbx-2026.12.32-amd64.tar.zst" \
+    load_versions
+    echo "0000000000000000000000000000000000000000000000000000000000000000  $MIKOPBX_PAYLOAD" \
         > "$TESTDIR/t7_bad.sha256"
     make_test_iso "$TESTDIR/t7c.iso" \
         /autoinstall.yaml=tests/integration/autoinstall.yaml \
-        /payload/mikopbx-2026.12.32-amd64.tar.zst.sha256="$TESTDIR/t7_bad.sha256"
+        /payload/$MIKOPBX_PAYLOAD.sha256="$TESTDIR/t7_bad.sha256"
     rm -f "$TESTDIR/${name}_serial.log"
     run_qemu "$name" "$TESTDIR/t7c.iso" "-"
     if wait_serial "$TESTDIR/${name}_serial.log" "NIDA_INSTALL_FAILED" 600; then

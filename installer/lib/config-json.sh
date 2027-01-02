@@ -42,7 +42,7 @@ data = {
         "web_admin_login": os.environ.get("PBX_ADMIN_LOGIN", "admin"),
         "web_admin_password": os.environ.get("PBX_ADMIN_PASS", ""),
     },
-    "confirm": "yes",
+    "confirm": os.environ.get("INSTALL_CONFIRM", "yes"),
     "kernel_args": os.environ.get("KERNEL_ARGS", ""),
     "lang": os.environ.get("INSTALL_LANG", "en") or "en",
 }
@@ -52,54 +52,12 @@ with open(path, "w", encoding="utf-8") as f:
 PY
 }
 
-# config_json_load <path> — выставить TARGET_DISK, NET_*, … из JSON
+# config_json_load <path> — выставить TARGET_DISK, NET_*, … из JSON.
+# Значения по умолчанию задаёт nida-validate; confirm проверяет preflight.
 config_json_load() {
-    local path="${1:-$CONFIG_JSON_DEFAULT}"
+    local path="${1:-$CONFIG_JSON_DEFAULT}" vars
     [ -f "$path" ] || die "$(nida_msg die.noconfig "path=$path")"
-    eval "$(python3 - "$path" <<'PY'
-import json, shlex, sys
-d = json.load(open(sys.argv[1], encoding="utf-8"))
-net = d.get("network") or {}
-admin = d.get("admin") or {}
-wg = d.get("wireguard") or {}
-pbx = d.get("mikopbx") or {}
-portal = d.get("portal") or {}
-
-def exp(name, val):
-    print(f"export {name}={shlex.quote('' if val is None else str(val))}")
-
-exp("TARGET_DISK", d.get("disk", ""))
-exp("MIRROR_DISK", d.get("mirror_disk", "") or "")
-pct = d.get("system_size_pct", "") or ""
-exp("SYS_SIZE_PCT_OVERRIDE", pct)
-exp("NET_IFACE", net.get("interface", ""))
-exp("NET_MODE", net.get("mode", "dhcp") or "dhcp")
-exp("NET_ADDR", net.get("address", "") or "")
-exp("NET_GW", net.get("gateway", "") or "")
-exp("NET_DNS", net.get("dns", "9.9.9.9") or "9.9.9.9")
-exp("SYS_HOSTNAME", d.get("hostname", "nida-pbx") or "nida-pbx")
-exp("ADMIN_USER", admin.get("user", "nida") or "nida")
-exp("ADMIN_PASS", admin.get("password", "") or "")
-ssh = str(d.get("ssh_enabled", "yes")).lower()
-exp("SSH_ENABLED", "yes" if ssh in ("yes", "true", "1") else "no")
-exp("TZ_NAME", d.get("timezone", "UTC") or "UTC")
-wge = str(wg.get("enabled", "no")).lower()
-exp("WG_ENABLED", "yes" if wge in ("yes", "true", "1") else "no")
-exp("WG_ADDR", wg.get("address", "10.66.66.1/24") or "10.66.66.1/24")
-exp("WG_PORT", str(wg.get("listen_port", "51820") or "51820"))
-pskip = str(portal.get("skip", "yes")).lower()
-exp("PORTAL_SKIP", "no" if pskip in ("no", "false", "0") else "yes")
-exp("PORTAL_URL", portal.get("url", "") or "")
-exp("PBX_NAME", pbx.get("name", "Nida-OS") or "Nida-OS")
-exp("PBX_ADMIN_LOGIN", pbx.get("web_admin_login", "admin") or "admin")
-exp("PBX_ADMIN_PASS", pbx.get("web_admin_password", "") or "")
-exp("KERNEL_ARGS", d.get("kernel_args", "") or "")
-lang = str(d.get("lang", "en") or "en").lower()
-exp("INSTALL_LANG", "ru" if lang.startswith("ru") else "en")
-confirm = str(d.get("confirm", "")).lower()
-if confirm not in ("yes", "true", "1"):
-    sys.stderr.write("config-json: confirm must be yes\n")
-    sys.exit(1)
-PY
-)"
+    vars="$(INSTALLER_DIR="$INSTALLER_DIR" INSTALL_LANG="$(nida_lang_default)" \
+        "$NIDA_VALIDATE_BIN" export < "$path")" || die "$(nida_msg val.bad_config)"
+    eval "$vars"
 }

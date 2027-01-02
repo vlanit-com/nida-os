@@ -52,7 +52,7 @@ SURFACE="$(nida_fb_pick_surface)" || {
 }
 
 rm -f "$RUN_DIR/gui-done"
-python3 "$INSTALLER_DIR/gui/server.py" &
+"$INSTALLER_DIR/bin/nida-gui" &
 SRV_PID=$!
 NS_PID=""
 cleanup() {
@@ -63,7 +63,8 @@ trap cleanup EXIT
 
 # ждём порт
 for _ in $(seq 1 50); do
-    if python3 -c "import socket;s=socket.socket();s.settimeout(0.2);s.connect(('127.0.0.1',$NIDA_GUI_PORT))" 2>/dev/null; then
+    kill -0 "$SRV_PID" 2>/dev/null || { echo "nida-gui: server did not start" >&2; exit 1; }
+    if (exec 3<>"/dev/tcp/127.0.0.1/$NIDA_GUI_PORT") 2>/dev/null; then
         break
     fi
     sleep 0.1

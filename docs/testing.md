@@ -18,7 +18,7 @@ bash scripts/test-qemu.sh all
 
 Требования: `qemu-system-x86_64`, KVM (`/dev/kvm`), OVMF
 (`apt-get download ovmf && dpkg -x ovmf_*.deb tools/root`), образ
-`dist/Nida-OS-1.0-amd64.iso`. QEMU: два ядра (`-smp 2`).
+`dist/Nida-OS-X.Y.Z-amd64.iso`. QEMU: два ядра (`-smp 2`).
 
 TPM в QEMU: `NIDA_QEMU_TPM=0` (по умолчанию) — прогон без TPM, как раньше.
 `NIDA_QEMU_TPM=1` поднимает `swtpm` (`--tpm2`, устройство `tpm-crb`).
@@ -369,7 +369,7 @@ WARN, не FAIL. Спека: `docs/specs/t11-performance-baseline.md`.
 - gui-screens-registry — collect-экраны из `installer/screens.yaml`;
   `enabled: false` пропускает шаг; shots `docs/gui-installer/shots/`.
 - gui-branding-profile — `NIDA_BRANDING=default` подставляет logo/
-  theme.css; переключение профиля без правки server.py.
+  theme.css; переключение профиля без правки `nida-gui`.
 - installer-wg-step — отдельный экран WireGuard (GUI / Cursive / dialog);
   `wireguard.enabled` в install-config; shots 04-system без WG,
   05-wireguard.
@@ -437,5 +437,5 @@ WARN, не FAIL. Спека: `docs/specs/t11-performance-baseline.md`.
 `make clean && make iso` пересобирает ISO полностью из исходников
 (проверено: повторная сборка успешна). Побайтовая идентичность не
 гарантируется (в манифесте — дата сборки, в rootfs — метки времени пакетов);
-контроль целостности — SHA256 артефактов в `config/release-manifest.yaml`
+контроль целостности — SHA256 артефактов в `payload/release-manifest.yaml` на ISO
 и `dist/*.iso.sha256`.

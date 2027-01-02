@@ -1,0 +1,29 @@
+nida-doctor: неизвестная опция --bogus (см. --help)
+rc=2
+nida-doctor: GUI не установлен (<work>/none)
+rc=2
+gui-started 0
+rc=5
+nida-doctor: неизвестная опция --bogus (см. --help)
+rc=2
+help rc=0
+LANG=ru
+[32mИТОГ: OK[0m — все применимые проверки пройдены
+rc=0
+LANG=ru_RU.UTF-8
+[32mИТОГ: OK[0m — все применимые проверки пройдены
+rc=0
+LANG=en_US.UTF-8
+[32mSUMMARY: OK[0m — all applicable checks passed
+rc=0
+LANG=C
+[32mSUMMARY: OK[0m — all applicable checks passed
+rc=0
+[32mSUMMARY: OK[0m — all applicable checks passed
+rc=0
+[32mИТОГ: OK[0m — все применимые проверки пройдены
+rc=0
+[32mSUMMARY: OK[0m — all applicable checks passed
+rc=0
+[32mSUMMARY: OK[0m — all applicable checks passed
+rc=0

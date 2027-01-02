@@ -12,10 +12,11 @@ DIST_DIR="$PROJECT_ROOT/dist"
 # Хардкод версии в этом скрипте уже однажды дал релиз с чужими
 # строками (1.3.0 собрал артефакты 1.2.9, 1.3.1 — меню GRUB «1.2.9»)
 # — имя и версия только из конфигурации.
-ISO_NAME="$(sed -n 's/^  iso_name: //p' "$PROJECT_ROOT/config/build.yaml" | head -1)"
-VERSION="$(sed -n 's/^  version: //p' "$PROJECT_ROOT/config/build.yaml" | head -1 | tr -d '"')"
-[ -n "$ISO_NAME" ] || { echo "[iso] ОШИБКА: iso_name не найден в config/build.yaml" >&2; exit 1; }
-[ -n "$VERSION" ] || { echo "[iso] ОШИБКА: version не найден в config/build.yaml" >&2; exit 1; }
+# shellcheck source=scripts/versions-common.sh
+source "$PROJECT_ROOT/scripts/versions-common.sh"
+nida_versions_load
+ISO_NAME="$NIDA_ISO_NAME"
+VERSION="$NIDA_VERSION"
 mkdir -p "$STAGING/boot/grub" "$GRUB_DIR" "$DIST_DIR"
 
 log() { printf '[iso] %s\n' "$*"; }

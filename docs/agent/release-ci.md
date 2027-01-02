@@ -31,12 +31,14 @@
 ## CI `build-iso` (с 1.2.6)
 
 - Workflow Debian: `.github/workflows/build-iso.yml`.
-- Workflow Alpine: `.github/workflows/build-iso-alpine.yml` — отдельный
-  хук на тот же тег `v*`. Собирает `make iso-alpine`, подписывает checksums,
-  догружает `*-alpine-amd64.iso` в релиз, который создал `build-iso`.
-  Уже опубликованные файлы не перезаписывает (без `--clobber`).
-- Push тега `v*` → оба workflow из исходников тега. Debian публикует релиз
-  (`--verify-tag`). Alpine ждёт релиз и добавляет только свои файлы.
+- Push тега `v*` → `build-iso` из исходников тега. Debian публикует релиз
+  (`--verify-tag`).
+- Alpine-трек **заморожен** до решения #133: новые функции и перенос на
+  Rust делаются только для Debian. Код Alpine остаётся в репозитории.
+- Workflow Alpine: `.github/workflows/build-iso-alpine.yml` — только
+  вручную. Собирает `make iso-alpine`, подписывает checksums, с
+  `release: true` догружает `*-alpine-amd64.iso` в релиз от `build-iso`
+  (без `--clobber`). Разморозка: вернуть в `on:` триггер `push.tags: ["v*"]`.
 - Ручной запуск: `workflow_dispatch` (артефакт или `release: true`).
 - **Тег и файлы релиза после публикации не меняются.** Локально ISO не
   пересобирать «поверх» опубликованного релиза — бамп версии → новый тег.
@@ -63,8 +65,7 @@
   останавливает job, релиз не создаётся. Логи в артефакте `qemu-logs-*`.
   Тестовый OTA-пакет подписывается ключом релиза. После случайного сбоя
   перезапустить job; при настоящей ошибке исправить и выпустить новую
-  версию. `build-iso-alpine` ждёт релиз 45 минут: если не дождался,
-  перезапустить его после публикации. Спека: `docs/specs/ci-qemu.md`.
+  версию. Спека: `docs/specs/ci-qemu.md`.
 - **Guard размера ISO** (после `make iso`): `scripts/check-iso-size.sh`
   против `output.iso_baseline_mib` / `iso_size_margin_pct` в
   `config/build.yaml`. Спека: `docs/specs/iso-size-guard.md`. При
@@ -72,9 +73,13 @@
 
 ## Бамп и changelog
 
-До тега обновить версию во всех местах: `config/build.yaml`,
-`config/release-manifest.yaml`, `rootfs/etc-os-release`, имена ISO,
-README, `docs/testing.md`.
+До тега обновить `distro.version` в `config/build.yaml`. Это единственное
+место с версией: имя ISO, `/etc/os-release`, motd и `release-manifest.yaml`
+сборка формирует сама (`scripts/versions-common.sh`).
+
+Смена MikoPBX: `mikopbx.image` и `mikopbx.digest` в том же файле, затем
+`scripts/pull-mikopbx.sh`. Копии тега в коде ловит
+`tests/unit/test-single-version.sh`. Спека: `docs/specs/mikopbx-pin.md`.
 
 Секция `## X.Y.Z` в `CHANGELOG.md` — **до** тега (часть исходников
 коммита тега). Без секции workflow опубликует автогенерацию + WARN.
@@ -87,11 +92,12 @@ CHANGELOG — через stop-slop: факты, без штампов («поч�
 
 ## Параллельные ветки
 
-- Миграция на Python — только `feature/python-migration`.
-- Полевые фиксы и релизы — короткие ветки → master.
-- Перед мерджем миграции в master: rebase на master + полная регрессия
-  QEMU. Одновременное редактирование одних файлов в обоих потоках
-  запрещено: сначала полевой фикс в master, потом rebase миграции.
+- Полевые фиксы, релизы и перенос на Rust — короткие ветки → master.
+- Перенос на Rust: один модуль на PR, правила в
+  `docs/adr/0006-rust-system-tools.md`. Срочный фикс того же модуля
+  вливается первым, затем ветка переноса обновляется.
+- Ветки `feature/python-migration` и `feature/media-python-port`
+  заморожены.
 
 ## Полевой фидбек
 

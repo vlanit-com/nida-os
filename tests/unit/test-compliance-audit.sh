@@ -182,10 +182,6 @@ releases = [
   }
 ]
 http = {
-  "https://github.com/vlanit-com/nida-os/releases/download/v1.4.13/Nida-OS-1.4.13-amd64.iso.sha256": {"status": 200, "body": "abc123  artifact\\n"},
-  "https://github.com/vlanit-com/nida-os/releases/download/v1.4.13/Nida-OS-1.4.13-alpine-amd64.iso.sha256": {"status": 200, "body": "abc123  artifact\\n"},
-  "https://github.com/vlanit-com/nida-os/releases/download/v1.4.13/Nida-OS-1.4.13-licences.tar.gz": {"status": 200, "body": ""},
-  "https://github.com/vlanit-com/nida-os-sources/releases/download/v1.4.13/Nida-OS-1.4.13-source.tar.sha256": {"status": 200, "body": "abc123  artifact\\n"},
   "https://github.com/vlanit-com/nida-os/releases/download/v1.4.14/Nida-OS-1.4.14-amd64.iso.sha256": {"status": 200, "body": "abc123  artifact\\n"},
   "https://github.com/vlanit-com/nida-os/releases/download/v1.4.14/Nida-OS-1.4.14-licences.tar.gz": {"status": 200, "body": ""},
 }
@@ -315,6 +311,14 @@ rc, matrix = run_restore(ok_http)
 assert rc != 0 and matrix is None, matrix
 print("sources API fallback ok")
 PY
+
+# An empty release list must not pass as a clean audit.
+echo '[]' > "$TMP/releases-empty.json"
+if python3 "$AUDIT" --offline --releases "$TMP/releases-empty.json" --sources "$TMP/sources-next.json" \
+  --http-map "$TMP/http-ok.json" --out "$TMP/audit-none.json" --health-file "$TMP/health-none.json"; then
+  echo "FAIL: empty release list must fail the job"
+  exit 1
+fi
 
 # A failed audit still uploads its report.
 grep -A1 -- '- name: Audit artifacts' "$ROOT/.github/workflows/compliance-audit.yml" | grep -q 'if: always()'

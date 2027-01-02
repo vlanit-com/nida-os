@@ -1,6 +1,7 @@
 # Спека: периодический запуск `nida-doctor` (issue #87, as-built)
 
-Статус: **as-built** (ветка `feat/doctor-scheduled-87`, issue #87).
+Статус: **as-built** (issue #87). Перенос на Rust для Debian — #143,
+OpenSpec `openspec/changes/rust-nida-doctor-scheduled/`.
 
 ## Корень
 
@@ -13,8 +14,14 @@
 ## Решение
 
 На установленной системе `nida-doctor --json` запускается автоматически
-раз в 5 минут обёрткой `/usr/local/sbin/nida-doctor-scheduled`
-(`rootfs/nida-doctor-scheduled.sh`):
+раз в 5 минут обёрткой `/usr/local/sbin/nida-doctor-scheduled`.
+
+На Debian обёртка — бинарник на Rust
+`rust/nida-doctor/src/bin/nida-doctor-scheduled.rs`. Сборка:
+`scripts/build-rust.sh` → `rust/bin/nida-doctor-scheduled`. Вызывается
+CLI `nida-doctor` (`docs/specs/rust-nida-doctor.md`). В проверке лицензий
+бинарник учтён как часть crate `nida-doctor`. Замороженный Alpine-трек
+ставит прежний скрипт `rootfs/alpine/nida-doctor-scheduled.sh`.
 
 - **Расписание.** Debian — systemd-таймер `nida-doctor-scheduled.timer`
   (`OnBootSec=2min`, `OnUnitActiveSec=5min`, `Persistent=true`) →
@@ -27,13 +34,26 @@
   не получает; live preset не содержит `nida-doctor-scheduled.timer`.
   Alpine live копирует golden, поэтому в `scripts/alpine/20-live-rootfs.sh`
   явно удаляются `/live/etc/crontabs/root` и симлинк `crond`.
-- **Один прогон за раз.** `flock -n` на файле
-  `$STATE_DIR/doctor-scheduled.lock` (fd 9, `util-linux` в golden обоих
-  треков): параллельный запуск сразу завершается с кодом 0.
-- **Таймаут doctor.** `timeout` (coreutils / busybox) на вызов
-  `nida-doctor --json` — 180 с по умолчанию (`NIDA_DOCTOR_TIMEOUT`).
+- **Один прогон за раз.** Неблокирующий `flock` на файле
+  `$STATE_DIR/doctor-scheduled.lock` (на Debian системный вызов из Rust,
+  на Alpine `flock -n` из `util-linux`): параллельный запуск сразу
+  завершается с кодом 0.
+- **Таймаут doctor.** 180 с по умолчанию (`NIDA_DOCTOR_TIMEOUT`, `0`
+  отключает предел). На Debian doctor работает в своей группе процессов:
+  по таймауту она получает SIGTERM, через 5 с SIGKILL. На Alpine
+  используется `timeout`.
+- **Внешнее прерывание (Debian).** Если обёртка получила сигнал
+  завершения (`SIGTERM`, `SIGINT`, `SIGHUP`, `SIGQUIT`, `SIGALRM`),
+  например при перезагрузке или `systemctl stop`, она передаёт его
+  группе doctor и через 5 с шлёт `SIGKILL`. После выхода doctor остаток
+  группы получает `SIGKILL`, прежний отчёт остаётся, журнал не пишется,
+  обёртка завершается тем же сигналом (для `SIGTERM` код 143). Сигнал,
+  полученный только процессом doctor, записывается как сбой doctor.
+- **Переопределения.** `NIDA_DOCTOR_BIN`, `NIDA_DOCTOR_STATE_DIR`,
+  `NIDA_DOCTOR_TIMEOUT`; пустое значение равно отсутствию.
 - **Файл последнего результата** `/var/lib/nida/doctor-last.json`
-  (режим `0644`, запись через temp-файл в том же каталоге + `os.replace`):
+  (режим `0644`, запись через temp-файл в том же каталоге и `rename`;
+  при ошибке записи остаётся прежний файл):
   - `checked_at` — ISO-8601 локального времени с часовым поясом;
   - `status` — итог `OK` / `WARN` / `FAIL` (из `result` doctor);
   - `exit_code` — код возврата `nida-doctor --json` (0 при OK и WARN, 1
@@ -64,7 +84,8 @@
 - **Код возврата обёртки.** Всегда `0`, если файл результата записан
   (даже когда doctor нашёл `FAIL`): иначе oneshot-сервис уходил бы в
   `failed` и краснел в `systemctl --failed` из-за диагностируемой
-  неисправности, а не сбоя самого сервиса.
+  неисправности, а не сбоя самого сервиса. Код `1` — не удалось создать
+  каталог, открыть файл блокировки или записать результат.
 - **Тест-агент.** Проверка id `doctor-scheduled` в
   `nida-test-agent.sh`: таймер enabled (Debian) или cron + `crond` (Alpine),
   один прогон обёртки и разбор `doctor-last.json` через `python3`
@@ -83,12 +104,42 @@
 |---|---|---|---|
 | Интервал проверки (Debian) | `OnUnitActiveSec=5min` (`OnBootSec=2min`) | `/etc/systemd/system/nida-doctor-scheduled.timer` | `systemctl list-timers nida-doctor-scheduled.timer`; `systemctl is-enabled nida-doctor-scheduled.timer` |
 | Интервал проверки (Alpine) | `*/5 * * * * /usr/local/sbin/nida-doctor-scheduled` | `/etc/crontabs/root` (и `/etc/runlevels/default/crond`) | `cat /etc/crontabs/root`; `rc-service crond status` |
-| Обёртка | bash, `flock -n`, `timeout 180` | `/usr/local/sbin/nida-doctor-scheduled` (`0755`) | `ls -l /usr/local/sbin/nida-doctor-scheduled` |
+| Обёртка (Debian) | бинарник Rust, `flock`, таймаут 180 с | `/usr/local/sbin/nida-doctor-scheduled` (`0755`) | тест-агент `nida-doctor-scheduled-rust` |
+| Обёртка (Alpine) | bash, `flock -n`, `timeout 180` | `/usr/local/sbin/nida-doctor-scheduled` (`0755`) | `ls -l /usr/local/sbin/nida-doctor-scheduled` |
 | Последний результат | JSON с `checked_at`, `status`, `exit_code`, `checks`, режим `0644` | `/var/lib/nida/doctor-last.json` | `python3 -m json.tool /var/lib/nida/doctor-last.json`; `stat -c %a ...` |
 | Ожидание результата в тест-агенте | до 240 с, шаг 5 с, затем один повторный запуск | `/opt/nida/nida-test-agent.sh` | `NIDA_TEST: PASS doctor-scheduled` в serial; `tests/unit/test-agent-doctor.sh` |
 | Журнал переходов | `FAIL <id>: <desc>` / `WARN <id>: <desc>` / `RECOVERED <id> (was …)` | journald (`journalctl -t nida-doctor` или `-u nida-doctor-scheduled`) / syslog | `journalctl -t nida-doctor --no-pager \| tail` |
 
+## Отличия Rust-версии от скрипта
+
+- Блокировка и таймаут встроены. Отсутствие `flock`, `timeout` или
+  `python3` на работу не влияет.
+- Если doctor не завершился через 5 с после SIGTERM по таймауту, его
+  группа процессов получает SIGKILL, `exit_code` остаётся 124. Потомки,
+  пережившие doctor после таймаута или внешнего сигнала, тоже получают SIGKILL. Раньше
+  `timeout` ждал бесконечно (#143).
+- Блокировка не наследуется doctor и его потомками. Раньше фоновый
+  потомок мог удерживать её после конца прогона (#143).
+- Вывод doctor пишется в безымянный файл, строки журнала хранятся в
+  памяти. Файлы `.doctor-raw.*` и `.doctor-logs.*` не остаются после
+  аварийного завершения.
+- Перед заменой временный файл сбрасывается на диск (`fsync`).
+- Неизвестные поля в `checks` идут после `group`, `check`, `status`,
+  `desc`, `hint` в алфавитном порядке. `nida-doctor` таких полей не выдаёт.
+- Если `checks` в прошлом отчёте не массив или `check` имеет нестроковый
+  тип, прогон продолжается. Раньше часть таких случаев давала код 1 на
+  каждом запуске (#143).
+- Расширения JSON из Python (`NaN`, `Infinity`) считаются невалидным JSON.
+- `NIDA_DOCTOR_TIMEOUT` принимает число с суффиксом `s`/`m`/`h`/`d`.
+  Опции `timeout` и шестнадцатеричные числа дают `exit_code` 125.
+- Сообщения об ошибках в stderr начинаются с `nida-doctor-scheduled:`
+  и не содержат трассировки Python.
+
 ## Отклонённые варианты
+
+- **Отдельный crate для обёртки.** Потребовал бы правок проверки лицензий
+  без выигрыша. **Подкоманда `nida-doctor`** смешала бы read-only
+  диагностику с записью состояния.
 
 - **Периодический вызов из `nida-firstboot` или демон-цикл.** Нет
   `Persistent` / самовосстановления после ребута и лишний фоновый
@@ -111,6 +162,10 @@
   дублей, `RECOVERED` на возврат, валидность и режим `0644`
   `doctor-last.json`, невалидный вывод doctor, блокировка параллельного
   прогона через `flock`, наличие таймера/cron, preset и отсутствие в live.
+- Unit: `tests/unit/test-doctor-scheduled-parity.sh` сверяет отчёт, журнал
+  и коды с эталоном `tests/fixtures/doctor-scheduled/expected.txt`, снятым
+  со скрипта, и проверяет таймаут с дочерними процессами, прерывание
+  обёртки сигналом, блокировку и обрыв записи. Модульные тесты — `cargo test` в `rust/`.
 - Unit: `tests/unit/test-agent-doctor.sh` — агент дожидается результата
   параллельного прогона через 115 с, а без результата через 240 с
   запускает обёртку ещё раз.

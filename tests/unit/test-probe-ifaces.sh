@@ -1,15 +1,12 @@
 #!/usr/bin/env bash
-# unit: nida-probe ifaces не глотает stdin heredoc'ом (#64)
+# unit: nida-probe ifaces отдаёт найденные интерфейсы (#64)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+# shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-probe.sh"
 PROBE="$ROOT/installer/bin/nida-probe"
 export INSTALLER_DIR="$ROOT/installer"
 
-# На хосте должен быть хотя бы lo; list_interfaces lo отфильтровывает —
-# подменим list через PATH-обёртку нельзя легко. Проверяем JSON-форму
-# и что при наличии IFACES-подобных данных парсер не пустой.
-#
-# Главный регресс: раньше `| python3 - <<` всегда давал [].
 out="$("$PROBE" ifaces)"
 echo "$out" | python3 -c '
 import json,sys
@@ -22,36 +19,17 @@ for i in d["interfaces"]:
 print("ifaces_count", len(d["interfaces"]))
 '
 
-# Синтетика: воспроизводим старый баг pipe|heredoc vs env
-# python читает heredoc, не pipe: echo может получить SIGPIPE.
-# pipefail тогда валит тест, хотя JSON пустой список уже напечатан.
-raw=$'ens3|aa:bb\neth0|cc:dd'
-set +o pipefail
-got_bug=$(echo "$raw" | python3 - <<'PY'
-import json, sys
-out = []
-for line in sys.stdin:
-    line = line.strip()
-    if not line: continue
-    name, mac = line.split("|", 1)
-    out.append({"name": name, "mac": mac})
-print(json.dumps({"interfaces": out}))
-PY
-)
-set -o pipefail
-echo "$got_bug" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["interfaces"]==[], d'
-
-got_ok=$(IFACES_RAW="$raw" python3 - <<'PY'
-import json, os
-out = []
-for line in (os.environ.get("IFACES_RAW") or "").splitlines():
-    line = line.strip()
-    if not line: continue
-    name, _, mac = line.partition("|")
-    out.append({"name": name, "mac": mac})
-print(json.dumps({"interfaces": out}))
-PY
-)
-echo "$got_ok" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert len(d["interfaces"])==2, d'
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+cat > "$WORK/ip" <<'EOF'
+#!/bin/sh
+printf '1: lo: <UP>\n2: ens3: <UP>\n3: eth0@if7: <UP>\n'
+EOF
+chmod +x "$WORK/ip"
+# stdin закрыт: данные не должны зависеть от него
+PATH="$WORK:$PATH" "$PROBE" ifaces </dev/null | python3 -c '
+import json,sys
+names=[i["name"] for i in json.load(sys.stdin)["interfaces"]]
+assert names==["ens3","eth0"], names'
 
 echo "PASS test-probe-ifaces"
