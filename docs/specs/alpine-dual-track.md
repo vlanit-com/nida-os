@@ -13,6 +13,7 @@
 | Сборка в CI | только вручную, по тегу `v*` не запускается | `.github/workflows/build-iso-alpine.yml` | `tests/unit/test-compliance-check.sh` |
 | Код трека | остаётся в репозитории, новые функции не добавляются | `scripts/alpine/`, `rootfs/alpine/` | — |
 | Doctor | прежняя Bash-реализация, на Debian заменена Rust (#142) | `rootfs/alpine/{nida-doctor,lib-checks.sh,lib-checks-en.sh}` | `tests/unit/test-doctor-parity.sh` |
+| Периодический doctor | прежний скрипт, на Debian заменён Rust (#143) | `rootfs/alpine/nida-doctor-scheduled.sh` | `tests/unit/test-doctor-scheduled.sh` |
 | Проверки | `make iso-alpine` и QEMU для Alpine не требуются | `docs/agent/verification.md` | — |
 
 Разморозка: вернуть в workflow триггер `push.tags: ["v*"]` и проверить

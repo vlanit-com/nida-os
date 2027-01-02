@@ -261,6 +261,19 @@ if ! is_openrc; then
       [ "$(head -c 4 /usr/local/sbin/nida-doctor | tail -c 3)" = ELF ] &&
       . /opt/nida/lib/checks.sh &&
       check_hostname && desc_hostname >/dev/null'
+    # #143: бинарь nida-doctor-scheduled пишет отчёт и отпускает блокировку
+    check "nida-doctor-scheduled-rust" bash -c '
+      b=/usr/local/sbin/nida-doctor-scheduled
+      [ "$(head -c 4 "$b" | tail -c 3)" = ELF ] || exit 1
+      d="$(mktemp -d)" || exit 1
+      trap "rm -rf $d" EXIT
+      echo "{\"result\":\"OK\",\"checks\":[]}" > "$d/in"
+      printf "#!/bin/sh\ncat %s/in\n" "$d" > "$d/doc"
+      chmod +x "$d/doc"
+      NIDA_DOCTOR_BIN="$d/doc" NIDA_DOCTOR_STATE_DIR="$d" "$b" &&
+      grep -q "\"status\": \"OK\"" "$d/doctor-last.json" &&
+      [ "$(stat -c %a "$d/doctor-last.json")" = 644 ] &&
+      flock -n "$d/doctor-scheduled.lock" true'
 fi
 if is_openrc; then
     # Alpine: UniCyr на установленной консоли, не stock default8x16.

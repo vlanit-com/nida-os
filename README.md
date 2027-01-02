@@ -134,7 +134,9 @@ chain `output`, `oifname "lo" meta skuid != 0 tcp dport { 80, 443 } drop`.
 `checks`; режим `0644`). Новые `FAIL`/`WARN` и их возврат в `OK` пишутся в
 журнал (`logger -t nida-doctor` + stdout) по одному разу. На live-установщике
 не запускается. Проверка: `cat /var/lib/nida/doctor-last.json`,
-`journalctl -t nida-doctor`. Спека: `docs/specs/doctor-scheduled.md`.
+`journalctl -t nida-doctor`. На Debian `/usr/local/sbin/nida-doctor-scheduled` —
+бинарник на Rust из `rust/nida-doctor` (таймаут 180 с, проверка тест-агента
+`nida-doctor-scheduled-rust`). Спека: `docs/specs/doctor-scheduled.md`.
 
 **SSH и вход.** Host-ключи генерируются drop-in'ом `ssh.service.d/00-keygen.conf`
 (`ssh-keygen -A` до старта sshd; с 1.2.9 — ssh.service стартует без падений,

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # scripts/build-rust.sh — сборка workspace rust/.
-#   (без аргумента) glibc → installer/bin/nida-probe, rust/bin/nida-doctor:
+#   (без аргумента) glibc → installer/bin/nida-probe, rust/bin/nida-doctor,
+#                   rust/bin/nida-doctor-scheduled:
 #                   docker nida-rust:1.85 или NIDA_RUST_IMAGE,
 #                   иначе host cargo (внутри nida-build).
 #   musl            static musl → rust/bin/nida-probe-musl (Alpine-трек,
@@ -23,7 +24,8 @@ put() {
 # install_all <каталог сборки> [quiet]
 install_all() {
     local pair src dst
-    for pair in nida-probe:installer/bin/nida-probe nida-doctor:rust/bin/nida-doctor; do
+    for pair in nida-probe:installer/bin/nida-probe nida-doctor:rust/bin/nida-doctor \
+                nida-doctor-scheduled:rust/bin/nida-doctor-scheduled; do
         src="$1/${pair%%:*}" dst="$PROJECT_ROOT/${pair#*:}"
         if [ -n "${2:-}" ]; then install -D -m 0755 "$src" "$dst"; else put "$src" "$dst"; fi
     done

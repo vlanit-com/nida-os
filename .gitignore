@@ -30,7 +30,7 @@ onboard/bin/nida-onboard
 onboard/target-musl/
 onboard/bin/nida-onboard-musl
 
-# Rust workspace (nida-probe, nida-doctor); binaries from scripts/build-rust.sh
+# Rust workspace (nida-probe, nida-doctor, nida-doctor-scheduled); binaries from scripts/build-rust.sh
 rust/target/
 rust/bin/
 installer/bin/nida-probe

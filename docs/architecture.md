@@ -158,7 +158,7 @@ fstab генерируется по UUID. Монтирование: `compress=zs
 | `nida-debug` | `/usr/local/sbin/nida-debug`: локальный архив поддержки без секретов (`docs/specs/nida-debug.md`) |
 | `mikopbx.service` | quadlet-служба контейнера MikoPBX |
 | `nida-test-agent.service` | только при `NIDA_TEST=1` в cmdline (QEMU-тесты) |
-| `nida-doctor-scheduled.timer` / `.service` | Debian: запуск `nida-doctor --json` раз в 5 минут (`OnUnitActiveSec=5min`, issue #87); на Alpine то же делает cron `*/5` в `/etc/crontabs/root` |
+| `nida-doctor-scheduled.timer` / `.service` | Debian: запуск `nida-doctor --json` раз в 5 минут (`OnUnitActiveSec=5min`, бинарник Rust, issue #87, #143); на Alpine то же делает cron `*/5` в `/etc/crontabs/root` |
 | `systemd-timesyncd.service` | NTP-синхронизация (1.2.3; FallbackNTP pool.ntp.org) |
 | `nftables.service` | firewall: input policy drop, явные разрешения (1.2.4, ADR-0003); API АТС с loopback только root: chain `output`, `oifname "lo" meta skuid != 0 tcp dport { 80, 443 } drop` (`/etc/nftables.conf`, issue #74) |
 | `ssh.service.d/00-keygen.conf` | drop-in: `ssh-keygen -A` до старта sshd (1.2.6) |
@@ -170,9 +170,10 @@ fstab генерируется по UUID. Монтирование: `compress=zs
 `/opt/nida/lib/checks.sh`, спека `docs/specs/rust-nida-doctor.md`) выводит статусы `OK`/`FAIL`/`WARN`/`SKIP` и в
 JSON (ключ `result` = `OK`/`WARN`/`FAIL`; код возврата 0 без `FAIL`, 1
 при `FAIL`). На установленной системе его раз в 5 минут вызывает обёртка
-`/usr/local/sbin/nida-doctor-scheduled` (Debian — systemd timer, Alpine —
-`crond`); в live-установщике периодический запуск отключён. Обёртка под
-`flock -n` и `timeout` атомарно пишет `/var/lib/nida/doctor-last.json`
+`/usr/local/sbin/nida-doctor-scheduled` (Debian — бинарник из
+`rust/nida-doctor` и systemd timer, Alpine — скрипт и `crond`); в
+live-установщике периодический запуск отключён. Обёртка под
+`flock` и с таймаутом 180 с атомарно пишет `/var/lib/nida/doctor-last.json`
 (`checked_at`, `status`, `exit_code`, `checks`) и пишет в журнал
 (`logger -t nida-doctor` и stdout → journald/syslog) только переходы
 проверок: новый `FAIL`/`WARN` и возврат в `OK` — каждый по одному разу
