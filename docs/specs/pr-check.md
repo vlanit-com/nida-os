@@ -13,7 +13,7 @@ Merge в `master` проходил без GitHub checks. Unit и `cargo test` ж
 | Триггер | `pull_request`, push в `master` | `.github/workflows/pr-check.yml` | run на PR |
 | Набор | `cargo fmt`, `clippy`, `test` в `rust/` + все `tests/unit` + `cargo test` onboard и tui | `scripts/run-unit.sh` | `make unit` |
 | Rust | 1.85.0 + rustfmt, clippy | workflow шаг «Rust 1.85» | `rustc --version` в логе |
-| Python | `python3-pil`, `python3-yaml` | workflow шаг «Python deps» | `test-console-login-brand.sh`, `test-installer-lang.sh` |
+| Python | `python3-pil`, `python3-yaml`, `squashfs-tools` | workflow шаг «Python deps» | `test-console-login-brand.sh`, `test-installer-lang.sh`, `test-compliance-inventory.sh` |
 | ISO | на PR не собирается | тег `v*` → `build-iso`, ночью `nightly-iso` | `docs/specs/1.2.6-ci-release.md`, `docs/specs/ci-qemu.md` |
 | Лицензии | pin MikoPBX, lock-файлы, slim copyright; длительность `duration_ms` | `scripts/compliance/pr_scan.py` | шаг `License pin/lock scan` |
 | shellcheck | 0.12.0, уровень `warning` и выше; `*.sh` и файлы с shebang (включая `#!/bin/busybox sh`), библиотеки без shebang как bash | `scripts/lint.py`, job `lint` | `python3 scripts/lint.py` |
