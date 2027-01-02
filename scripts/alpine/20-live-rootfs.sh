@@ -30,6 +30,8 @@ tar -C /project/installer -cf - . | tar -C /live/opt/nida/installer -xf -
 rm -rf /live/opt/nida/installer/tui-cursive/target
 # glibc nida-tui (Debian) на musl Alpine не запускается — не кладём в live
 rm -f /live/opt/nida/installer/bin/nida-tui
+# nida-gui собирается только для Debian; Alpine live использует dialog
+rm -f /live/opt/nida/installer/bin/nida-gui
 # в /project/installer/bin может лежать glibc-сборка: берём musl из golden
 mkdir -p /live/opt/nida/installer/bin
 install -m 0755 /live/opt/nida/bin/nida-probe /live/opt/nida/installer/bin/nida-probe
@@ -39,7 +41,6 @@ install -m 0755 /project/rust/bin/nida-validate-musl /live/opt/nida/installer/bi
 chmod 0755 /live/opt/nida/installer/nida-installer
 chmod 0755 /live/opt/nida/installer/bin/* 2>/dev/null || true
 chmod 0755 /live/opt/nida/installer/gui/*.sh 2>/dev/null || true
-chmod 0755 /live/opt/nida/installer/gui/server.py 2>/dev/null || true
 test -f /live/opt/nida/installer/nida-installer
 test -f /live/opt/nida/installer/lib/lang.sh
 test -f /live/opt/nida/installer/lib/hardware.sh

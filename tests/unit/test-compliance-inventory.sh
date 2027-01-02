@@ -25,6 +25,8 @@ assert fo and fo[0]["license"]=="MIT", fo
 doctor=[r for r in rows if r["name"]=="nida-doctor"][0]
 assert doctor["where"]=="nida-doctor" and doctor["license"]=="Apache-2.0", doctor
 assert any(r["name"]=="serde_json" and r["where"]=="nida-doctor" for r in rows)
+gui=[r for r in rows if r["name"]=="nida-gui"][0]
+assert gui["where"]=="nida-gui" and gui["license"]=="Apache-2.0", gui
 print("deb license ok")
 PY
 
@@ -66,7 +68,7 @@ assert musl["license"]=="MIT"
 assert musl["source"]=="deadbeef"
 probe=[r for r in rows if r["name"]=="nida-probe"][0]
 assert probe["where"]=="nida-probe" and probe["license"]=="Apache-2.0", probe
-assert not any(r["where"]=="nida-doctor" for r in rows)
+assert not any(r["where"] in ("nida-doctor","nida-gui") for r in rows)
 val=[r for r in rows if r["name"]=="nida-validate"]
 assert [r["where"] for r in val]==["nida-validate"] and val[0]["license"]=="Apache-2.0", val
 print("apk ok")

@@ -177,6 +177,11 @@ autoinstall собраны в `nida-validate` (`rust/nida-validate`). В live о
 собирает `lib/validate.sh`. Data-раздел от 8 ГиБ. Проверка:
 `tests/unit/test-validate.sh`. Спека: `docs/specs/rust-nida-validate.md`.
 
+**Сервер GUI установщика.** `nida-gui` (`rust/nida-gui`) лежит в live в
+`/opt/nida/installer/bin/nida-gui` и слушает только `127.0.0.1:8765`.
+`/run/nida/install-config.json` создаётся с правами `0600`. Проверка:
+`tests/unit/test-gui-server.sh`. Спека: `docs/specs/rust-nida-gui.md`.
+
 **Владение файлами (1.2.9).** Вся система — root:root (guard сборки:
 файлы uid/gid ≥ 1000 обрывают сборку; сборка только в build-контейнере,
 `make iso`). sudo: root-owned + setuid, с паролем администратора. Debian: группа `sudo`.

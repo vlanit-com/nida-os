@@ -1,0 +1,302 @@
+### GET /
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="2">
+<title>Step 9. Installing</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 9. Installing</h1>
+
+<p class="muted">Getting ready... — 0%</p>
+<div class="bar"><span style="width:0%"></span></div>
+<p class="muted">This page updates by itself.</p>
+
+</div>
+</body>
+</html>
+
+### GET /
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="2">
+<title>Step 9. Installing</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 9. Installing</h1>
+
+<p class="muted">Copy &lt;x&gt; — 42%</p>
+<div class="bar"><span style="width:42%"></span></div>
+<p class="muted">This page updates by itself.</p>
+
+</div>
+</body>
+</html>
+
+### GET /progress
+200 application/json; charset=utf-8
+{"percent":42,"text":"Copy <x>"}
+### GET /
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="2">
+<title>Step 9. Installing</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 9. Installing</h1>
+
+<p class="muted">Getting ready... — 0%</p>
+<div class="bar"><span style="width:0%"></span></div>
+<p class="muted">This page updates by itself.</p>
+
+</div>
+</body>
+</html>
+
+### GET /progress
+200 application/json; charset=utf-8
+{"percent":0,"text":""}
+### GET /
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="2">
+<title>Step 9. Installing</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 9. Installing</h1>
+
+<p class="muted">neg — 0%</p>
+<div class="bar"><span style="width:0%"></span></div>
+<p class="muted">This page updates by itself.</p>
+
+</div>
+</body>
+</html>
+
+### GET /progress
+200 application/json; charset=utf-8
+{"percent":-5,"text":"neg"}
+### GET /
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="2">
+<title>Step 9. Installing</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 9. Installing</h1>
+
+<p class="muted">str — 17%</p>
+<div class="bar"><span style="width:17%"></span></div>
+<p class="muted">This page updates by itself.</p>
+
+</div>
+</body>
+</html>
+
+### GET /progress
+200 application/json; charset=utf-8
+{"percent":"17","text":"str"}
+### GET /
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="2">
+<title>Step 9. Installing</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 9. Installing</h1>
+
+<p class="muted">Getting ready... — 33%</p>
+<div class="bar"><span style="width:33%"></span></div>
+<p class="muted">This page updates by itself.</p>
+
+</div>
+</body>
+</html>
+
+### GET /progress
+200 application/json; charset=utf-8
+{"percent":33.7}
+### GET /
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="2">
+<title>Step 9. Installing</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 9. Installing</h1>
+
+<p class="muted">Getting ready... — 0%</p>
+<div class="bar"><span style="width:0%"></span></div>
+<p class="muted">This page updates by itself.</p>
+
+</div>
+</body>
+</html>
+
+### GET /progress
+200 application/json; charset=utf-8
+{broken
+### GET /
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="2">
+<title>Step 9. Installing</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 9. Installing</h1>
+
+<p class="muted">Getting ready... — 0%</p>
+<div class="bar"><span style="width:0%"></span></div>
+<p class="muted">This page updates by itself.</p>
+
+</div>
+</body>
+</html>
+
+### GET /progress
+200 application/json; charset=utf-8
+
+### GET /
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Step 10. Installation finished</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 10. Installation finished</h1>
+
+<div class="card"><pre style="white-space:pre-wrap;font-family:inherit"></pre></div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="finish">
+<div class="actions"><button type="submit" name="action" value="reboot">Restart</button></div>
+</form>
+
+</div>
+</body>
+</html>
+
+### GET /
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Step 10. Installation finished</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 10. Installation finished</h1>
+
+<div class="card"><pre style="white-space:pre-wrap;font-family:inherit">Done &lt;ok&gt; &amp; &#x27;fine&#x27;
+</pre></div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="finish">
+<div class="actions"><button type="submit" name="action" value="reboot">Restart</button></div>
+</form>
+
+</div>
+</body>
+</html>
+
+### POST / screen=finish&action=reboot
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Step 10. Installation finished</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 10. Installation finished</h1>
+
+<div class="card"><pre style="white-space:pre-wrap;font-family:inherit">Done &lt;ok&gt; &amp; &#x27;fine&#x27;
+</pre></div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="finish">
+<div class="actions"><button type="submit" name="action" value="reboot">Restart</button></div>
+</form>
+
+</div>
+</body>
+</html>
+
+--- finish.txt
+Done <ok> & 'fine'
+
+--- lang
+en
+
+--- progress.json
+{"percent":100,"text":"done"}
+running

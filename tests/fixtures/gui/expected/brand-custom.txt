@@ -1,0 +1,88 @@
+### GET /
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Language / Язык</title>
+<style>:root {
+  --nida-bg: #101010;
+  --nida-muted: rgb(1, 2, 3);
+  --nida-accent: red;
+}
+</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/static/logo.png" alt="Nida">
+<h1>Language / Язык</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="lang">
+<div class="card">
+<p>Choose the language for installation and first-boot setup.</p>
+<p class="muted">English is the default. Choose Русский if you need it.</p>
+<div class="lang-choice">
+<label class="choice"><input type="radio" name="lang" value="en" checked> English</label>
+<label class="choice"><input type="radio" name="lang" value="ru"> Русский</label>
+</div>
+</div>
+<div class="actions">
+<button type="submit" name="action" value="next">Next</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### GET /
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Language / Язык</title>
+<style>:root {
+  --nida-bg: #101010;
+  --nida-muted: rgb(1, 2, 3);
+  --nida-accent: red;
+}
+.x{content:'$body'}
+</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Acme &amp; &quot;Co&quot;">
+<h1>Language / Язык</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="lang">
+<div class="card">
+<p>Choose the language for installation and first-boot setup.</p>
+<p class="muted">English is the default. Choose Русский if you need it.</p>
+<div class="lang-choice">
+<label class="choice"><input type="radio" name="lang" value="en" checked> English</label>
+<label class="choice"><input type="radio" name="lang" value="ru"> Русский</label>
+</div>
+</div>
+<div class="actions">
+<button type="submit" name="action" value="next">Next</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+### GET /branding/logo.png
+200 image/png
+file content
+--- lang
+en
+
+running

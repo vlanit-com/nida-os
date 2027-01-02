@@ -35,6 +35,7 @@ version)
 esac
 EOF
 chmod +x "$WORKDIR/bin/nida-probe"
+[ -x "$PROJECT_ROOT/installer/bin/nida-gui" ] || bash "$PROJECT_ROOT/scripts/build-rust.sh" dev
 bash "$PROJECT_ROOT/scripts/mock-validate.sh" "$WORKDIR"
 
 # finish/progress fixtures for late screens
@@ -44,18 +45,14 @@ if [ ! -w "$(dirname "$RUNDIR")" ] 2>/dev/null; then
   RUNDIR="$WORKDIR/run"
 fi
 mkdir -p "$RUNDIR"
-# server hardcodes /run/nida — use sudo or patch via bind. Prefer env override.
-# Temporary: symlink if possible, else patch copy of server for shot.
-if [ "$RUNDIR" != "/run/nida" ]; then
-  sed -i "s|/run/nida|$RUNDIR|g" "$WORKDIR/gui/server.py"
-fi
+export NIDA_RUN_DIR="$RUNDIR"
 
 export INSTALLER_DIR="$WORKDIR"
 export NIDA_GUI_STATIC="$WORKDIR/gui/static"
 export NIDA_GUI_PORT="$PORT"
 export NIDA_GUI_MODE=collect
 
-python3 "$WORKDIR/gui/server.py" &
+"$PROJECT_ROOT/installer/bin/nida-gui" &
 SRV=$!
 for _ in $(seq 1 50); do
   python3 -c "import socket;s=socket.socket();s.settimeout(0.2);s.connect(('127.0.0.1',$PORT))" 2>/dev/null && break
@@ -157,7 +154,7 @@ wait "$SRV" 2>/dev/null || true
 printf '%s\n' 'en' > "$RUNDIR/lang"
 printf '%s\n' '{"percent":42,"text":"Copying the system · about 4 min left"}' > "$RUNDIR/progress.json"
 export NIDA_GUI_MODE=progress
-python3 "$WORKDIR/gui/server.py" &
+"$PROJECT_ROOT/installer/bin/nida-gui" &
 SRV=$!
 sleep 0.5
 python3 - "$PORT" "$OUT" <<'PY'
@@ -194,7 +191,7 @@ Mirror: RAID1 is on (/dev/sda + /dev/sdb)
 Take out the USB stick and restart the edge.
 EOF
 export NIDA_GUI_MODE=finish
-python3 "$WORKDIR/gui/server.py" &
+"$PROJECT_ROOT/installer/bin/nida-gui" &
 SRV=$!
 sleep 0.5
 python3 - "$PORT" "$OUT" <<'PY'

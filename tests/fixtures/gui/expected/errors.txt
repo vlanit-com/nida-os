@@ -1,0 +1,368 @@
+### POST / screen=hardware
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Language / Язык</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Language / Язык</h1>
+<div class="err">rejected &lt;boot&gt; &amp; more</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="lang">
+<div class="card">
+<p>Choose the language for installation and first-boot setup.</p>
+<p class="muted">English is the default. Choose Русский if you need it.</p>
+<div class="lang-choice">
+<label class="choice"><input type="radio" name="lang" value="en" checked> English</label>
+<label class="choice"><input type="radio" name="lang" value="ru"> Русский</label>
+</div>
+</div>
+<div class="actions">
+<button type="submit" name="action" value="next">Next</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=boot lang=en mirror=no boot=UEFI
+### POST / screen=disk&disk=%2Fdev%2Fsda&mirror_mode=raid1&mirror_disk=%2Fdev%2Fsdb
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Language / Язык</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Language / Язык</h1>
+<div class="err">rejected &lt;disk&gt; &amp; more</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="lang">
+<div class="card">
+<p>Choose the language for installation and first-boot setup.</p>
+<p class="muted">English is the default. Choose Русский if you need it.</p>
+<div class="lang-choice">
+<label class="choice"><input type="radio" name="lang" value="en" checked> English</label>
+<label class="choice"><input type="radio" name="lang" value="ru"> Русский</label>
+</div>
+</div>
+<div class="actions">
+<button type="submit" name="action" value="next">Next</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=disk lang=en mirror=yes boot=
+### POST / screen=network&iface=eth1&net_mode=static&net_addr=x&net_dns=
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Language / Язык</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Language / Язык</h1>
+<div class="err">rejected &lt;iface,static&gt; &amp; more</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="lang">
+<div class="card">
+<p>Choose the language for installation and first-boot setup.</p>
+<p class="muted">English is the default. Choose Русский if you need it.</p>
+<div class="lang-choice">
+<label class="choice"><input type="radio" name="lang" value="en" checked> English</label>
+<label class="choice"><input type="radio" name="lang" value="ru"> Русский</label>
+</div>
+</div>
+<div class="actions">
+<button type="submit" name="action" value="next">Next</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=iface,static lang=en mirror=yes boot=
+### POST / screen=system&hostname=h&admin_pass=S3cretAdminPw&pbx_pass=S3cretPbxPw&ssh=no
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Language / Язык</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Language / Язык</h1>
+<div class="err">rejected &lt;password,timezone&gt; &amp; more</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="lang">
+<div class="card">
+<p>Choose the language for installation and first-boot setup.</p>
+<p class="muted">English is the default. Choose Русский if you need it.</p>
+<div class="lang-choice">
+<label class="choice"><input type="radio" name="lang" value="en" checked> English</label>
+<label class="choice"><input type="radio" name="lang" value="ru"> Русский</label>
+</div>
+</div>
+<div class="actions">
+<button type="submit" name="action" value="next">Next</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=password,timezone lang=en mirror=yes boot=
+### POST / screen=wireguard&wg=yes&wg_port=abc
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Language / Язык</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Language / Язык</h1>
+<div class="err">rejected &lt;wireguard&gt; &amp; more</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="lang">
+<div class="card">
+<p>Choose the language for installation and first-boot setup.</p>
+<p class="muted">English is the default. Choose Русский if you need it.</p>
+<div class="lang-choice">
+<label class="choice"><input type="radio" name="lang" value="en" checked> English</label>
+<label class="choice"><input type="radio" name="lang" value="ru"> Русский</label>
+</div>
+</div>
+<div class="actions">
+<button type="submit" name="action" value="next">Next</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope=wireguard lang=en mirror=yes boot=
+### POST / screen=confirm
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Step 8. Check and confirm</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 8. Check and confirm</h1>
+<div class="err">rejected &lt;&gt; &amp; more</div>
+<div class="card">
+<pre style="white-space:pre-wrap;font-family:inherit">Language: English
+TPM 2.0: ready to use
+Disk to install on: /dev/sda
+Mirror: RAID1 (/dev/sda + /dev/sdb)
+Network: static (eth1)
+IP address: x
+Gateway: 
+DNS: 
+Hostname: h
+Time zone: Asia/Dubai
+Administrator: nida
+SSH: no
+Phone system name: Nida-OS
+WireGuard: on (10.66.66.1/24, port abc)
+Portal: skipped
+
+EVERYTHING ON THE DISKS NAMED ABOVE WILL BE ERASED.</pre>
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="confirm">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Back</button>
+<button type="submit" name="action" value="next">Start the installation</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope= lang=en mirror=yes boot=UEFI
+### GET /
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Step 8. Check and confirm</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 8. Check and confirm</h1>
+<div class="err">rejected &lt;&gt; &amp; more</div>
+<div class="card">
+<pre style="white-space:pre-wrap;font-family:inherit">Language: English
+TPM 2.0: ready to use
+Disk to install on: /dev/sda
+Mirror: RAID1 (/dev/sda + /dev/sdb)
+Network: static (eth1)
+IP address: x
+Gateway: 
+DNS: 
+Hostname: h
+Time zone: Asia/Dubai
+Administrator: nida
+SSH: no
+Phone system name: Nida-OS
+WireGuard: on (10.66.66.1/24, port abc)
+Portal: skipped
+
+EVERYTHING ON THE DISKS NAMED ABOVE WILL BE ERASED.</pre>
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="confirm">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Back</button>
+<button type="submit" name="action" value="next">Start the installation</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+--- lang
+en
+
+### POST / screen=confirm
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Step 8. Check and confirm</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 8. Check and confirm</h1>
+<div class="err">The settings check (nida-validate) is not available. Installation stopped.</div>
+<div class="card">
+<pre style="white-space:pre-wrap;font-family:inherit">Language: English
+TPM 2.0: ready to use
+Disk to install on: /dev/sda
+Mirror: RAID1 (/dev/sda + /dev/sdb)
+Network: static (eth1)
+IP address: x
+Gateway: 
+DNS: 
+Hostname: h
+Time zone: Asia/Dubai
+Administrator: nida
+SSH: no
+Phone system name: Nida-OS
+WireGuard: on (10.66.66.1/24, port abc)
+Portal: skipped
+
+EVERYTHING ON THE DISKS NAMED ABOVE WILL BE ERASED.</pre>
+</div>
+<form method="post" action="/">
+<input type="hidden" name="screen" value="confirm">
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Back</button>
+<button type="submit" name="action" value="next">Start the installation</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+validate: scope= lang=en mirror=yes boot=UEFI
+### POST / screen=confirm&action=back
+200 text/html; charset=utf-8
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<title>Step 7. Portal</title>
+<style>BRAND</style>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+<img class="brand" src="/branding/logo.png" alt="Nida OS">
+<h1>Step 7. Portal</h1>
+
+<form method="post" action="/">
+<input type="hidden" name="screen" value="portal">
+<div class="card">
+<table class="form">
+<tr><td class="lbl">Portal</td><td class="ctl"><select name="portal_skip">
+<option value="yes" selected>Skip</option>
+<option value="no">Set up after the installation</option>
+</select></td></tr>
+<tr><td class="lbl">Portal address</td><td class="ctl"><input type="text" name="portal_url" value="https://portal.nida.ae/" placeholder="https://portal.nida.ae/"></td></tr>
+</table>
+<p class="muted">Nida portal: https://portal.nida.ae/ . The address is filled in; change it if Nida asks you to.</p>
+</div>
+<div class="actions">
+<button class="secondary" type="submit" name="action" value="back">Back</button>
+<button type="submit" name="action" value="next">Next</button>
+</div>
+</form>
+
+</div>
+</body>
+</html>
+
+--- lang
+en
+
+running

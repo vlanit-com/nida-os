@@ -237,8 +237,8 @@ logind (`/etc/systemd/logind.conf.d/01-nida.conf`, 1.2.4):
 - Реестр экранов: `installer/screens.yaml` (id / title / enabled / phase).
   Первый collect-экран — язык (дефолт English). Alpine live — dialog,
   тот же первый шаг; locale live `C.UTF-8`.
-  GUI ходит только по `enabled: true` collect; handlers в
-  `installer/gui/server.py` (`RENDERERS`).
+  GUI ходит только по `enabled: true` collect; обработчики в
+  `rust/nida-gui/src/`.
   Сводка подтверждения показывает язык, TPM 2.0, диск, сеть (интерфейс,
   режим; для static — IP с префиксом, шлюз и DNS; для DHCP — строка DHCP)
   и портал. В TUI у списков есть `on_submit` на Enter, подпись `SSH:` и
@@ -254,6 +254,8 @@ logind (`/etc/systemd/logind.conf.d/01-nida.conf`, 1.2.4):
 - Проверка настроек для GUI, dialog и autoinstall: Rust-бинарник
   `nida-validate` (`rust/nida-validate`). Сведения о машине собирает
   `installer/lib/validate.sh`. Спека: `docs/specs/rust-nida-validate.md`.
+- HTTP-сервер GUI: Rust-бинарник `nida-gui` (`rust/nida-gui`),
+  `127.0.0.1:8765`. Спека: `docs/specs/rust-nida-gui.md`.
 - Спека / галерея: `docs/specs/gui-installer.md`, `docs/gui-installer.md`.
 
 ## Безопасность установщика
