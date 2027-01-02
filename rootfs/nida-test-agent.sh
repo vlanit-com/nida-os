@@ -354,18 +354,25 @@ _heal_running() {
         [ "$(systemctl show nida-atc-password-heal.service -p ActiveState --value 2>/dev/null)" = activating ]
     fi
 }
-# Ждём heal и DNS не дольше ~120 с; итог всё равно выносит doctor.
+# Ждём конца heal до 900 с (TimeoutStartSec службы), затем DNS до 120 с.
+# Итог всё равно выносит doctor.
 _wait_heal_dns() {
     local i rc
-    for i in $(seq 1 24); do
-        if ! _heal_running; then
-            rc=0
-            check_atc-dns-configured >/dev/null 2>&1 || rc=$?
-            [ "$rc" != 1 ] && return 0
-        fi
+    for i in $(seq 1 180); do
+        _heal_running || break
         sleep 5
     done
-    out "DIAG nida-doctor: heal или DNS не готовы за 120 с, запускаем doctor"
+    if _heal_running; then
+        out "DIAG nida-doctor: heal не завершился за 900 с, запускаем doctor"
+        return 0
+    fi
+    for i in $(seq 1 24); do
+        rc=0
+        check_atc-dns-configured >/dev/null 2>&1 || rc=$?
+        [ "$rc" != 1 ] && return 0
+        sleep 5
+    done
+    out "DIAG nida-doctor: DNS не готов за 120 с, запускаем doctor"
 }
 _wait_heal_dns
 unset -f _wait_heal_dns _heal_running

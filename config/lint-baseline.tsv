@@ -27,7 +27,7 @@ shellcheck	installer/lib/install-run.sh	SC2034	1
 shellcheck	installer/lib/netsurf-fb.sh	SC2034	1
 shellcheck	live/nida-init	SC2034	1
 shellcheck	rootfs/nida-atc-password-heal.sh	SC2034	1
-shellcheck	rootfs/nida-atc-password-heal.sh	SC2337	4
+shellcheck	rootfs/nida-atc-password-heal.sh	SC2337	2
 shellcheck	rootfs/nida-ota-test.sh	SC2010	1
 shellcheck	rootfs/nida-test-agent.sh	SC2034	1
 shellcheck	scripts/40-staging.sh	SC2115	1

@@ -71,6 +71,53 @@ if [ "$ready" != "1" ]; then
     log "таймаут ожидания баннера готовности — пробуем API"
 fi
 
+# Причина неудачного входа: код HTTP и текст ошибок. Пароль и токены скрыты,
+# поле data и тело не в формате JSON в лог не попадают.
+login_error() {
+    NIDA_PW="$PW" python3 -c '
+import json, os, re, sys
+
+body, rc = sys.stdin.read(), sys.argv[1]
+body, sep, code = body.rpartition("\nHTTP:")
+if not sep:
+    body, code = code, "?"
+
+def texts(v):
+    if isinstance(v, str):
+        yield v
+    elif isinstance(v, (dict, list)):
+        for x in (v.values() if isinstance(v, dict) else v):
+            yield from texts(x)
+
+try:
+    d = json.loads(body)
+    msg = "; ".join(texts([d.get(k) for k in ("messages", "message", "error")])) or "нет текста ошибки"
+except (ValueError, AttributeError):
+    msg = "ответ не JSON" if body.strip() else "пустой ответ"
+pw = os.environ["NIDA_PW"]
+msg = msg.replace(pw, "***").replace(json.dumps(pw)[1:-1], "***")
+msg = re.sub(r"[A-Za-z0-9_.=+/-]{24,}", "***", msg)
+msg = " ".join("".join(c if c.isprintable() else " " for c in msg).split())[:200]
+print(f"HTTP {code}" + (f", curl {rc}" if rc != "0" else "") + f": {msg}")
+' "$1" 2>/dev/null || echo "ответ не разобран"
+}
+
+LOGIN_ERR=""
+try_login() {
+    local resp rc=0 err
+    resp="$(curl -sk --max-time 10 -X POST https://127.0.0.1/pbxcore/api/v3/auth:login \
+        -H 'Content-Type: application/json' \
+        -w '\nHTTP:%{http_code}' \
+        -d "{\"login\":\"admin\",\"password\":\"$PW\"}")" || rc=$?
+    [ "$rc" = 0 ] && grep -q accessToken <<<"$resp" && return 0
+    err="$(login_error "$rc" <<<"$resp")"
+    if [ "$err" != "$LOGIN_ERR" ]; then
+        log "вход в API не прошёл: $err"
+        LOGIN_ERR="$err"
+    fi
+    return 1
+}
+
 login_ok() {
     # ретраи: DockerCloud применяет env асинхронно после баннера готовности
     local i
@@ -78,9 +125,7 @@ login_ok() {
         if ! mikopbx_running; then
             return 1
         fi
-        curl -sk --max-time 10 -X POST https://127.0.0.1/pbxcore/api/v3/auth:login \
-            -H 'Content-Type: application/json' \
-            -d "{\"login\":\"admin\",\"password\":\"$PW\"}" | grep -q accessToken && return 0
+        try_login && return 0
         [ "$i" -lt 3 ] && sleep 10
     done
     return 1
@@ -277,9 +322,7 @@ for i in 1 2 3; do
             log "mikopbx остановлен во время проверки пароля — выход без ошибки (issue #45)"
             exit 0
         fi
-        if curl -sk --max-time 10 -X POST https://127.0.0.1/pbxcore/api/v3/auth:login \
-                -H 'Content-Type: application/json' \
-                -d "{\"login\":\"admin\",\"password\":\"$PW\"}" | grep -q accessToken; then
+        if try_login; then
             log "самолечение успешно: пароль quadlet применён и проверен"
             rm -f /var/lib/nida/atc-password-broken
             sync_timezone_and_dns

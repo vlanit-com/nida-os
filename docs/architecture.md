@@ -162,7 +162,7 @@ fstab генерируется по UUID. Монтирование: `compress=zs
 | Юнит | Назначение |
 |---|---|
 | `nida-firstboot.service` | одноразовая первичная настройка (маркер `/var/lib/nida/firstboot-done`) |
-| `nida-atc-password-heal.service` | каждая загрузка: самолечение пароля АТС после upstream-сброса (1.2.8, issue #10); закрывает права тома АТС (#88) |
+| `nida-atc-password-heal.service` | каждая загрузка: самолечение пароля АТС после upstream-сброса (1.2.8, issue #10), причина неудачного входа пишется в журнал без секретов; закрывает права тома АТС (#88) |
 | `nida-debug` | `/usr/local/sbin/nida-debug`: локальный архив поддержки без секретов (`docs/specs/nida-debug.md`) |
 | `mikopbx.service` | quadlet-служба контейнера MikoPBX |
 | `nida-test-agent.service` | только при `NIDA_TEST=1` в cmdline (QEMU-тесты) |
