@@ -1,0 +1,25 @@
+## broken
+result=FAIL rc=1
+timesyncd=WARN ntp-synchronized=FAIL apt-security-source=FAIL btrfs-device-stats=SKIP disk-space=FAIL disk-smart=FAIL efi-esp=FAIL dns-resolve=SKIP wireguard-handshake=WARN nft-policy-drop=FAIL nft-no-testnet=FAIL nft-localhost-root-only=FAIL ports-listening=FAIL ssh-host-keys=SKIP security-root-ssh-denied=FAIL bin-login-present=FAIL mikopbx-image-version=FAIL atc-password-nonempty=FAIL atc-no-plaintext-in-quadlet=FAIL atc-dns-configured=FAIL atc-db-not-public=FAIL atc-stop-timeout=FAIL pids-limit=FAIL apt-upgradable=SKIP mikopbx-image-pin=FAIL ota-last-result=WARN onboard-client=FAIL onboard-secrets=FAIL onboard-tunnel=WARN
+## mixed
+result=FAIL rc=1
+ntp-synchronized=SKIP disk-space=SKIP disk-smart=SKIP efi-esp=SKIP dns-resolve=SKIP wireguard-active=FAIL wireguard-handshake=FAIL atc-password-nonempty=FAIL atc-dns-configured=SKIP atc-db-not-public=FAIL atc-password-not-in-journal=SKIP atc-stop-timeout=SKIP pids-limit=SKIP mikopbx-api-login=SKIP journal-persistent=FAIL mikopbx-image-pin=FAIL ota-package-present=SKIP ota-last-result=FAIL onboard-secrets=SKIP onboard-tunnel=WARN
+## absent
+result=FAIL rc=1
+network-address=FAIL dns-resolve=SKIP wireguard-active=FAIL wireguard-handshake=FAIL mikopbx-cf-nonempty=FAIL atc-no-plaintext-in-quadlet=FAIL atc-dns-configured=FAIL atc-db-not-public=SKIP atc-stop-timeout=SKIP pids-limit=SKIP mikopbx-api-login=FAIL mikopbx-image-pin=SKIP ota-last-result=SKIP onboard-secrets=SKIP onboard-tunnel=SKIP
+## adapter
+system:hostname timezone-set timesyncd ntp-synchronized apt-security-source unattended-upgrades tpm2-tools tpm-status
+disks:btrfs-root btrfs-subvol-mikopbx-cf fstab-uuid btrfs-snapshot-list btrfs-device-stats disk-space lvm-layout lvm-mirror-health disk-smart efi-esp
+network:networkd-active network-address dns-resolve wireguard-active wireguard-handshake
+firewall:nft-active nft-policy-drop nft-no-testnet nft-localhost-root-only ports-listening
+ssh:ssh-host-keys ssh-service-active security-root-ssh-denied security-fail2ban bin-login-present
+mikopbx:quadlet-service mikopbx-service-active mikopbx-image-version mikopbx-cf-nonempty atc-ssh-port-23 atc-password-nonempty atc-secret-exists atc-no-plaintext-in-quadlet atc-env-in-container atc-dns-configured atc-db-not-public atc-password-not-in-journal atc-stop-timeout pids-limit mikopbx-webui mikopbx-api-login
+logs:journal-persistent journal-last-boot
+updates:apt-upgradable reboot-required pre-update-snapshot mikopbx-image-pin ota-package-present ota-last-result
+portal:onboard-client onboard-secrets onboard-tunnel
+<work>/usb/sub/nida-update-1.tar
+rc=0
+rc=0
+hostname задан
+hostnamectl set-hostname nida-pbx-001
+rc=2

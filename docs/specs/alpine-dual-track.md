@@ -12,6 +12,7 @@
 |---|---|---|---|
 | Сборка в CI | только вручную, по тегу `v*` не запускается | `.github/workflows/build-iso-alpine.yml` | `tests/unit/test-compliance-check.sh` |
 | Код трека | остаётся в репозитории, новые функции не добавляются | `scripts/alpine/`, `rootfs/alpine/` | — |
+| Doctor | прежняя Bash-реализация, на Debian заменена Rust (#142) | `rootfs/alpine/{nida-doctor,lib-checks.sh,lib-checks-en.sh}` | `tests/unit/test-doctor-parity.sh` |
 | Проверки | `make iso-alpine` и QEMU для Alpine не требуются | `docs/agent/verification.md` | — |
 
 Разморозка: вернуть в workflow триггер `push.tags: ["v*"]` и проверить
@@ -43,7 +44,7 @@ Pin образа: `alpine:3.25` (`NIDA_ALPINE_IMAGE`, факт `/etc/alpine-rele
 | АТС | `rootfs/alpine/mikopbx.openrc` + Podman (`--cgroup-manager=cgroupfs`) |
 | Firstboot | `nida-firstboot` (oneshot `start()`); не стартует mikopbx сам (нет deadlock) |
 | Secret | `nida-atc-secret` oneshot → `podman secret` |
-| Doctor | `lib-checks.sh` ветка `ID_LIKE=alpine` / `NIDA_TRACK=alpine` (apk, OpenRC) |
+| Doctor | `rootfs/alpine/lib-checks.sh` ветка `ID_LIKE=alpine` / `NIDA_TRACK=alpine` (apk, OpenRC) |
 | Test agent | OpenRC `nida-test-agent` при `NIDA_TEST=1` |
 
 ## 3. Boot / installer

@@ -28,8 +28,8 @@ bash "$PROJECT_ROOT/scripts/build-onboard-musl.sh" \
     fail "нет onboard/bin/nida-onboard-musl — Alpine ISO не кладёт glibc-бинарь"
 
 log "=== сборка nida-probe (musl) ==="
-bash "$PROJECT_ROOT/scripts/build-probe.sh" musl \
-    || fail "nida-probe musl: build-probe.sh musl завершился с ошибкой"
+bash "$PROJECT_ROOT/scripts/build-rust.sh" musl \
+    || fail "nida-probe musl: build-rust.sh musl завершился с ошибкой"
 
 log "=== 10-golden-rootfs ==="
 bash "$PROJECT_ROOT/scripts/alpine/10-golden-rootfs.sh" 2>&1 | tee "$LOG_DIR/alpine-10-golden.log" \

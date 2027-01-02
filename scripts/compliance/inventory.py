@@ -722,7 +722,13 @@ def main(argv: list[str] | None = None) -> int:
 
     # crates from lockfiles always, even without ISO
     rows.extend(parse_cargo_lock(ROOT / "onboard/Cargo.lock", "nida-onboard"))
-    rows.extend(parse_cargo_lock(ROOT / "rust/Cargo.lock", "nida-probe"))
+    # nida-doctor ставится только в Debian; зависимости у crates общие.
+    debian = "alpine" not in (args.edition or "")
+    for row in parse_cargo_lock(ROOT / "rust/Cargo.lock", "nida-probe"):
+        if row["name"] != "nida-doctor":
+            rows.append(row)
+        if debian and row["name"] != "nida-probe":
+            rows.append({**row, "where": "nida-doctor"})
     if "alpine" not in (args.edition or ""):
         rows.extend(parse_cargo_lock(ROOT / "installer/tui-cursive/Cargo.lock", "nida-tui"))
     attach_crate_licenses(rows)

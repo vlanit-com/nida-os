@@ -14,7 +14,8 @@
 
 На установленной системе `nida-doctor --json` запускается автоматически
 раз в 5 минут обёрткой `/usr/local/sbin/nida-doctor-scheduled`
-(`rootfs/nida-doctor-scheduled.sh`):
+(`rootfs/nida-doctor-scheduled.sh`). На Debian вызывается бинарник
+`rust/nida-doctor` (`docs/specs/rust-nida-doctor.md`).
 
 - **Расписание.** Debian — systemd-таймер `nida-doctor-scheduled.timer`
   (`OnBootSec=2min`, `OnUnitActiveSec=5min`, `Persistent=true`) →

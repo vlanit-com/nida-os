@@ -165,8 +165,9 @@ fstab генерируется по UUID. Монтирование: `compress=zs
 
 ## Диагностика и периодический doctor
 
-`nida-doctor` (`/usr/local/sbin/nida-doctor`, библиотека
-`/opt/nida/lib/checks.sh`) выводит статусы `OK`/`FAIL`/`WARN`/`SKIP` и в
+`nida-doctor` (`/usr/local/sbin/nida-doctor`; на Debian бинарник
+`rust/nida-doctor`, к которому тест-агент обращается через адаптер
+`/opt/nida/lib/checks.sh`, спека `docs/specs/rust-nida-doctor.md`) выводит статусы `OK`/`FAIL`/`WARN`/`SKIP` и в
 JSON (ключ `result` = `OK`/`WARN`/`FAIL`; код возврата 0 без `FAIL`, 1
 при `FAIL`). На установленной системе его раз в 5 минут вызывает обёртка
 `/usr/local/sbin/nida-doctor-scheduled` (Debian — systemd timer, Alpine —

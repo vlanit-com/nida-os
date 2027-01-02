@@ -22,7 +22,7 @@ run_one() {
     fi
 }
 
-# rust/ проверяется первым: тестам нужен собранный nida-probe.
+# rust/ проверяется первым: тестам нужны собранные nida-probe и nida-doctor.
 if command -v cargo >/dev/null 2>&1; then
     run_one "rust cargo fmt" bash -c 'cd rust && cargo fmt --all --check'
     run_one "rust cargo clippy" bash -c 'cd rust && cargo clippy --locked --all-targets -- -D warnings'

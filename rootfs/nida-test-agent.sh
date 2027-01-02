@@ -255,6 +255,13 @@ check "nida-probe" bash -c '
   test -x /opt/nida/bin/nida-probe &&
   . /opt/nida/lib/hardware.sh &&
   tpm_status_json | grep -q usable'
+if ! is_openrc; then
+    # #142: проверки агента идут через адаптер в бинарь nida-doctor
+    check "nida-doctor-rust" bash -c '
+      [ "$(head -c 4 /usr/local/sbin/nida-doctor | tail -c 3)" = ELF ] &&
+      . /opt/nida/lib/checks.sh &&
+      check_hostname && desc_hostname >/dev/null'
+fi
 if is_openrc; then
     # Alpine: UniCyr на установленной консоли, не stock default8x16.
     check "console-font-cyrillic" sh -c '

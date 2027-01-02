@@ -33,7 +33,7 @@ Bash с вставками awk и Python. Разбор вывода `lsblk` ре
 
 ## Impact
 
-`rust/`, `installer/lib/{hardware,disk,network}.sh`, `scripts/build-probe.sh`,
+`rust/`, `installer/lib/{hardware,disk,network}.sh`, `scripts/build-rust.sh`,
 скрипты сборки обоих треков, `scripts/compliance/`, `scripts/run-unit.sh`,
 `.github/workflows/pr-check.yml`, `rootfs/nida-test-agent.sh`, unit-тесты.
 

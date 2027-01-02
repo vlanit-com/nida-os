@@ -41,8 +41,11 @@ grep -q 'ID_WWW_USER=1011' "$ROOT/installer/lib/deploy.sh"
 grep -q 'nida-lock-atc-data' "$ROOT/rootfs/nida-firstboot.sh"
 grep -q 'nida-lock-atc-data' "$ROOT/rootfs/alpine/nida-firstboot.sh"
 grep -q 'nida-lock-atc-data' "$ROOT/rootfs/nida-atc-password-heal.sh"
-grep -q 'atc-db-not-public' "$ROOT/rootfs/lib-checks.sh"
-grep -q 'atc-password-not-in-journal' "$ROOT/rootfs/lib-checks.sh"
+# shellcheck disable=SC1091
+. "$ROOT/tests/unit/lib-doctor.sh"
+groups="$("$NIDA_DOCTOR_BIN" lib groups)"
+grep -q 'atc-db-not-public' <<<"$groups"
+grep -q 'atc-password-not-in-journal' <<<"$groups"
 grep -q 'atc-db-not-public' "$ROOT/rootfs/nida-test-agent.sh"
 
 # После restart mikopbx heal должен пройти заново и снова закрыть базу.
